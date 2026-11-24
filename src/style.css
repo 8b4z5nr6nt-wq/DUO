@@ -1943,6 +1943,14 @@ button {
   --subject-ink: #482910;
   --subject-muted: #674018;
 }
+[data-subject-theme="geography"] {
+  --subject-accent: linear-gradient(135deg, #bbeb98, #56c7b0);
+  --subject-accent-ink: #113a29;
+  --subject-bg: linear-gradient(130deg, #207563, #24563e 72%, #173b36);
+  --subject-surface: linear-gradient(145deg, #e6f4e6, #d9f0e7);
+  --subject-ink: #17382c;
+  --subject-muted: #355b4b;
+}
 .subject-tile[data-subject-theme] {
   background:
     radial-gradient(ellipse at 12% 0%, #ffffff26, transparent 70%),
@@ -2122,5 +2130,11 @@ body[data-subject-theme] #app :is(button, .button):not(.primary) {
     --subject-surface: linear-gradient(145deg, #602e13, #4a3b13);
     --subject-ink: #fff2d4;
     --subject-muted: #f8dda8;
+  }
+  body[data-subject-theme="geography"] {
+    --subject-bg: linear-gradient(130deg, #143d37, #203d30 75%, #132823);
+    --subject-surface: linear-gradient(145deg, #1c4137, #285142);
+    --subject-ink: #effff2;
+    --subject-muted: #c7ead8;
   }
 }

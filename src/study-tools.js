@@ -25,18 +25,18 @@ export function scaffoldAnswer(parts, values) {
     .map((p) => (p.slot === undefined ? p.text : values[p.slot] || ""))
     .join("");
 }
-export function dailyWords(state, date) {
+export function dailyWords(state, date, kind = "word") {
   const typed = new Map(),
     latest = new Map();
   for (const session of state.sessions)
     for (const attempt of session.attempts) {
-      if (attempt.kind !== "word") continue;
-      const previous = latest.get(attempt.number);
-      if (!previous || attempt.at >= previous.at)
-        latest.set(attempt.number, attempt);
+      if (kind !== "all" && attempt.kind !== kind) continue;
+      const id = `${attempt.kind}:${attempt.number}`;
+      const previous = latest.get(id);
+      if (!previous || attempt.at >= previous.at) latest.set(id, attempt);
       if (attempt.inputMode === undefined || attempt.inputMode === "text") {
-        const old = typed.get(attempt.number);
-        if (!old || attempt.at >= old.at) typed.set(attempt.number, attempt);
+        const old = typed.get(id);
+        if (!old || attempt.at >= old.at) typed.set(id, attempt);
       }
     }
   const hash = (number) => {
@@ -46,12 +46,10 @@ export function dailyWords(state, date) {
     return h >>> 0;
   };
   return state.items
-    .filter(
-      (i) =>
-        i.kind === "word" &&
-        typed.get(i.number)?.rating === 2 &&
-        latest.get(i.number)?.rating === 2,
-    )
+    .filter((i) => {
+      const id = `${i.kind}:${i.number}`;
+      return typed.get(id)?.rating === 2 && latest.get(id)?.rating === 2;
+    })
     .sort((a, b) => hash(a.number) - hash(b.number) || a.number - b.number)
     .slice(0, 10);
 }

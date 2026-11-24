@@ -39,7 +39,7 @@ test("起動時の科目選択から英語の既存ホーム・教材に戻れ�
   await expect(page.getByText("4 件登録済み", { exact: true })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "科目を選ぶ" })).toBeVisible();
-  for (const subject of ["英", "国", "時", "歴"])
+  for (const subject of ["英", "国", "地", "歴"])
     await expect(
       page.getByRole("link", { name: new RegExp(`^${subject} `) }),
     ).toBeVisible();
@@ -50,6 +50,100 @@ test("起動時の科目選択から英語の既存ホーム・教材に戻れ�
   await expect(page.getByText("4 件登録済み", { exact: true })).toBeVisible();
   await navigate(page, "科目を選ぶ");
   await expect(page.getByRole("heading", { name: "科目を選ぶ" })).toBeVisible();
+});
+
+test("地理は英語と同じ学習画面で、教材・履歴を独立して保存する", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/#data");
+  await page.getByRole("button", { name: "開発用の架空データを追加" }).click();
+  await expect(page.getByText("4 件登録済み", { exact: true })).toBeVisible();
+  const englishBackup = page.waitForEvent("download");
+  await page.getByRole("button", { name: "JSONバックアップを保存" }).click();
+  const englishBackupPath = await (await englishBackup).path();
+
+  await navigate(page, "科目を選ぶ");
+  await page.getByRole("link", { name: "地 地理総合", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "地理総合" })).toBeVisible();
+  await page.getByRole("link", { name: "データを登録する" }).click();
+  await expect(page.getByText("0 件登録済み", { exact: true })).toBeVisible();
+  await page.locator("#backup-file").setInputFiles(englishBackupPath);
+  await expect(page.locator("#backup-text")).not.toHaveValue("");
+  await page.locator("#preview-backup").click();
+  await expect(page.locator("#notice")).toContainText(
+    "現在の科目のバックアップ",
+  );
+
+  const question = "架空の地点Aを記号で答えよ。";
+  const data = {
+    format: "geography-cards",
+    version: 1,
+    cards: ["あ地点", "い地点", "う地点", "え地点"].map((answer, index) => ({
+      number: index + 1,
+      section: 1,
+      kind: "term",
+      question: index === 0 ? question : `架空の地点${index + 1}は？`,
+      answer,
+      ...(index === 0 ? { aliases: ["地点あ"] } : {}),
+    })),
+  };
+  await page.locator("#import-file").setInputFiles({
+    name: "geography.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(data)),
+  });
+  await page.locator("#preview-import").click();
+  await expect(page.locator("#preview")).toContainText("追加 4件・更新 0件");
+  await confirm(page);
+  await expect(page.getByText("4 件登録済み", { exact: true })).toBeVisible();
+  await navigate(page, "学習");
+  await expect(page.locator("#schedule-range")).toHaveCount(0);
+  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await page.getByLabel("時間制限を使う").uncheck();
+  await page.getByLabel("問題数（空欄は全問）").fill("1");
+  await page.locator("select[name=answerMode]").selectOption("text");
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  await expect(page).toHaveURL(/#subject\/geography\/learn$/);
+  await expect(page.locator(".prompt")).toHaveText(question);
+  await page.getByLabel("あなたの回答", { exact: true }).fill("地点あ");
+  await page.getByRole("button", { name: "回答を確認" }).click();
+  await expect(
+    page.getByRole("heading", { name: /一致率 100%/ }),
+  ).toBeVisible();
+  await page.locator("#auto-next").click();
+  await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
+
+  await navigate(page, "学習");
+  await page.locator("select[name=answerMode]").selectOption("choice");
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  await expect(page.locator("[data-choice]")).toHaveCount(4);
+  await navigate(page, "科目を選ぶ");
+  await page.getByRole("link", { name: "英 英語", exact: true }).click();
+  await expect(page.getByText("4 件登録済み", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "途中の学習を再開" }),
+  ).toHaveCount(0);
+  await navigate(page, "科目を選ぶ");
+  await page.getByRole("link", { name: "地 地理総合", exact: true }).click();
+  await page.getByRole("link", { name: "途中の学習を再開" }).click();
+  await expect(page.locator("[data-choice]")).toHaveCount(4);
+  await page.getByRole("button", { name: "あ地点", exact: true }).click();
+  await page.locator("#auto-next").click();
+  await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
+  await navigate(page, "検索");
+  await page.getByRole("button", { name: "用語モード" }).click();
+  await page.getByLabel("番号・問題・答え").fill("地点あ");
+  await page.locator("#list").getByText(question, { exact: true }).click();
+  await expect(page).toHaveURL(/#subject\/geography\/detail\/word\/1$/);
+
+  await expect(page.locator("#connection")).toHaveText("オフライン準備完了");
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator(".prompt")).toHaveText(question);
+  await navigate(page, "記録");
+  await expect(page.getByText(/問題 → 答え/)).toHaveCount(2);
 });
 
 test("国語と歴史総合は別々に取り込み、評価を残してオフラインでカードを学べる", async ({

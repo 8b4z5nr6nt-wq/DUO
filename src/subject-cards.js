@@ -82,7 +82,7 @@ export function subjectPicker() {
   return `<section class="subject-picker"><h1>科目を選ぶ</h1><div class="subject-grid">
     <a class="subject-tile subject-tile-english" href="#home"><strong>英</strong><span>英語</span></a>
     <a class="subject-tile" data-subject-theme="ja" href="#subject/ja"><strong>国</strong><span>現代文・古文単語</span></a>
-    <a class="subject-tile" href="#subject/time"><strong>時</strong><span>準備中</span></a>
+    <a class="subject-tile" data-subject-theme="geography" href="#subject/geography"><strong>地</strong><span>地理総合</span></a>
     <a class="subject-tile" data-subject-theme="history" href="#subject/history"><strong>歴</strong><span>歴史総合</span></a>
   </div></section>`;
 }
@@ -96,11 +96,6 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
     const token = ++renderId;
     const hash = location.hash;
     const isCurrent = () => token === renderId && location.hash === hash;
-    if (id === "time") {
-      app.innerHTML =
-        '<h1>時</h1><section class="card"><p>準備中です。</p><a class="button" href="#subjects">科目を選ぶ</a></section>';
-      return;
-    }
     if (!Object.hasOwn(subjects, id)) {
       app.innerHTML = subjectPicker();
       return;
