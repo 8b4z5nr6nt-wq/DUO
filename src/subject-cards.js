@@ -151,6 +151,10 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       location.hash = base + (page ? `/${page}` : "");
     };
     const back = `<a class="button" href="${base}">${subject.name}のホーム</a>`;
+    if (id === "ja" && screen === "settings") {
+      app.innerHTML = heading + versionCard() + back;
+      return;
+    }
     const isHistory = id === "history";
     const queue = state.cards.filter(
       (card) => context.deck === "all" || card.deck === context.deck,
@@ -168,13 +172,17 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
         );
         return;
       }
+      beginSession(cards);
+    }
+    function beginSession(cards) {
       context.session = {
         queue: cards,
         index: 0,
         revealed: false,
         totals: [0, 0, 0],
       };
-      go("learn");
+      if (screen === "learn") void render(id, screen);
+      else go("learn");
     }
     if (
       isHistory &&
@@ -338,13 +346,18 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
     if (screen === "learn" && context.session) {
       const session = context.session;
       const card = session.queue[session.index];
-      if (!card) {
+      function showResult() {
+        const weak = session.queue
+          .slice(0, session.index)
+          .filter((answered) => context.state.ratings[keyOf(answered)] < 2);
         app.innerHTML =
           heading +
-          `<section class="card"><h2>学習結果</h2><p>覚えた ${session.totals[2]} · 微妙 ${session.totals[1]} · 覚えていない ${session.totals[0]}</p>${back}</section>`;
+          `<section class="card"><h2>学習結果</h2><p>覚えた ${session.totals[2]} · 微妙 ${session.totals[1]} · 覚えていない ${session.totals[0]}</p><div class="row">${weak.length ? `<button id="subject-retry" class="primary" type="button">苦手な${weak.length}枚をもう一度</button>` : ""}${back}</div></section>`;
         context.session = null;
-        return;
+        const retry = find("#subject-retry");
+        if (retry) retry.onclick = () => beginSession(weak);
       }
+      if (!card) return showResult();
       const { revealed } = session;
       app.innerHTML = `<div class="learning card-learning"><h1>カード学習</h1>
         <p class="muted">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問</p>
@@ -356,8 +369,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
         <div class="row subject-card-actions">${back}<button id="subject-finish" type="button">学習を終える</button></div></div>`;
       find("#subject-finish").onclick = () => {
         if (context.busy) return;
-        session.index = session.queue.length;
-        void render(id, screen);
+        showResult();
       };
       if (!revealed) {
         const reveal = () => {

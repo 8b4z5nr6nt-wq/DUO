@@ -62,6 +62,7 @@ function render() {
   const [route, ...parts] = (location.hash.slice(1) || "subjects").split("/");
   const inSubject = route === "subject";
   const atPicker = route === "subjects";
+  const about = route === "about";
   const geography = inSubject && parts[0] === "geography";
   if (inSubject && parts[0] === "time") {
     location.replace(geographyRoot);
@@ -71,7 +72,7 @@ function render() {
   const history = inSubject && parts[0] === "history";
   const engine = geography
     ? geographyStudy
-    : inSubject || atPicker
+    : inSubject || atPicker || about
       ? null
       : englishStudy;
   if (activeStudy !== engine) {
@@ -89,8 +90,25 @@ function render() {
     document.body.dataset.subjectTheme = parts[0];
   else delete document.body.dataset.subjectTheme;
   const subjectRoot = `#subject/${parts[0]}`;
+  const subjectName = geography
+    ? "地理総合"
+    : history
+      ? "歴史総合"
+      : parts[0] === "ja" && inSubject
+        ? "国語"
+        : engine
+          ? "英語"
+          : "";
+  const switcher = document.querySelector("#subject-switch");
+  switcher.hidden = !subjectName;
+  switcher.textContent = subjectName;
+  switcher.setAttribute("aria-label", subjectName + "・科目を切り替える");
   document.querySelector(".version-badge").href =
-    history || geography ? `${subjectRoot}/settings` : "#settings";
+    geography || useSubjectCards
+      ? subjectRoot + "/settings"
+      : engine
+        ? "#settings"
+        : "#about";
   const studyRoute = geography ? parts[1] || "home" : route;
   for (const link of document.querySelectorAll("[data-study-page]")) {
     const page = link.dataset.studyPage;
@@ -133,6 +151,9 @@ function render() {
     );
   if (engine)
     void engine.render(studyRoute, geography ? parts.slice(2) : parts);
+  else if (about)
+    app.innerHTML =
+      versionCard() + '<a class="button" href="#subjects">科目を選ぶ</a>';
   else if (atPicker) app.innerHTML = subjectPicker();
   else void subjectScreens.render(...parts);
   window.scrollTo(0, 0);
@@ -145,6 +166,7 @@ window.addEventListener("hashchange", () => {
 document.addEventListener("keydown", (event) => {
   if (
     !activeStudy ||
+    document.querySelector("#app-menu").open ||
     event.defaultPrevented ||
     event.isComposing ||
     event.altKey ||

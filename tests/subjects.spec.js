@@ -428,3 +428,55 @@ test("TXTの歴史教材を未分類として登録でき、再開や画面移�
   await expect(start).toBeVisible();
   await expect(notice).toBeHidden();
 });
+
+for (const subject of ["ja", "history"]) {
+  test(`${subject}の学習結果から評価した苦手カードだけを学び直せる`, async ({
+    page,
+  }) => {
+    await page.goto(`/#subject/${subject}/data`);
+    const cards = [1, 2, 3, 4].map((number) => ({
+      ...(subject === "ja" ? { deck: "modern" } : {}),
+      number,
+      question: `練習の質問${number}`,
+      answer: `練習の答え${number}`,
+    }));
+    await upload(page, material(subject, cards));
+    await confirm(page);
+    await page.getByRole("button", { name: "カード学習を開始" }).click();
+    for (const label of ["← 覚えていない", "覚えた →", "微妙"]) {
+      await page.getByRole("button", { name: "カードをめくる" }).click();
+      await page.getByRole("button", { name: label, exact: true }).click();
+    }
+    await page.getByRole("button", { name: "学習を終える" }).click();
+    const retry = page.getByRole("button", { name: "苦手な2枚をもう一度" });
+    await expect(retry).toBeVisible();
+    await retry.click();
+    for (const number of [1, 3]) {
+      await expect(page.locator(".prompt")).toHaveText(`練習の質問${number}`);
+      await page.getByRole("button", { name: "カードをめくる" }).click();
+      await page.getByRole("button", { name: "覚えた →", exact: true }).click();
+    }
+    await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await page.getByRole("link", { name: /のホーム$/ }).click();
+    await expect(page.getByText("4枚 · 覚えた 3枚")).toBeVisible();
+  });
+}
+
+test("国語のバージョン確認と科目切り替えから元の場所を選べる", async ({
+  page,
+}) => {
+  await page.goto("/#subject/ja");
+  await page.locator(".version-badge").click();
+  await expect(page).toHaveURL(/#subject\/ja\/settings$/);
+  await expect(page.getByRole("link", { name: "国語のホーム" })).toBeVisible();
+  await page.getByRole("link", { name: "国語・科目を切り替える" }).click();
+  await expect(page.getByRole("heading", { name: "科目を選ぶ" })).toBeVisible();
+  await page.locator(".version-badge").click();
+  await expect(page.locator(".version-card")).toBeVisible();
+  await page.getByRole("link", { name: "科目を選ぶ" }).click();
+  await page.getByRole("link", { name: "地 地理総合" }).click();
+  await expect(
+    page.getByRole("link", { name: "地理総合・科目を切り替える" }),
+  ).toBeVisible();
+});
