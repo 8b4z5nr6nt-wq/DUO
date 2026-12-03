@@ -1,3 +1,4 @@
+import { screenPages } from "./screen-pages.js";
 import { day, shuffle } from "./core.js";
 
 const base = "#subject/history";
@@ -291,6 +292,11 @@ export function renderHistoryScreen(
           )
           .join("") || '<p class="muted">学習履歴はまだありません。</p>'
       }</section>`;
+    const [weekly, mastery, recent] = app.querySelectorAll(":scope > section");
+    screenPages([
+      ["学習の概要", [weekly, mastery]],
+      ["学習履歴", [recent]],
+    ]);
     return true;
   }
 

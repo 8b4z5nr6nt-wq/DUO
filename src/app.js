@@ -1,3 +1,4 @@
+import "./reading-pages.js";
 import { installMenu, closeMenu } from "./menu.js";
 import { createSubjectScreens, subjectPicker } from "./subject-cards.js";
 import { createStudyApp } from "./study-app.js";
@@ -128,6 +129,7 @@ function render() {
     if (page === "data")
       link.textContent = history ? "データ" : "JSONを取り込む";
   }
+  main.dataset.screen = useSubjectCards ? parts[1] || "home" : studyRoute;
   const navRoute = ["detail", "section", "pick-range"].includes(studyRoute)
     ? "search"
     : ["learn", "result"].includes(studyRoute)
@@ -156,7 +158,7 @@ function render() {
       versionCard() + '<a class="button" href="#subjects">科目を選ぶ</a>';
   else if (atPicker) app.innerHTML = subjectPicker();
   else void subjectScreens.render(...parts);
-  window.scrollTo(0, 0);
+  main.scrollTop = 0;
 }
 document.querySelector("#notice-close").onclick = () => notify("");
 window.addEventListener("hashchange", () => {
@@ -280,3 +282,17 @@ async function init() {
   }
 }
 init();
+
+// Mobile Safari reports the keyboard in the visual viewport. Leave pinch zoom
+// to the browser and resize only the active learning screen.
+function fitLearningViewport() {
+  const viewport = window.visualViewport;
+  if (viewport?.scale === 1)
+    document.body.style.setProperty(
+      "--learning-height",
+      viewport.height + "px",
+    );
+  else document.body.style.removeProperty("--learning-height");
+}
+window.visualViewport?.addEventListener("resize", fitLearningViewport);
+fitLearningViewport();

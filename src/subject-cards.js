@@ -1,3 +1,4 @@
+import { screenPages } from "./screen-pages.js";
 import { createStorage, storageMessage } from "./storage.js";
 import { bindCardSwipe, bindCardTap } from "./swipe.js";
 import { day } from "./core.js";
@@ -211,6 +212,13 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
         <div class="row"><button id="subject-preview" type="button">取り込み前に確認</button>
         <button id="subject-template" type="button">JSONのひな形</button></div></section>
         ${isHistory ? `<section class="card"><h2>バックアップ</h2><p>教材・評価・履歴・設定を保存します。復元は上の取り込みから行えます。</p><button id="history-backup" type="button">バックアップを保存</button></section>` : ""}${back}`;
+      if (isHistory) {
+        const [materials, backup] = app.querySelectorAll(":scope > section");
+        screenPages([
+          ["教材の取り込み", [materials]],
+          ["バックアップ", [backup]],
+        ]);
+      }
       if (isHistory)
         find("#history-backup").onclick = () => {
           const current = context.state;
@@ -364,7 +372,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
         <section class="swipe-card learning-card" aria-label="学習カード">
           <div class="card-question"><p class="prompt">${esc(card.question)}</p></div>
           <div class="card-answer" aria-live="polite">${revealed ? `<p>${esc(card.answer)}</p>` : '<p class="muted">タップして答えを表示</p>'}</div>
-        </section>
+        </section><reading-pages hidden></reading-pages>
         ${revealed ? '<div class="row card-ratings"><button data-subject-rating="0">← 覚えていない</button><button data-subject-rating="1">微妙</button><button class="primary" data-subject-rating="2">覚えた →</button></div>' : '<button id="subject-flip" class="primary">カードをめくる</button>'}
         <div class="row subject-card-actions">${back}<button id="subject-finish" type="button">学習を終える</button></div></div>`;
       find("#subject-finish").onclick = () => {

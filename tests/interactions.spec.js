@@ -254,7 +254,7 @@ test("今日の10問はキーボードで覚えた単語を日本語から英語
   expect(s.sessions.at(-1).attempts).toHaveLength(1);
 });
 
-test("長い例文カードは先頭から読めて上下の本文を個別にスクロールできる", async ({
+test("長い学習カードは縦操作で動かず、ページ送りで最後まで読める", async ({
   page,
 }) => {
   await seed(page, [
@@ -274,18 +274,60 @@ test("長い例文カードは先頭から読めて上下の本文を個別に�
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await page.locator(".swipe-card").click();
-  for (const selector of [".card-question", ".card-answer"]) {
-    const metrics = await page.locator(selector).evaluate((el) => {
-      el.scrollTop = 0;
-      const start = el.querySelector("p").getBoundingClientRect().top;
-      const top = el.getBoundingClientRect().top;
-      const height = el.clientHeight;
-      const total = el.scrollHeight;
-      el.scrollTop = total;
-      return { start, top, height, total, scrolled: el.scrollTop };
+  const pager = page.getByRole("group", { name: "本文のページ送り" });
+  const next = pager.getByRole("button", { name: "本文の次のページ" });
+  await expect(next).toBeEnabled();
+  const offsets = () =>
+    page.evaluate(() =>
+      [
+        document.scrollingElement,
+        document.querySelector("#app"),
+        ...document.querySelectorAll(".card-question,.card-answer"),
+      ].map((el) => el.scrollTop),
+    );
+  const before = await offsets();
+  const box = await page.locator(".card-question").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 400);
+  if (page.context().browser().browserType().name() === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setTouchEmulationEnabled", {
+      enabled: true,
+      maxTouchPoints: 2,
     });
-    expect(metrics.start).toBeGreaterThanOrEqual(metrics.top);
-    expect(metrics.total).toBeGreaterThan(metrics.height);
-    expect(metrics.scrolled).toBeGreaterThan(0);
+    const point = (y) => ({
+      x: box.x + box.width / 2,
+      y: box.y + box.height * y,
+    });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point(0.8)],
+    });
+    for (const y of [0.7, 0.6, 0.5, 0.4, 0.3])
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [point(y)],
+      });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await cdp.detach();
   }
+  expect(await offsets()).toEqual(before);
+  const count = Number(
+    (await pager.locator("output").textContent()).split("/")[1],
+  );
+  for (let i = 1; i < count; i++) await next.click();
+  await expect(next).toBeDisabled();
+  expect(
+    await page
+      .locator(".card-question,.card-answer")
+      .evaluateAll((regions) =>
+        regions.every(
+          (el) => el.scrollHeight - el.clientHeight - el.scrollTop <= 2,
+        ),
+      ),
+  ).toBe(true);
+  expect((await offsets()).slice(0, 2)).toEqual(before.slice(0, 2));
 });

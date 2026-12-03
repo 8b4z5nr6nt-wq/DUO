@@ -2194,3 +2194,467 @@ body[data-subject-theme] #app .quiet-action:not(.primary),
 .section-controls button {
   white-space: nowrap;
 }
+
+/* The header, the current view and its actions share one usable viewport. */
+body {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+body > header,
+body > #notice,
+body > .update-banner {
+  flex: none;
+}
+body > header {
+  width: 100%;
+  margin: 0 auto;
+  padding-block: calc(6px + env(safe-area-inset-top)) 4px;
+}
+body > main {
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0 auto;
+  padding-block: 4px max(8px, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: auto;
+}
+#app h1 {
+  font-size: clamp(22px, 3vw, 30px);
+  margin-block: 4px 8px;
+}
+#app > h1 + .muted {
+  margin-bottom: 6px;
+}
+#app:has(.screen-pages),
+#app:has(> .learning),
+#app[data-screen="result"],
+#app[data-screen="detail"] {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#app > :is(h1, h2, p, .screen-chooser, .detail-navigation) {
+  flex: none;
+}
+#app :is(.paged-form, .screen-pages) {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.paged-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#app :is(#edit-form, #setup-form).paged-form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.screen-chooser {
+  align-self: stretch;
+  margin: 0;
+  flex: none;
+  min-height: 38px;
+  padding-block: 5px;
+  font-weight: 600;
+}
+.screen-pages {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.screen-pages::-webkit-scrollbar {
+  display: none;
+}
+.screen-pane {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  padding: 1px 2px 5px;
+}
+.screen-pane > .card,
+.screen-pane > .grid,
+.screen-pane > details {
+  margin: 0 0 8px;
+}
+.screen-pane :is(input, select, textarea, button) {
+  scroll-margin-block: 6px;
+}
+#setup-form .setup-basic > :is(fieldset, section),
+.setup-options,
+#edit-form .screen-pane {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+#setup-form .setup-basic {
+  display: grid;
+  gap: 7px;
+}
+#setup-form .setup-basic fieldset {
+  margin: 0;
+  position: relative;
+  padding-top: 32px;
+}
+#setup-form .setup-basic legend {
+  position: absolute;
+  inset: 6px auto auto 12px;
+  padding: 0;
+  font-size: 14px;
+  color: var(--ink);
+  background: none;
+  font-weight: 650;
+}
+.mode-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.mode-tiles button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  padding: 9px 2px;
+  min-height: 72px;
+  background: transparent;
+  line-height: 1.2;
+}
+#app .mode-tiles button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--active);
+  color: var(--ink);
+}
+.mode-icon {
+  display: block;
+  width: 30px;
+  height: 20px;
+  position: relative;
+  color: currentColor;
+}
+.icon-card {
+  border: 2px solid;
+  border-radius: 3px;
+  transform: rotate(-6deg);
+  box-shadow:
+    3px 3px 0 -1px var(--surface),
+    3px 3px currentColor;
+}
+.icon-card::after {
+  content: "";
+  position: absolute;
+  inset: 5px 4px;
+  border-block: 1px solid;
+}
+.icon-choice {
+  background: repeating-linear-gradient(
+      to bottom,
+      currentColor 0 2px,
+      transparent 2px 8px
+    )
+    right top/72% 100% no-repeat;
+}
+.icon-choice::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: radial-gradient(
+      circle at 2.5px 2.5px,
+      currentColor 2px,
+      transparent 2.5px
+    )
+    0 0/5px 8px;
+}
+.icon-text {
+  border: 2px solid;
+  border-radius: 4px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.6px)
+    center/5px 5px;
+}
+.direction-switch {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  border-radius: 10px;
+}
+.direction-switch button {
+  width: 50%;
+  min-height: 40px;
+  padding: 6px;
+  border: 0;
+  border-radius: 0;
+}
+#app .direction-switch button[aria-pressed="true"] {
+  background: #b2d4c8;
+  color: #172a24;
+}
+.direction-switch span {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  color: var(--ink);
+  background: var(--page);
+  border-radius: 50%;
+  width: 26px;
+  text-align: center;
+  pointer-events: none;
+}
+#setup-form .setup-range .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#setup-form .setup-range label {
+  margin: 0 0 5px;
+}
+#setup-form .setup-range :is(select, input) {
+  min-height: 40px;
+  padding: 6px 8px;
+}
+.setup-range #range-summary {
+  margin: 0;
+  font-size: 12px;
+}
+#setup-form .study-startbar {
+  flex: none;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.setup-resume {
+  margin: 0;
+}
+.setup-resume .button {
+  min-height: 38px;
+  padding: 5px 12px;
+}
+#settings-form > button,
+#edit-form > button {
+  flex: none;
+}
+#app > .learning {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#app .learning > :not(.learning-card) {
+  flex: none;
+  margin-block: 0;
+}
+#app .learning > .learning-card {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+  margin: 2px auto;
+  width: 100%;
+}
+#app .learning > .swipe-card {
+  flex: 1 1 18rem;
+  max-height: min(50dvh, 480px);
+  overflow: hidden;
+}
+#app .learning > button {
+  align-self: start;
+}
+#app .card-learning > :is(#flip-card, #subject-flip) {
+  align-self: stretch;
+}
+#app .learning .card-clock progress {
+  margin: 0;
+  height: 6px;
+}
+#app .learning .handwriting-canvas {
+  height: clamp(140px, 28dvh, 300px);
+}
+#app .input-method,
+#app .learning .prompt {
+  margin-block: 4px 8px;
+}
+#app #answer-form > .row {
+  margin-top: 8px;
+}
+#app[data-screen="result"] > section,
+#app[data-screen="detail"] > .focus-card {
+  min-height: 0;
+  overflow: auto;
+  flex: 1 1 auto;
+  margin: 0;
+}
+#app[data-screen="result"] > .button {
+  align-self: start;
+}
+#app:has(> .section-browser),
+#app:has(> .history-search-panel) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#app :is(.section-browser, .history-search-panel) {
+  flex: 1 1 0;
+  min-height: 10rem;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow: auto;
+}
+.section-browser > #list,
+#history-list {
+  overflow: auto;
+  min-height: 5rem;
+  flex: 1 1 auto;
+}
+.section-browser > :not(#list),
+.history-search-panel > :not(#history-list) {
+  flex: none;
+}
+#app .search-tools,
+#app .range-toolbar {
+  margin: 0;
+  padding: 6px 10px;
+}
+#app .search-summary,
+#app .section-tabs {
+  margin: 0;
+  padding-block: 2px;
+}
+#app .browse-meter {
+  position: static;
+  margin: 0;
+  padding-block: 3px;
+}
+#app .range-toolbar {
+  position: static;
+}
+@media (max-height: 540px) {
+  #app > .learning {
+    min-height: 13rem;
+  }
+  #app .screen-pages {
+    min-height: 6rem;
+  }
+  #app:has(.history-search-panel) .history-search-panel {
+    display: block;
+  }
+}
+
+/* An active question stays still under a finger, a stylus or the mouse wheel. */
+body:has(.learning) {
+  height: var(--learning-height, 100dvh);
+  overscroll-behavior: none;
+}
+#app:has(> .learning) {
+  overflow: clip;
+}
+#app > .learning {
+  min-height: 0;
+  touch-action: pinch-zoom;
+  overflow: clip;
+}
+#app
+  .learning
+  :is(.learning-card, .card-question, .card-answer, .scroll, textarea) {
+  overflow-y: hidden;
+  overscroll-behavior: none;
+}
+#app .learning .scroll {
+  overflow-x: auto;
+}
+#app .learning textarea {
+  resize: none;
+}
+#app reading-pages:not([hidden]) {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+reading-pages button {
+  min-height: 38px;
+  padding: 4px 12px;
+}
+#app .learning:has(reading-pages:not([hidden])) .card-swipe-help {
+  display: none;
+}
+#app .learning > .learning-card {
+  flex: 1 1 0;
+}
+#app .history-search-panel #history-list {
+  overflow-y: auto;
+}
+#history-settings .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-height: 620px) {
+  #app .learning .card-swipe-help {
+    display: none;
+  }
+  #app .learning :is(button, .button):not(.card-word) {
+    min-height: 36px;
+    padding-block: 4px;
+  }
+  #app .learning > h1 {
+    font-size: 19px;
+  }
+  #app .learning > .muted {
+    font-size: 12px;
+  }
+  #app .learning > .learning-card {
+    padding-block: 8px;
+  }
+  #app .learning > .swipe-card {
+    padding: 0;
+    max-height: none;
+  }
+  #app .learning .handwriting-canvas {
+    height: clamp(72px, 24dvh, 140px);
+  }
+  #app .learning :is(.card-clock, .row) {
+    gap: 4px;
+  }
+}
+@media (max-height: 440px) {
+  body:has(.learning) > header {
+    padding-block: env(safe-area-inset-top) 0;
+  }
+  body:has(.learning)
+    header
+    :is(#menu-toggle, #subject-switch, .version-badge) {
+    min-height: 32px;
+    height: 32px;
+    padding-block: 0;
+  }
+  #app .learning {
+    gap: 2px;
+  }
+  #app .learning > h1 {
+    font-size: 16px;
+  }
+  #app .learning > .muted {
+    margin: 0;
+  }
+}

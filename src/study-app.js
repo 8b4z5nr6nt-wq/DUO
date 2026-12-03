@@ -1,3 +1,4 @@
+import { screenPages } from "./screen-pages.js";
 import {
   answerScaffold,
   scaffoldAnswer,
@@ -249,7 +250,38 @@ export function createStudyApp(
   function setup() {
     app.innerHTML =
       title("学習設定") +
-      `${study ? `<p>${resumeLink()}</p>` : ""}<form id="setup-form"><div class="grid"><label>種類<select name="kind"><option value="sentence">${labels.sentence}</option><option value="word">${labels.word}</option><option value="all">${labels.all}</option></select></label>${geography ? '<input type="hidden" name="direction" value="en-ja">' : '<label>出題方向<select name="direction"><option value="en-ja">英語 → 日本語</option><option value="ja-en">日本語 → 英語</option></select></label>'}<label>回答方法<select name="answerMode"><option value="text">キーボード</option><option value="scribble">手書き（Apple Pencil）・スクリブル自動採点</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">筆跡を保存（Apple Pencil・指／自己採点）</option></select></label></div><details class="compact-help"><summary>回答方法のヘルプ</summary><p>Apple Pencil：スクリブルで変換した文字を自動採点。4択：異なる答えが4件以上必要。筆跡保存：正解と比べて自己採点。</p></details>${scheduleField()}<div class="range-controls"><div class="row between"><button type="button" id="choose-range">範囲を選択</button><button type="button" id="clear-range" class="quiet-action">全範囲に戻す</button></div><p id="range-summary" class="muted" aria-live="polite"></p></div><details><summary>番号を入力して範囲指定</summary><fieldset><legend>番号で範囲指定（空欄は全範囲）</legend><label>セクション<input name="sections" placeholder="例: 1-5,8"></label><div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div></fieldset></details><label>問題数（空欄は全問）<input type="number" name="count" min="1" max="10000" placeholder="全問"></label><details ${options.order === "random" || options.filter !== "all" ? "open" : ""}><summary>絞り込み・出題順</summary><div class="grid"><label>絞り込み<select name="filter"><option value="all">登録済みすべて</option><option value="weak">苦手（微妙・覚えてない）</option><option value="due">復習期限が来た問題</option><option value="favorite">お気に入り</option><option value="review">要復習マーク</option></select></label><label>順序<select name="order"><option value="number">番号順</option><option value="random">ランダム</option></select></label></div></details><details><summary>タイマー・ヒント</summary><fieldset><legend>時間設定</legend>${timingFields(state.settings)}</fieldset></details><div class="study-startbar"><p id="target-count" aria-live="polite"></p><button class="primary" type="submit">${study ? "今の学習を終了して新しく開始" : "学習を開始"}</button></div></form><details class="reset-options"><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>`;
+      `${study ? `<p class="setup-resume">${resumeLink()}</p>` : ""}
+      <form id="setup-form" class="paged-form">
+        <section class="setup-basic">
+          <fieldset class="mode-panel"><legend>出題方式を選択</legend>
+            <div class="mode-tiles">${[
+              ["card", "カード形式"],
+              ["choice", "4択"],
+              ["text", "タイピング"],
+            ]
+              .map(
+                ([mode, name]) =>
+                  `<button type="button" data-format="${mode}" aria-pressed="false"><i aria-hidden="true" class="mode-icon icon-${mode}"></i>${name}</button>`,
+              )
+              .join("")}</div>
+          </fieldset>
+          ${geography ? "" : `<fieldset class="direction-panel"><legend>出題方向を選択</legend><div class="direction-switch"><button type="button" data-direction="en-ja">英 → 日</button><span aria-hidden="true">⇄</span><button type="button" data-direction="ja-en">日 → 英</button></div></fieldset>`}
+          <section class="setup-range">
+            ${scheduleField()}
+            <div class="grid"><label>種類<select name="kind"><option value="sentence">${labels.sentence}</option><option value="word">${labels.word}</option><option value="all">${labels.all}</option></select></label><label>問題数（空欄は全問）<input type="number" name="count" min="1" max="10000" placeholder="全問"></label></div>
+            <button type="button" id="choose-range" class="quiet-action">範囲を選択</button><p id="range-summary" class="muted" aria-live="polite"></p>
+          </section>
+        </section>
+        <section class="setup-options">
+          <div class="grid"><label>回答方法<select name="answerMode"><option value="text">キーボード</option><option value="scribble">手書き（Apple Pencil）・スクリブル自動採点</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">筆跡を保存（Apple Pencil・指／自己採点）</option></select></label>${geography ? '<input type="hidden" name="direction" value="en-ja">' : '<label>出題方向<select name="direction"><option value="en-ja">英語 → 日本語</option><option value="ja-en">日本語 → 英語</option></select></label>'}</div>
+          <details class="compact-help"><summary>回答方法のヘルプ</summary><p>Apple Pencil：スクリブルで変換した文字を自動採点。4択：異なる答えが4件以上必要。筆跡保存：正解と比べて自己採点。</p></details><button type="button" id="clear-range" class="quiet-action">全範囲に戻す</button><details><summary>番号を入力して範囲指定</summary><fieldset><legend>番号で範囲指定（空欄は全範囲）</legend><label>セクション<input name="sections" placeholder="例: 1-5,8"></label><div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div></fieldset></details><details ${options.order === "random" || options.filter !== "all" ? "open" : ""}><summary>絞り込み・出題順</summary><div class="grid"><label>絞り込み<select name="filter"><option value="all">登録済みすべて</option><option value="weak">苦手（微妙・覚えてない）</option><option value="due">復習期限が来た問題</option><option value="favorite">お気に入り</option><option value="review">要復習マーク</option></select></label><label>順序<select name="order"><option value="number">番号順</option><option value="random">ランダム</option></select></label></div></details><details><summary>タイマー・ヒント</summary><fieldset><legend>時間設定</legend>${timingFields(state.settings)}</fieldset></details><details class="reset-options"><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>
+        </section>
+        <div class="study-startbar"><p id="target-count" aria-live="polite"></p><button class="primary" type="submit">${study ? "今の学習を終了して新しく開始" : "学習を開始"}</button></div>
+      </form>`;
+    screenPages([
+      ["基本設定", [$(".setup-basic")]],
+      ["詳細設定・手書き", [$(".setup-options")]],
+    ]);
     $("#reset-study").onclick = async () => {
       if (
         await commit((s) => {
@@ -268,6 +300,42 @@ export function createStudyApp(
     let pendingSave = Promise.resolve();
     for (const [k, v] of Object.entries(options))
       if (form.elements[k]) form.elements[k].value = v;
+    function syncChoices() {
+      const mode = form.elements.answerMode.value;
+      for (const tile of form.querySelectorAll("[data-format]")) {
+        const typing = ["scribble", "handwriting", "text"].includes(mode);
+        tile.setAttribute(
+          "aria-pressed",
+          String(
+            typing
+              ? tile.dataset.format === "text"
+              : tile.dataset.format === mode,
+          ),
+        );
+        if (tile.dataset.format === "text")
+          tile.lastChild.textContent =
+            mode === "scribble"
+              ? "手書き入力"
+              : mode === "handwriting"
+                ? "筆跡を保存"
+                : "タイピング";
+      }
+      for (const button of form.querySelectorAll("[data-direction]"))
+        button.setAttribute(
+          "aria-pressed",
+          String(button.dataset.direction === form.elements.direction.value),
+        );
+    }
+    form.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-format], [data-direction]");
+      if (!button) return;
+      const field = button.dataset.format
+        ? form.elements.answerMode
+        : form.elements.direction;
+      field.value = button.dataset.format || button.dataset.direction;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    syncChoices();
     const read = () => {
       options = {
         ...options,
@@ -338,6 +406,7 @@ export function createStudyApp(
       });
     };
     form.addEventListener("input", (event) => {
+      syncChoices();
       if (event.target.name === "scheduleRange") {
         options = applyScheduleRange(options, event.target.value);
         for (const field of ["kind", "sections", "sentences", "words"])
@@ -496,7 +565,7 @@ export function createStudyApp(
       !geography && study.direction === "en-ja" && item.kind === "sentence"
         ? cardWordSegments(item, state.items)
         : [{ text: study.direction === "en-ja" ? item.en : item.ja }];
-    app.innerHTML = `<div class="learning card-learning">${title("カード学習", `${study.index + 1} / ${study.queue.length} 問 · ${type(item)} ${item.number}`)}<div class="card-clock"><span id="timer"></span><button id="pause">${study.paused ? "再開" : "一時停止"}</button><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード"><div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div><div class="card-answer" aria-live="polite">${revealed ? `<p>${esc(answerText())}</p>` : `<p class="muted">${study.config.timer ? "タップ・時間切れで答えを表示" : "タップして答えを表示"}</p>`}</div></section><p id="hint" hidden></p>${revealed ? `<p class="card-swipe-help">左へ：覚えていない　／　右へ：覚えた</p><div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>` : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
+    app.innerHTML = `<div class="learning card-learning">${title("カード学習", `${study.index + 1} / ${study.queue.length} 問 · ${type(item)} ${item.number}`)}<div class="card-clock"><span id="timer"></span><button id="pause">${study.paused ? "再開" : "一時停止"}</button><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード"><div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div><div class="card-answer" aria-live="polite">${revealed ? `<p>${esc(answerText())}</p>` : `<p class="muted">${study.config.timer ? "タップ・時間切れで答えを表示" : "タップして答えを表示"}</p>`}</div></section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? `<p class="card-swipe-help">左へ：覚えていない　／　右へ：覚えた</p><div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>` : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
     $("#pause").onclick = () => {
       if (!study.paused) advanceClock();
       study.paused = !study.paused;
@@ -665,7 +734,7 @@ export function createStudyApp(
     }
     const item = current(),
       prompt = study.direction === "en-ja" ? item.en : item.ja;
-    app.innerHTML = `<div class="learning">${title(study.dailyDate ? "今日の10問" : "学習", `${study.index + 1} / ${study.queue.length} 問 · ${type(item)} ${item.number} · セクション ${item.section} · ${directionLabel(study.direction)}`)}<div class="row between"><span id="timer" aria-live="off"></span><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の間違いの記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
+    app.innerHTML = `<div class="learning">${title(study.dailyDate ? "今日の10問" : "学習", `${study.index + 1} / ${study.queue.length} 問 · ${type(item)} ${item.number} · セクション ${item.section} · ${directionLabel(study.direction)}`)}<div class="row between"><span id="timer" aria-live="off"></span><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の間違いの記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
     $("#pause").onclick = () => {
       captureAnswer();
       if (!study.paused) advanceClock();
@@ -728,7 +797,8 @@ export function createStudyApp(
           }
         };
       }
-      if (input && !study.paused) input.focus();
+      if (input && !study.paused && matchMedia("(pointer: fine)").matches)
+        input.focus({ preventScroll: true });
       if (study.inputMode === "handwriting") bindHandwriting();
       app.querySelectorAll("[data-choice]").forEach(
         (button) =>
@@ -1418,6 +1488,13 @@ export function createStudyApp(
         .join(
           "",
         )}<button class="primary">保存</button> ${link("data", "戻る")}</form>`;
+    const editor = $("#edit-form");
+    editor.classList.add("paged-form");
+    const fields = [...editor.querySelectorAll(":scope > label")];
+    screenPages([
+      ["問題と答え", [editor.querySelector(".grid"), ...fields.slice(0, 2)]],
+      ["別解・補足", fields.slice(2)],
+    ]);
     $("#edit-form").onsubmit = async (e) => {
       e.preventDefault();
       const form = e.currentTarget;
@@ -1523,12 +1600,33 @@ export function createStudyApp(
         .join(
           "",
         )}</div><h2>学習履歴</h2>${state.sessions.length ? [...state.sessions].reverse().map(sessionHTML).join("") : '<p class="empty">まだ履歴がありません。</p>'}`;
+    const [weekly, mastery] = app.querySelectorAll(":scope > .card");
+    const historyTitle = app.querySelector(":scope > h2");
+    const history = [...app.children].slice(
+      [...app.children].indexOf(historyTitle),
+    );
+    screenPages([
+      ["学習の概要", [weekly, mastery]],
+      ["セクション別の進捗", [app.querySelector(":scope > .grid")]],
+      ["学習履歴", history],
+    ]);
     mountDrawingPreviews();
   }
   function data() {
     app.innerHTML =
       title("データ管理", `${state.items.length} 件登録済み`) +
       `<section class="card"><h2>教材JSONの手動インポート</h2><ol class="flow-steps" aria-label="インポートの流れ"><li>ファイルを選ぶ</li><li>内容を確認</li><li>登録する</li></ol>${geography ? "" : '<details class="compact-help"><summary>登録ルール</summary><p>青文字の見出しと主要な訳をそのまま登録。関連語は出題対象外です。CSV・個別編集も利用できます。</p></details>'}<label>登録方法<select id="import-mode"><option value="add">追加（同じ番号があれば中止）</option><option value="update">追加・更新（同じ番号の教材だけ更新）</option></select></label><label>ファイル<input id="import-file" type="file" ${geography ? "" : 'accept=".json,.csv,application/json,text/csv"'}></label><label>または貼り付け<textarea id="import-text" spellcheck="false"></textarea></label>${geography ? "" : '<label>形式<select id="import-format"><option value="json">JSON</option><option value="csv">CSV</option></select></label>'}<button id="preview-import" class="primary">取り込み前に確認</button></section><section class="card"><h2>登録・編集</h2><div class="row">${link("edit", "1件ずつ登録")}${link("search", "検索して編集")}${geography ? "" : '<button id="demo" class="quiet-action">開発用の架空データを追加</button>'}</div>${geography ? "" : '<p class="muted">サンプルは教材の内容を含みません。</p>'}</section><section class="card"><h2>全データバックアップ・復元</h2><button id="export">JSONバックアップを保存</button><p class="muted">教材・履歴・設定をまとめて保存します。</p><details class="study-disclosure"><summary>バックアップから復元</summary><label>バックアップを選択<input id="backup-file" type="file" accept=".json,application/json"></label><label>復元方法<select id="restore-mode"><option value="merge">追加統合（既存問題・設定を優先）</option><option value="replace">既存データを消して完全復元</option></select></label><label>またはバックアップJSONを貼り付け<textarea id="backup-text"></textarea></label><button id="preview-backup">復元前に確認</button><details class="compact-help"><summary>復元時の注意</summary><p>復元すると途中の学習は終了します。追加統合では既存の問題・設定を優先し、履歴の重複を防ぎます。復習記録は新しい更新を採用します。</p></details></details></section><div id="preview"></div>${help()}`;
+    const sections = app.querySelectorAll(":scope > .card");
+    screenPages([
+      ["教材の取り込み", [sections[0]]],
+      ["登録・編集", [sections[1]]],
+      [
+        "バックアップ・復元",
+        [sections[2], app.querySelector(":scope > details")].filter(
+          (node) => node?.parentElement === app,
+        ),
+      ],
+    ]);
     if ($("#demo"))
       $("#demo").onclick = async () => {
         if (
@@ -1747,6 +1845,22 @@ export function createStudyApp(
         .join(
           "",
         )}<details class="compact-help"><summary>判定の補足</summary><p>全角英数字・前後の空白は自動調整。意味が同じ別の表現は自己採点で調整できます。</p></details></section><section class="card"><h2>復習間隔（日）</h2><div class="grid">${ratings.map((r, i) => `<label>${r}<input name="interval${i}" type="number" min="1" max="365" value="${s.intervals[i]}" required></label>`).join("")}</div><details class="compact-help"><summary>復習間隔について</summary><p>「覚えた」が続くと最大8倍に延長。設定変更は次の評価から反映します。</p></details></section><button class="primary">設定を保存</button></form><section class="card"><h2>端末ストレージ</h2><p id="storage-estimate">確認中…</p><button id="persist">永続保存をリクエスト</button><p class="muted">バックアップは定期的に保存してください。</p></section>${help()}`;
+    const form = $("#settings-form");
+    form.classList.add("paged-form");
+    const [timing, grading, intervals] =
+      form.querySelectorAll(":scope > section");
+    screenPages([
+      ["学習目標・時間", [timing]],
+      ["採点・復習", [grading, intervals]],
+      [
+        "アプリ・端末",
+        [
+          $(".version-card"),
+          app.querySelector(":scope > section:last-of-type"),
+          app.querySelector(":scope > details"),
+        ],
+      ],
+    ]);
     $("#settings-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
