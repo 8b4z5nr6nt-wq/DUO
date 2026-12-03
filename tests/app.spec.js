@@ -57,6 +57,7 @@ test("オフラインで再読み込み・検索・4方向学習・履歴保存�
   await setup(page);
   await page.getByLabel("あなたの回答").fill("wrong answer");
   await page.getByRole("button", { name: "回答を確認" }).click();
+  await page.getByText("自己採点・再挑戦", { exact: true }).click();
   await page.locator("#correctness").selectOption("incorrect");
   await page
     .getByRole("button", { name: "覚えてないとして記録し、その場で再挑戦" })
@@ -67,7 +68,7 @@ test("オフラインで再読み込み・検索・4方向学習・履歴保存�
   await page.getByLabel("あなたの回答").fill("MOON  GARDEN");
   await page.getByLabel("あなたの回答").press("Enter");
   await expect(page.getByText("登録された正解と一致しました")).toBeVisible();
-  await page.getByRole("button", { name: "覚えた", exact: true }).click();
+  await page.locator("#auto-next").click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
   await expect(page.getByText("2 回答", { exact: false })).toBeVisible();
   await expect(
@@ -81,7 +82,7 @@ test("オフラインで再読み込み・検索・4方向学習・履歴保存�
     await setup(page, kind, direction);
     await page.getByLabel("あなたの回答").fill(answer);
     await page.getByRole("button", { name: "回答を確認" }).click();
-    await page.getByRole("button", { name: "覚えた", exact: true }).click();
+    await page.locator("#auto-next").click();
     await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
   }
   await page.reload();
@@ -115,6 +116,7 @@ test("タイマー・ヒント・一時停止・時間切れ後の再挑戦", as
   await expect(
     page.getByRole("heading", { name: "時間切れ", exact: true }),
   ).toBeVisible({ timeout: 6000 });
+  await page.getByText("自己採点・再挑戦", { exact: true }).click();
   await page
     .getByRole("button", { name: "覚えてないとして記録し、その場で再挑戦" })
     .click();
@@ -125,7 +127,7 @@ test("タイマー・ヒント・一時停止・時間切れ後の再挑戦", as
   await expect(
     page.getByRole("heading", { name: "時間切れ", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "覚えた", exact: true }).click();
+  await page.locator("#auto-next").click();
   await expect(page.getByRole("img", { name: /時間切れ 1/ })).toBeVisible();
 });
 test("取込検証・CSV登録・編集・追加統合と置換復元", async ({ page }) => {
@@ -200,10 +202,12 @@ test("取込検証・CSV登録・編集・追加統合と置換復元", async ({
     },
   };
   await navigate(page, "データ");
+  await page.getByText("バックアップから復元", { exact: true }).click();
   await page.locator("#backup-text").fill(JSON.stringify(backup));
   await page.getByRole("button", { name: "復元前に確認" }).click();
   await page.getByRole("button", { name: "この内容で復元" }).click();
   await expect(page.getByText("3 件登録済み")).toBeVisible();
+  await page.getByText("バックアップから復元", { exact: true }).click();
   await page.locator("#restore-mode").selectOption("replace");
   await page.locator("#backup-text").fill(JSON.stringify(backup));
   await page.getByRole("button", { name: "復元前に確認" }).click();

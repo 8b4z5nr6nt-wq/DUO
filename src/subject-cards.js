@@ -445,13 +445,17 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
           : ""
       }
       <p>${queue.length}枚 · 覚えた ${learned}枚</p>
+      <div class="subject-home-actions">
       ${
         context.session
           ? `<a class="button primary" href="${base}/learn">途中の学習を再開</a>`
-          : `<button id="subject-start" type="button" ${!queue.length || context.busy ? "disabled" : ""} class="primary">カード学習を開始</button>`
+          : queue.length
+            ? `<button id="subject-start" type="button" ${context.busy ? "disabled" : ""} class="primary">カード学習を開始</button>`
+            : ""
       }
-      <a class="button" href="${base}/data">JSONを取り込む</a>
-      ${isHistory ? `<a class="button" href="${base}/setup">範囲・出題設定</a>` : ""}
+      <a class="button ${state.cards.length || context.session ? "quiet-action" : "primary"}" href="${base}/data">JSONを取り込む</a>
+      ${isHistory && state.cards.length ? `<a class="button quiet-action" href="${base}/setup">範囲・出題設定</a>` : ""}
+      </div>
     </section>`;
     const deck = find("#subject-deck");
     if (deck) {

@@ -55,6 +55,7 @@ for (const subject of ["英語", "地理"]) {
     await expect(page.locator("#answer")).toHaveValue("自分の言葉で書いた答え");
 
     await page.getByRole("button", { name: "回答を確認" }).click();
+    await page.getByText("自己採点・再挑戦", { exact: true }).click();
     await page.locator("#correctness").selectOption("correct");
     await page.locator("#auto-next").click();
     await expect(page.locator(".learning")).toContainText("2 / 2 問");

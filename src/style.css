@@ -461,33 +461,6 @@ a {
   min-height: 170px;
   line-height: 1.8;
 }
-.answer-modes {
-  display: inline-grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  max-width: 100%;
-  margin: 8px 0 20px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  background: var(--surface);
-}
-.answer-modes button {
-  min-width: 108px;
-  min-height: 44px;
-  padding: 9px 16px;
-  border-color: transparent;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--ink);
-  box-shadow: none;
-}
-.answer-modes button[aria-pressed="true"] {
-  border-color: var(--line);
-  background: var(--active);
-  color: var(--ink);
-  box-shadow: none;
-}
 .handwriting-workspace {
   min-width: 0;
   margin: 0 0 16px;
@@ -1022,14 +995,6 @@ ins {
   .handwriting-toolbar button {
     padding: 8px 10px;
   }
-  .answer-modes {
-    display: grid;
-    margin-top: 4px;
-    margin-bottom: 12px;
-  }
-  .answer-modes button {
-    min-width: 0;
-  }
   .search-tools {
     grid-template-columns: minmax(0, 1fr);
     padding: 18px;
@@ -1202,14 +1167,6 @@ label {
   .eyebrow {
     display: none;
   }
-  .answer-modes {
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .answer-modes button {
-    font-size: 12px;
-    padding: 8px 10px;
-  }
   .learning-card {
     margin: 10px 0;
   }
@@ -1356,8 +1313,8 @@ header #connection {
 #app-menu {
   position: fixed;
   inset: 0 auto 0 0;
-  width: 60vw;
-  max-width: none;
+  width: clamp(15rem, 60vw, 21rem);
+  max-width: 90vw;
   height: 100vh;
   height: 100dvh;
   max-height: 100vh;
@@ -1692,20 +1649,17 @@ button {
 }
 .study-startbar {
   flex-wrap: wrap;
-  position: sticky;
-  bottom: max(8px, env(safe-area-inset-bottom));
-  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 12px 0 0;
   margin-top: 16px;
-  border-radius: 16px;
-  background: #293236;
+  border-radius: 0;
+  background: transparent;
   color: var(--ink);
   box-shadow: none;
-  border: 1px solid var(--line);
+  border-top: 1px solid var(--line);
 }
 .study-startbar #target-count {
   margin: 0;
@@ -2068,4 +2022,175 @@ body[data-subject-theme] #app button[aria-current="true"] {
 }
 #preview {
   scroll-margin-top: 12px;
+}
+
+/* Give reading and form screens the same left edge as their navigation. */
+body:not(.browse-view) :is(header, main) {
+  max-width: 52rem;
+}
+.home-layout,
+.subject-picker {
+  max-width: none;
+}
+header #menu-toggle {
+  min-height: 44px;
+  height: 44px;
+  line-height: 1;
+  font-size: 22px;
+}
+header .version-badge,
+header #connection {
+  background: transparent;
+  border: 0;
+  padding-inline: 4px;
+  color: var(--muted);
+}
+header .version-badge {
+  font-weight: 500;
+  font-size: 12px;
+}
+.subject-picker {
+  padding-top: 0;
+}
+.subject-grid {
+  gap: 10px;
+}
+.subject-tile {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  min-height: 88px;
+  padding: 16px 24px 16px 16px;
+}
+.subject-tile strong {
+  font-size: 32px;
+}
+.subject-tile::after {
+  top: 50%;
+  transform: translateY(-50%) rotate(45deg);
+}
+.subject-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.subject-home-actions :is(.button, button) {
+  margin: 0;
+}
+#app .quiet-action,
+body[data-subject-theme] #app .quiet-action:not(.primary),
+.home-shortcuts a {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--line);
+  font-weight: 500;
+  padding: 10px 6px;
+}
+#app [hidden] {
+  display: none;
+}
+
+.reset-options,
+.study-disclosure {
+  margin-block: 8px;
+  border-top: 1px solid var(--line);
+}
+:is(.reset-options, .study-disclosure) > summary {
+  padding: 12px 0;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+}
+#setup-form > .grid > label {
+  margin-block: 4px;
+}
+.input-method {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 14px;
+}
+.input-method select {
+  width: auto;
+  max-width: 75%;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.learning .symbol-answer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.symbol-answer legend {
+  padding: 0;
+  background: transparent;
+}
+.learning #answer {
+  min-height: 96px;
+}
+.learning .card-ratings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.learning .card-ratings button {
+  padding: 10px 4px;
+}
+.card-learning {
+  max-width: 480px;
+  margin-inline: auto;
+}
+.card-learning > :is(#flip-card, #subject-flip) {
+  width: 100%;
+}
+.answer-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 10px 16px;
+  margin: 16px 0;
+}
+.answer-comparison > div {
+  min-width: 0;
+}
+.answer-comparison h3 {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 4px;
+}
+.answer-comparison pre {
+  margin: 0;
+}
+#app > * {
+  animation-duration: 140ms;
+}
+@media (max-width: 600px) {
+  .subject-tile {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    min-height: 100px;
+  }
+  #setup-form > .grid > label:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .subject-home-actions .primary {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+#section-jump {
+  flex: 0 1 14rem;
+  width: auto;
+  padding-inline: 6px;
+}
+.section-controls button {
+  white-space: nowrap;
 }

@@ -28,7 +28,8 @@ async function setup(page, { mode = "handwriting", count = "1", limit } = {}) {
 }
 
 const answerCanvas = (page) => page.locator("#handwriting-answer");
-const modeButton = (page, mode) => page.locator(`[data-answer-mode="${mode}"]`);
+const selectMethod = (page, mode) =>
+  page.getByRole("combobox", { name: "入力方法", exact: true }).selectOption(mode);
 async function raster(canvas) {
   await settleCanvas(canvas);
   const data = await canvas.evaluate(
@@ -233,29 +234,30 @@ test("回答方法を切り替えても下書きを保持し、記録と次問�
   await page
     .getByRole("textbox", { name: "あなたの回答", exact: true })
     .fill("moon garden");
-  await modeButton(page, "handwriting").click();
+  await selectMethod(page, "handwriting");
   await penStroke(page);
   const draft = await raster(answerCanvas(page));
-  await modeButton(page, "text").click();
+  await selectMethod(page, "text");
   await expect(
     page.getByRole("textbox", { name: "あなたの回答", exact: true }),
   ).toHaveValue("moon garden");
-  await modeButton(page, "handwriting").click();
+  await selectMethod(page, "handwriting");
   expect(await raster(answerCanvas(page))).toBe(draft);
-  await modeButton(page, "text").click();
+  await selectMethod(page, "text");
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
   await expect(
     page.getByText("登録された正解と一致しました", { exact: true }),
   ).toBeVisible();
   await expect(page.locator("#handwriting-review")).toHaveCount(0);
+  await page.getByText("自己採点・再挑戦", { exact: true }).click();
   await page.getByRole("button", { name: "覚えた", exact: true }).click();
-  await modeButton(page, "handwriting").click();
+  await selectMethod(page, "handwriting");
   await expect(page.locator("#ink-undo")).toBeDisabled();
-  await modeButton(page, "text").click();
+  await selectMethod(page, "text");
   await expect(
     page.getByRole("textbox", { name: "あなたの回答", exact: true }),
   ).toHaveValue("");
-  await modeButton(page, "handwriting").click();
+  await selectMethod(page, "handwriting");
   await penStroke(page, 2);
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
   await expect(page.locator("#correctness")).toHaveValue("unknown");
@@ -318,6 +320,7 @@ test("指の筆跡をオフラインで記録し、履歴・再読み込み・�
     .getByRole("combobox", { name: "回答方法", exact: true })
     .selectOption("text");
   await navigate(page, "データ");
+  await page.getByText("バックアップから復元", { exact: true }).click();
   await page.locator("#restore-mode").selectOption("replace");
   await page.locator("#backup-text").fill(JSON.stringify(saved));
   await page.getByRole("button", { name: "復元前に確認", exact: true }).click();

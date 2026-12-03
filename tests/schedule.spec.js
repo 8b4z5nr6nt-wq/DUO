@@ -86,6 +86,7 @@ test("予定表の選択を保存し追加範囲を含めて学習、一覧選�
   await expect(page.getByLabel("予定表から範囲指定")).toHaveValue("");
   await expect(page.locator("#target-count")).toContainText("対象 1 問");
   const before = await stored(page);
+  await page.getByText("設定のリセット", { exact: true }).click();
   await page
     .getByRole("button", { name: "学習設定を初期化", exact: true })
     .click();

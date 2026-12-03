@@ -68,6 +68,7 @@ test("地理は英語と同じ学習画面で、教材・履歴を独立して�
   await expect(page.getByRole("heading", { name: "地理総合" })).toBeVisible();
   await page.getByRole("link", { name: "データを登録する" }).click();
   await expect(page.getByText("0 件登録済み", { exact: true })).toBeVisible();
+  await page.getByText("バックアップから復元", { exact: true }).click();
   await page.locator("#backup-file").setInputFiles(englishBackupPath);
   await expect(page.locator("#backup-text")).not.toHaveValue("");
   await page.locator("#preview-backup").click();

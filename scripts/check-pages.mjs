@@ -94,7 +94,7 @@ try {
     .getByLabel("あなたの回答")
     .fill("私のロボットは青いトマトを育てます。");
   await page.getByRole("button", { name: "回答を確認" }).click();
-  await page.getByRole("button", { name: "覚えた", exact: true }).click();
+  await page.locator("#auto-next").click();
   await page.getByRole("heading", { name: "学習結果" }).waitFor();
   await page.reload();
   await page.getByRole("heading", { name: "学習結果" }).waitFor();

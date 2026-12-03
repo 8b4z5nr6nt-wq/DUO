@@ -66,6 +66,7 @@ test("スクリブル変換文字の自動評価と再読み込み後の設定�
     page.getByRole("combobox", { name: "種類", exact: true }),
   ).toHaveValue("word");
   const before = await snapshot(page);
+  await page.getByText("設定のリセット", { exact: true }).click();
   await page
     .getByRole("button", { name: "学習設定を初期化", exact: true })
     .click();
