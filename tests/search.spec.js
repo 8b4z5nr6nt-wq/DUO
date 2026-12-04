@@ -237,7 +237,8 @@ test("未登録データ・未登録セクションは空表示にし、登録�
     }),
   ).toBeVisible();
   await demo(page);
-  await expect(toggle(page)).toHaveText("例文 ⇄");
+  await expect(toggle(page)).toHaveText("単語 ⇄");
+  await toggle(page).click();
   await page.goto("/#section/2");
   await expectSection(page, 2, ["例文002"]);
   await page.goto("/#section/999");
