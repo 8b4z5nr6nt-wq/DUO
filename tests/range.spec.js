@@ -37,7 +37,7 @@ test("例文と単語を別セクションから選び、その問題だけを�
   await expect(confirm(page)).toBeDisabled();
   await page.getByRole("button", { name: "セクション 2", exact: true }).click();
   await pick(page, "例文 2").check();
-  await page.getByRole("button", { name: "単語モード", exact: true }).click();
+  await page.getByRole("button", { name: "例文を表示中・単語に切り替え", exact: true }).click();
   await page.getByRole("button", { name: "セクション 1", exact: true }).click();
   await pick(page, "単語 1").check();
   await expect(page.locator("#selection-count")).toHaveText("2 問を選択中");

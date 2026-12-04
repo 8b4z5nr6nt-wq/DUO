@@ -133,7 +133,7 @@ test("地理は英語と同じ学習画面で、教材・履歴を独立して�
   await page.locator("#auto-next").click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
   await navigate(page, "検索");
-  await page.getByRole("button", { name: "用語モード" }).click();
+  await page.getByRole("button", { name: /用語に切り替え$/ }).click();
   await page.getByLabel("番号・問題・答え").fill("地点あ");
   await page.locator("#list").getByText(question, { exact: true }).click();
   await expect(page).toHaveURL(/#subject\/geography\/detail\/word\/1$/);

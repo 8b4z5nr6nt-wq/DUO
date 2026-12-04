@@ -218,7 +218,7 @@ try {
   await page.reload();
   await page.getByText("4 件登録済み").waitFor();
   await navigate(page, "検索");
-  await page.getByRole("button", { name: "単語モード", exact: true }).click();
+  await page.getByRole("button", { name: "例文を表示中・単語に切り替え", exact: true }).click();
   await page.getByLabel("番号・英語・日本語").fill("moon");
   assert.match(await page.locator("#list").textContent(), /月の庭/);
   await navigate(page, "学習");

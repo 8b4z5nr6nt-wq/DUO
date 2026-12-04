@@ -1,4 +1,4 @@
-// A single pair of controls advances both halves of a flashcard, or one
+// A single pair of controls advances the visible flashcard face or the
 // answer form. Page turns overlap by one line to keep wrapped text readable.
 class ReadingPages extends HTMLElement {
   connectedCallback() {

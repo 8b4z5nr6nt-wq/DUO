@@ -9,11 +9,7 @@ async function demo(page) {
 }
 
 const stage = (page) => page.locator(".section-stage");
-const mode = (page, kind) =>
-  page.getByRole("button", {
-    name: kind === "sentence" ? "例文モード" : "単語モード",
-    exact: true,
-  });
+const toggle = (page) => page.locator("#browse-mode");
 const sectionTab = (page, number) =>
   page.locator(".section-tabs").getByRole("button", {
     name: `セクション ${number}`,
@@ -158,8 +154,8 @@ test("例文・単語モードを切り替え、1 セクションだけに番号
   page,
 }) => {
   await demo(page);
-  await expect(mode(page, "sentence")).toHaveAttribute("aria-pressed", "true");
-  await expect(mode(page, "word")).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle(page)).toHaveText("例文 ⇄");
+  await expect(page.locator(".browse-tools button")).toHaveCount(1);
   await expectSection(page, 1, ["例文001"]);
   await expect(stage(page).locator(".library-count")).toHaveText("1 / 1 件");
   await expect(stage(page).locator(".item-en")).toHaveText(
@@ -176,8 +172,8 @@ test("例文・単語モードを切り替え、1 セクションだけに番号
   await expectSection(page, 2, ["例文002"]);
   await expect(page.locator("#section-next")).toBeDisabled();
 
-  await mode(page, "word").click();
-  await expect(mode(page, "word")).toHaveAttribute("aria-pressed", "true");
+  await toggle(page).click();
+  await expect(toggle(page)).toHaveText("単語 ⇄");
   await expectSection(page, 2, ["単語002"]);
   await sectionTab(page, 1).click();
   await expectSection(page, 1, ["単語001"]);
@@ -206,7 +202,7 @@ test("選択モード内の全セクションを英語・日本語・別解・�
   await query.fill("001");
   await expectSection(page, 1, ["例文001"]);
 
-  await mode(page, "word").click();
+  await toggle(page).click();
   await expectSection(page, 1, ["単語001"]);
   await query.fill("月面の庭");
   await expectSection(page, 1, ["単語001"]);
@@ -234,14 +230,14 @@ test("未登録データ・未登録セクションは空表示にし、登録�
   await expect(page.locator(".section-position")).toHaveText("0 / 0");
   await expect(page.locator("#section-previous")).toBeDisabled();
   await expect(page.locator("#section-next")).toBeDisabled();
-  await mode(page, "word").click();
+  await toggle(page).click();
   await expect(
     stage(page).getByText("単語・熟語はまだ登録されていません。", {
       exact: true,
     }),
   ).toBeVisible();
   await demo(page);
-  await mode(page, "sentence").click();
+  await expect(toggle(page)).toHaveText("例文 ⇄");
   await page.goto("/#section/2");
   await expectSection(page, 2, ["例文002"]);
   await page.goto("/#section/999");
@@ -318,7 +314,7 @@ test("詳細の前後移動は登録済みの同じ種類だけにし、マー�
   ).toBeVisible();
   await page.getByRole("link", { name: "一覧へ", exact: true }).click();
   await expectSection(page, 5, ["例文007", "例文008"]);
-  await mode(page, "word").click();
+  await toggle(page).click();
   await page.getByLabel("番号・英語・日本語").fill("001");
   await expectSection(page, 1, ["単語001"]);
   await stage(page).locator("a.list-item").click();
@@ -331,13 +327,13 @@ test("詳細の前後移動は登録済みの同じ種類だけにし、マー�
     page.getByRole("button", { name: "要復習を解除", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "一覧へ", exact: true }).click();
-  await expect(mode(page, "word")).toHaveAttribute("aria-pressed", "true");
+  await expect(toggle(page)).toHaveText("単語 ⇄");
   await expect(page.getByLabel("番号・英語・日本語")).toHaveValue("001");
   await expectSection(page, 1, ["単語001"]);
   await expect(stage(page).locator(".item-meta")).toContainText("お気に入り");
   await expect(stage(page).locator(".item-meta")).toContainText("要復習");
   await page.reload();
-  await mode(page, "word").click();
+  await toggle(page).click();
   await expect(stage(page).locator(".item-meta")).toContainText("お気に入り");
 });
 

@@ -565,7 +565,7 @@ export function createStudyApp(
       !geography && study.direction === "en-ja" && item.kind === "sentence"
         ? cardWordSegments(item, state.items)
         : [{ text: study.direction === "en-ja" ? item.en : item.ja }];
-    app.innerHTML = `<div class="learning card-learning">${title("カード学習", `${study.index + 1} / ${study.queue.length} 問 · ${type(item)} ${item.number}`)}<div class="card-clock"><span id="timer"></span><button id="pause">${study.paused ? "再開" : "一時停止"}</button><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード"><div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div><div class="card-answer" aria-live="polite">${revealed ? `<p>${esc(answerText())}</p>` : `<p class="muted">${study.config.timer ? "タップ・時間切れで答えを表示" : "タップして答えを表示"}</p>`}</div></section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? `<p class="card-swipe-help">左へ：覚えていない　／　右へ：覚えた</p><div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>` : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
+    app.innerHTML = `<div class="learning card-learning">${title("カード学習", `${study.index + 1} / ${study.queue.length} 問 · ${type(item)} ${item.number}`)}<div class="card-clock"><span id="timer"></span><button id="pause">${study.paused ? "再開" : "一時停止"}</button><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード">${revealed ? `<div class="card-answer"><p>${esc(answerText())}</p></div>` : `<div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>`}</section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>` : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
     $("#pause").onclick = () => {
       if (!study.paused) advanceClock();
       study.paused = !study.paused;
@@ -1126,10 +1126,11 @@ export function createStudyApp(
       (picking
         ? `<div class="range-toolbar card"><span id="selection-count" role="status" aria-live="polite"></span><div class="row"><button id="confirm-range" class="primary">選択を確定</button><button id="cancel-range">キャンセル</button></div><button id="clear-selection">選択を全解除</button></div>`
         : "") +
-      `<div class="browse-modes" role="group" aria-label="表示モード"><button class="browse-mode" data-mode="sentence" aria-pressed="${view.kind === "sentence"}">${labels.sentence}モード</button><button class="browse-mode" data-mode="word" aria-pressed="${view.kind === "word"}">${labels.word}モード</button></div><div class="search-tools card"><label>${geography ? "番号・問題・答え" : "番号・英語・日本語"}<input id="query" type="search" placeholder="検索" value="${esc(view.query)}"></label></div><p class="search-summary" role="status" aria-live="polite"></p><section class="section-browser card" aria-label="セクションごとの一覧"><div class="section-controls"><button id="section-previous" aria-label="前のセクション">← 前へ</button><span class="section-position" aria-label="セクションの位置"></span><select id="section-jump" aria-label="セクションを選択" hidden></select><button id="section-next" aria-label="次のセクション">次へ →</button></div><div class="section-tabs" role="group" aria-label="セクションを選択"></div>${picking ? '<div class="row range-bulk"><button id="select-visible">表示中を全選択</button><button id="deselect-visible">表示中を解除</button></div>' : ""}<div id="list"></div></section>`;
-    app.insertAdjacentHTML(
-      "afterbegin",
-      `<aside class="browse-meter" data-no-swipe><span aria-hidden="true">小</span><input type="range" id="browse-position" aria-label="セクション・番号へ移動" min="0" max="0" value="0"><span aria-hidden="true">大</span><output id="browse-position-label" for="browse-position"></output></aside>`,
+      `<div class="browse-tools"><input id="query" type="search" aria-label="${geography ? "番号・問題・答え" : "番号・英語・日本語"}" placeholder="検索"><button id="browse-mode" type="button"></button></div><p class="search-summary" role="status" aria-live="polite"></p><section class="section-browser card" aria-label="セクションごとの一覧"><div class="section-controls"><button id="section-previous" aria-label="前のセクション">← 前へ</button><span class="section-position" aria-label="セクションの位置"></span><select id="section-jump" aria-label="セクションを選択" hidden></select><div class="section-tabs" role="group" aria-label="セクションを選択"></div><button id="section-next" aria-label="次のセクション">次へ →</button></div>${picking ? '<div class="row range-bulk"><button id="select-visible">表示中を全選択</button><button id="deselect-visible">表示中を解除</button></div>' : ""}<div id="list"></div></section>`;
+    $("#query").value = view.query;
+    $(".browse-tools").insertAdjacentHTML(
+      "afterend",
+      `<aside class="browse-meter" data-no-swipe><input type="range" id="browse-position" aria-label="セクション・番号へ移動" min="0" max="0" value="0"><output id="browse-position-label" for="browse-position"></output></aside>`,
     );
     let sections = [];
     const move = (step) => {
@@ -1170,14 +1171,13 @@ export function createStudyApp(
         .filter((i) => i.section === view.section)
         .sort((a, b) => a.number - b.number);
       const total = registered.filter((i) => i.section === view.section).length;
-      app
-        .querySelectorAll("[data-mode]")
-        .forEach((button) =>
-          button.setAttribute(
-            "aria-pressed",
-            String(button.dataset.mode === view.kind),
-          ),
-        );
+      const toggle = $("#browse-mode");
+      const nextKind = view.kind === "sentence" ? "word" : "sentence";
+      toggle.textContent = labels[view.kind] + " ⇄";
+      toggle.setAttribute(
+        "aria-label",
+        `${labels[view.kind]}を表示中・${labels[nextKind]}に切り替え`,
+      );
       $(".search-summary").textContent = q
         ? `${matches.length} / ${registered.length} 件`
         : `${registered.length} 件`;
@@ -1187,8 +1187,8 @@ export function createStudyApp(
       const jump = $("#section-jump");
       const useJump = sections.length > 3;
       jump.hidden = !useJump;
-      $(".section-position").hidden = useJump;
-      $(".section-tabs").hidden = useJump;
+      $(".section-position").hidden = sections.length > 0;
+      $(".section-tabs").hidden = useJump || !sections.length;
       if (useJump) {
         jump.innerHTML = sections
           .map(
@@ -1308,12 +1308,10 @@ export function createStudyApp(
       view.query = $("#query").value;
       update();
     };
-    app.querySelectorAll("[data-mode]").forEach((button) => {
-      button.onclick = () => {
-        view.kind = button.dataset.mode;
-        update();
-      };
-    });
+    $("#browse-mode").onclick = () => {
+      view.kind = view.kind === "sentence" ? "word" : "sentence";
+      update();
+    };
     $("#section-jump").onchange = (event) => {
       view.section = Number(event.target.value);
       update();
@@ -1416,12 +1414,16 @@ export function createStudyApp(
         .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`)
         .join(
           "",
-        )}</dl><div class="row"><button id="favorite">${item.favorite ? "★ お気に入り解除" : "☆ お気に入り"}</button><button id="review">${item.review ? "要復習を解除" : "要復習にする"}</button>${link(`edit/${kind}/${number}`, "編集")}</div></section><div class="grid">${directions
-        .map((d) => {
-          const r = state.records[key(item, d)];
-          return `<section class="card"><h2>${directionLabel(d)}</h2><p>${r ? ratings[r.rating] : "未学習"}</p>${r ? `<p>復習予定 ${fmt(r.due)}</p><p>${r.attempts} 回答 / 間違い ${r.mistakes} 回</p>` : ""}</section>`;
-        })
-        .join("")}</div>${link("search", "一覧へ")}`;
+        )}</dl><div class="row"><button id="favorite">${item.favorite ? "★ お気に入り解除" : "☆ お気に入り"}</button><button id="review">${item.review ? "要復習を解除" : "要復習にする"}</button>${link(`edit/${kind}/${number}`, "編集")}</div></section>${
+        item.kind === "sentence" && !geography
+          ? ""
+          : `<div class="grid">${directions
+              .map((d) => {
+                const r = state.records[key(item, d)];
+                return `<section class="card"><h2>${directionLabel(d)}</h2><p>${r ? ratings[r.rating] : "未学習"}</p>${r ? `<p>復習予定 ${fmt(r.due)}</p><p>${r.attempts} 回答 / 間違い ${r.mistakes} 回</p>` : ""}</section>`;
+              })
+              .join("")}</div>`
+      }${link("search", "一覧へ")}`;
     $("#detail-previous").onclick = () => move(-1);
     $("#detail-next").onclick = () => move(1);
     if (detailNavigationFocus) {

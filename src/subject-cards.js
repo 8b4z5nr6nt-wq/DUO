@@ -370,8 +370,8 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       app.innerHTML = `<div class="learning card-learning"><h1>カード学習</h1>
         <p class="muted">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問</p>
         <section class="swipe-card learning-card" aria-label="学習カード">
-          <div class="card-question"><p class="prompt">${esc(card.question)}</p></div>
-          <div class="card-answer" aria-live="polite">${revealed ? `<p>${esc(card.answer)}</p>` : '<p class="muted">タップして答えを表示</p>'}</div>
+          ${revealed ? `<div class="card-answer"><p>${esc(card.answer)}</p></div>` : `<div class="card-question"><p class="prompt">${esc(card.question)}</p></div>`}
+
         </section><reading-pages hidden></reading-pages>
         ${revealed ? '<div class="row card-ratings"><button data-subject-rating="0">← 覚えていない</button><button data-subject-rating="1">微妙</button><button class="primary" data-subject-rating="2">覚えた →</button></div>' : '<button id="subject-flip" class="primary">カードをめくる</button>'}
         <div class="row subject-card-actions">${back}<button id="subject-finish" type="button">学習を終える</button></div></div>`;

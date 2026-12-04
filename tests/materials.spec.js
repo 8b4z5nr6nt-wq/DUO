@@ -29,7 +29,7 @@ test("教材JSONをファイルで登録・更新し関連語を検索、履歴�
   await upload();
   await expect(page.getByText("2 件登録済み")).toBeVisible();
   await navigate(page, "検索");
-  await page.getByRole("button", { name: "単語モード", exact: true }).click();
+  await page.getByRole("button", { name: "例文を表示中・単語に切り替え", exact: true }).click();
   await page.getByLabel("番号・英語・日本語").fill("moon painter");
   await expect(page.locator("#list")).toContainText("paint");
   await page.goto("/#detail/word/1");
