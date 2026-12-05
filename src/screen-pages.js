@@ -1,3 +1,4 @@
+import { reducesMotion } from "./motion.js";
 // Keep long screens in named, viewport-sized pages. The same live form fields
 // stay mounted when moving between pages, including unsaved edits.
 export function screenPages(groups) {
@@ -34,7 +35,7 @@ export function screenPages(groups) {
     destination = index;
     pages.scrollTo({
       left: pages.children[index].offsetLeft,
-      behavior: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant",
+      behavior: animate && !reducesMotion() ? "smooth" : "instant",
     });
     mark(index);
   };

@@ -1,22 +1,19 @@
 import { chips } from "./setup-controls.js";
 import { screenPages } from "./screen-pages.js";
-import { day, shuffle } from "./core.js";
+import { day } from "./core.js";
 
 const base = "#subject/history";
-const ratingLabels = ["覚えていない", "微妙", "覚えた"];
-export const historyCategories = Object.freeze({
-  era: "年代",
-  person: "人物",
-  event: "出来事",
-  term: "用語",
-  other: "その他",
-  uncategorized: "未分類",
-});
-export const isHistoryCategory = (value) =>
-  typeof value === "string" && Object.hasOwn(historyCategories, value);
-const cardCategory = (card) => card.category ?? "uncategorized";
-const matchesCategory = (card, category) =>
-  category === "all" || cardCategory(card) === category;
+import {
+  matchesCategory,
+  ratingLabels,
+  historyCategories,
+  cardCategory,
+  historySettings,
+  historyQueue,
+  isHistoryCategory,
+  cardKey,
+  readSettings,
+} from "./card-model.js";
 const categoryOptions = (current, includeAll = true) =>
   (includeAll
     ? [["all", "すべて"], ...Object.entries(historyCategories)]
@@ -27,98 +24,6 @@ const categoryOptions = (current, includeAll = true) =>
         `<option value="${value}"${value === current ? " selected" : ""}>${label}</option>`,
     )
     .join("");
-const defaults = {
-  goal: 10,
-  order: "number",
-  filter: "all",
-  category: "all",
-  from: 0,
-  to: 0,
-  count: 0,
-};
-export const historySettings = (state) => ({ ...defaults, ...state.settings });
-const cardKey = (number) => `general:${number}`;
-
-export function historyQueue(state) {
-  const { from, to, order, filter, category, count } = historySettings(state);
-  const cards = state.cards.filter((card) => {
-    const { number } = card;
-    if (!matchesCategory(card, category)) return false;
-    if ((from && number < from) || (to && number > to)) return false;
-    const rating = state.ratings[cardKey(number)];
-    if (filter === "weak") return rating === 0 || rating === 1;
-    if (filter === "new") return rating === undefined;
-    return true;
-  });
-  const ordered =
-    order === "random"
-      ? shuffle(cards)
-      : cards.sort((a, b) => a.number - b.number);
-  return count ? ordered.slice(0, count) : ordered;
-}
-
-export function readHistoryBackup(raw, cards) {
-  const invalid = () =>
-    Error("歴史総合のバックアップの記録・設定を確認してください。");
-  if (
-    !raw.ratings ||
-    typeof raw.ratings !== "object" ||
-    Array.isArray(raw.ratings) ||
-    !Array.isArray(raw.attempts) ||
-    !raw.settings ||
-    typeof raw.settings !== "object" ||
-    Array.isArray(raw.settings)
-  )
-    throw invalid();
-  const numbers = new Set(cards.map(({ number }) => number));
-  const keys = new Set(cards.map(({ number }) => cardKey(number)));
-  const isRating = (rating) =>
-    Number.isInteger(rating) && rating >= 0 && rating < ratingLabels.length;
-  const ratings = {};
-  for (const [key, rating] of Object.entries(raw.ratings)) {
-    if (!keys.has(key) || !isRating(rating)) throw invalid();
-    ratings[key] = rating;
-  }
-  const ids = new Set();
-  const attempts = raw.attempts.map((item) => {
-    const { id, number, rating, at } = item || {};
-    if (
-      typeof id !== "string" ||
-      !/^[0-9a-f-]{36}$/.test(id) ||
-      ids.has(id) ||
-      !numbers.has(number) ||
-      !isRating(rating) ||
-      !Number.isSafeInteger(at) ||
-      at <= 0 ||
-      at > 8640000000000000
-    )
-      throw invalid();
-    ids.add(id);
-    return { id, number, rating, at };
-  });
-  return { ratings, attempts, settings: readSettings(raw.settings) };
-}
-
-function readSettings(raw) {
-  const { goal, order, filter, category = "all", from, to, count } = raw;
-  if (
-    !Number.isSafeInteger(goal) ||
-    goal < 1 ||
-    goal > 1000 ||
-    !["number", "random"].includes(order) ||
-    !["all", "weak", "new"].includes(filter) ||
-    (category !== "all" && !isHistoryCategory(category)) ||
-    ![from, to, count].every(
-      (value) => Number.isSafeInteger(value) && value >= 0,
-    ) ||
-    count > 10000 ||
-    (from && to && from > to)
-  ) {
-    throw Error("分類・出題範囲・問題数・1日の目標を確認してください。");
-  }
-  return { goal, order, filter, category, from, to, count };
-}
-
 const tone = ["#889296", "#698b81", "#b2d4c8"];
 const normalize = (value) => value.normalize("NFKC").trim().toLowerCase();
 const control = (name, label, value, max = "", placeholder = "", min = 1) =>

@@ -1,3 +1,4 @@
+import { reducesMotion } from "./motion.js";
 const dialog = document.querySelector("#app-menu");
 const toggle = document.querySelector("#menu-toggle");
 let closeTimer;
@@ -11,7 +12,7 @@ function finishClose() {
 export function closeMenu() {
   if (!dialog.open || dialog.classList.contains("closing")) return;
   toggle.setAttribute("aria-expanded", "false");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (reducesMotion()) {
     finishClose();
     return;
   }

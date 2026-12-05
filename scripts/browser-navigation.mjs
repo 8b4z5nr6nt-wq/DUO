@@ -5,13 +5,20 @@ export async function navigate(page, name) {
     await back.click();
     await page.locator("#subject-tabs").waitFor({ state: "visible" });
   }
-  const link = page.getByRole("link", { name, exact: true });
-  if (!(await link.isVisible())) {
-    const toggle = page.getByRole("button", {
-      name: "メニューを開く",
-      exact: true,
-    });
-    if (await toggle.count()) await toggle.click();
+  // These regression journeys exercise the subject tools retained in the menu.
+  // workspace.spec exercises the five cross-subject tabs.
+  const pages = { "ホーム":"home","学習":"setup","データ":"data","設定":"settings","記録":"progress","今日の10問":"daily" };
+  if (page.url().includes("#hub/")) {
+    const subject = await page.evaluate(() => localStorage.getItem("duo-last-subject-home") || "#home");
+    await page.evaluate(hash => {location.hash=hash;}, subject);
+    await page.locator("#subject-switch").waitFor({state:"visible"});
+  }
+  let link;
+  if(name==="検索" && await page.locator("#header-search").isVisible()) link=page.locator("#header-search");
+  else {
+    await page.locator("#menu-toggle").click();
+    const menu=page.locator("#app-menu");
+    link=pages[name] ? menu.locator('[data-study-page="'+pages[name]+'"]:visible, [data-subject-page="'+pages[name]+'"]:visible') : menu.getByRole("link",{name,exact:true});
   }
   await link.click();
   const menu = page.locator("#app-menu");

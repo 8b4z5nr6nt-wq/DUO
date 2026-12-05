@@ -1,3 +1,4 @@
+import { reducesMotion } from "./motion.js";
 const BLOCKED_TARGETS =
   'button, input, textarea, select, summary, label, [role="button"], a.button, [contenteditable]:not([contenteditable="false"]), [data-no-swipe]';
 
@@ -272,7 +273,7 @@ export function bindCardSwipe(card, canRate, rate) {
   card.onpointerdown = (event) => {
     if (pointer) { release(); return; }
     if (!canRate() || event.button !== 0 || event.isPrimary === false) return;
-    reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    reduced = reducesMotion();
     pointer = { id: event.pointerId, x: event.screenX, y: event.screenY, at: event.timeStamp };
   };
   card.onpointermove = (event) => {

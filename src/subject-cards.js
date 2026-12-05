@@ -8,76 +8,13 @@ import {
   historySettings,
   isHistoryCategory,
   readHistoryBackup,
-  renderHistoryScreen,
-} from "./history-screens.js";
-
-const subjects = {
-  ja: {
-    name: "国語",
-    detail: "現代文単語・古文単語",
-    decks: { modern: "現代文単語", classical: "古文単語" },
-  },
-  history: { name: "歴史総合", decks: { general: "歴史総合" } },
-};
+  subjects,
+  keyOf,
+  readSubjectCards,
+  cardLimit,
+} from "./card-model.js";
+import { renderHistoryScreen } from "./history-screens.js";
 const fileLimit = 10 * 1024 * 1024;
-const cardLimit = 10000;
-const keyOf = ({ deck, number }) => `${deck}:${number}`;
-
-function readSubjectCards(raw, id, backup = false) {
-  if (
-    raw?.format !== (backup ? "history-backup" : "subject-cards") ||
-    raw.version !== 1 ||
-    !Array.isArray(raw.cards)
-  )
-    throw Error(
-      "カード教材のJSON形式を確認してください。ひな形をダウンロードできます。",
-    );
-  if (raw.subject !== id)
-    throw Error("選択中の科目とJSONの科目が一致しません。");
-  if ((!backup && !raw.cards.length) || raw.cards.length > cardLimit)
-    throw Error("カードを1〜10,000件指定してください。");
-  const seen = new Set();
-  return raw.cards.map((card, index) => {
-    const deck = card?.deck ?? (id === "history" ? "general" : "");
-    if (
-      typeof deck !== "string" ||
-      !Object.hasOwn(subjects[id].decks, deck) ||
-      !Number.isSafeInteger(card?.number) ||
-      card.number < 1
-    )
-      throw Error(`${index + 1}件目のカードの分類と番号を確認してください。`);
-    const { number, question, answer, category } = card;
-    if (
-      id === "history" &&
-      category !== undefined &&
-      !isHistoryCategory(category)
-    )
-      throw Error(
-        `${index + 1}件目のカードの分類（category）を確認してください。`,
-      );
-    if (
-      typeof question !== "string" ||
-      !question.trim() ||
-      typeof answer !== "string" ||
-      !answer.trim()
-    )
-      throw Error(`${index + 1}件目の問題・答えを入力してください。`);
-    const key = keyOf({ deck, number });
-    if (seen.has(key))
-      throw Error(
-        `${subjects[id].decks[deck]}の番号${number}が重複しています。`,
-      );
-    seen.add(key);
-    const result = {
-      deck,
-      number,
-      question: question.trim(),
-      answer: answer.trim(),
-    };
-    if (id === "history" && category !== undefined) result.category = category;
-    return result;
-  });
-}
 
 export function subjectPicker() {
   return `<section class="subject-picker"><h1>科目を選ぶ</h1><div class="subject-grid">
@@ -151,7 +88,9 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       }
     }
     const go = (page = "") => {
-      location.hash = base + (page ? `/${page}` : "");
+      const target = base + (page ? "/" + page : "");
+      if (["quick", "resume"].includes(screen)) location.replace(target);
+      else location.hash = target;
     };
     const back = `<a class="button" href="${base}">${subject.name}のホーム</a>`;
     if (id === "ja" && screen === "settings") {
@@ -178,18 +117,69 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       beginSession(cards);
     }
     async function beginSession(cards) {
+      if (context.session || context.busy) return;
       const session = {
         started: Date.now(),
         queue: cards,
         index: 0,
         revealed: false,
         totals: [0, 0, 0],
+        byDay: {},
       };
       if (!(await save({ ...context.state, activeSession: session }))) return;
       context.session = session;
       if (!isCurrent()) return;
       if (screen === "learn") void render(id, screen);
       else go("learn");
+    }
+    if (screen === "quick" || screen === "resume") {
+      if (context.session) {
+        if (context.session.paused) {
+          const changed = { ...context.session, paused: false };
+          if (
+            !(await save({ ...state, activeSession: changed })) ||
+            !isCurrent()
+          )
+            return;
+          context.session = changed;
+        }
+        location.replace(base + "/learn");
+      } else if (
+        screen === "quick" &&
+        queue.length &&
+        (!isHistory || historyQueue(state).length)
+      )
+        start();
+      else location.replace(base);
+      return;
+    }
+    if (["review", "test-range"].includes(screen) && context.session) {
+      app.innerHTML =
+        heading +
+        `<p>途中の学習を記録して終了すると、新しい範囲を開始できます。</p><a class="button primary" href="${base}/resume">途中の学習を再開</a>`;
+      return;
+    }
+    if (screen === "review") {
+      const selected = state.cards.filter((card) =>
+        [0, 1].includes(state.ratings[keyOf(card)]),
+      );
+      app.innerHTML =
+        heading +
+        `<h2>復習</h2><p>対象 ${selected.length}問</p><button class="primary" id="weak-start" ${selected.length ? "" : "disabled"}>復習を開始</button>`;
+      find("#weak-start").onclick = () => beginSession(selected);
+      return;
+    }
+    if (screen === "test-range") {
+      const [deck, lo, hi] = part.split(":");
+      const selected = state.cards.filter(
+        (c) =>
+          c.deck === deck && c.number >= Number(lo) && c.number <= Number(hi),
+      );
+      app.innerHTML =
+        heading +
+        `<section class="card"><h2>テスト範囲</h2><p>番号 ${Number(lo)}〜${Number(hi)} · 対象 ${selected.length}問</p><button id="test-study" class="primary" ${selected.length ? "" : "disabled"}>学習を開始</button></section>`;
+      find("#test-study").onclick = () => beginSession(selected);
+      return;
     }
     if (
       isHistory &&
@@ -380,6 +370,17 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
           !(await save({
             ...context.state,
             activeSession: null,
+            cardHistory: [
+              ...(context.state.cardHistory ||
+                (context.state.lastSession ? [context.state.lastSession] : [])),
+              {
+                started: completed.started,
+                ended: completed.ended,
+                index: completed.index,
+                totals: completed.totals,
+                byDay: completed.byDay,
+              },
+            ],
             lastSession: completed,
           }))
         )
@@ -390,8 +391,8 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       if (!card) return showResult();
       const { revealed } = session;
       const ratingButtons = '<div class="row card-ratings"><button data-subject-rating="0">← 覚えていない</button><button data-subject-rating="1">微妙</button><button class="primary" data-subject-rating="2">覚えた →</button></div>';
-      app.innerHTML = `<div class="learning card-learning"><div class="study-header"><a class="detail-back" href="${base}" aria-label="中断してホームへ">‹ 戻る</a><h1>カード学習</h1><button type="button" id="subject-pause">${session.paused ? "再開" : "一時停止"}</button></div>
-        <p class="study-position" style="--completed:${100 * session.index / session.queue.length}%">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問 · 残り ${session.queue.length - session.index - 1} 問</p>
+      app.innerHTML = `<div class="learning card-learning"><div class="study-header"><a class="detail-back" href="#hub/home" aria-label="中断してホームへ">‹ 戻る</a><h1>カード学習</h1><button type="button" id="subject-pause">${session.paused ? "再開" : "一時停止"}</button></div>
+        <p class="study-position" style="--completed:${(100 * session.index) / session.queue.length}%">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問 · 残り ${session.queue.length - session.index - 1} 問</p>
         <section class="swipe-card learning-card" aria-label="学習カード">
           ${revealed ? `<div class="card-answer"><p>${esc(card.answer)}</p></div>` : `<div class="card-question"><p class="prompt">${esc(card.question)}</p></div>`}
 
@@ -458,6 +459,10 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
           revealed: false,
           totals: [...session.totals],
         };
+        const dates = session.byDay || {
+          [day(session.started)]: session.index,
+        };
+        updated.byDay = { ...dates, [day()]: (dates[day()] || 0) + 1 };
         updated.totals[rating]++;
         next.activeSession = updated;
         if (await save(next)) {
@@ -534,6 +539,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
 
   return {
     render,
+    invalidate: (id) => contexts.delete(id),
     saving: () => [...contexts.values()].some(({ busy }) => busy),
   };
 }

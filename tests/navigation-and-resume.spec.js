@@ -163,8 +163,8 @@ test("ホームの要復習件数が教材と一致し、選んだ向きでそ�
   await page.locator("#review").click();
   await expect(page.locator("#review")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#subject-tabs [data-tab=home]").click();
-  const review = page.locator(".home-links a[href='#review']");
-  await expect(review).toContainText("1 問");
+  const review = page.locator(".ws-home a[href='#review']");
+  await expect(review).toContainText("1問");
   await review.click();
   await page.locator("[data-review-direction=ja-en]").click();
   await expect(page.locator(".study-position")).toContainText("1 / 1 問");

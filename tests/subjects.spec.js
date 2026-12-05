@@ -33,12 +33,14 @@ async function confirm(page) {
   await page.getByRole("button", { name: "この内容を登録" }).click();
 }
 
-test("再起動で前回の科目ホームに戻り、科目も選び直せる", async ({ page }) => {
+test("再起動で共通ホームに戻り、教科と従来の科目画面を選べる", async ({ page }) => {
   await page.goto("/#data");
   await page.getByRole("button", { name: "開発用の架空データを追加" }).click();
   await expect(page.getByText("4 件登録済み", { exact: true })).toBeVisible();
   await page.goto("/");
-  await expect(page).toHaveURL(/#home$/);
+  await expect(page).toHaveURL(/#hub\/home$/);
+  await page.getByRole("link",{name:"学習",exact:true}).click();
+  await page.locator(".ws-study a[href='#setup']").click();
   await page.locator("#subject-switch").click();
   await expect(page.getByRole("heading", { name: "科目を選ぶ" })).toBeVisible();
   for (const subject of ["英", "国", "地", "歴"])
@@ -156,7 +158,8 @@ test("国語と歴史総合は別々に取り込み、評価を残してオフ�
   context,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^国 / }).click();
+  await page.getByRole("link",{name:"学習",exact:true}).click();
+  await page.locator(".ws-study a[href='#subject/ja']").click();
   await page.getByRole("link", { name: "JSONを取り込む" }).click();
   await upload(page, material("history", [history]));
   await expect(

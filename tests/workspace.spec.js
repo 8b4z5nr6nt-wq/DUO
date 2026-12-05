@@ -1,0 +1,171 @@
+import { test, expect } from "@playwright/test";
+async function selectTab(page, tab) {
+  await page.locator('#subject-tabs [data-tab="' + tab + '"]').click();
+}
+async function importFile(page, raw) {
+  await page.goto("/#hub/transfer");
+  await page.locator("[name=text]").fill(JSON.stringify(raw));
+  await page.getByRole("button", { name: "取り込み前に確認" }).click();
+  await page.getByRole("button", { name: "この内容を登録" }).click();
+  await expect(page.locator("#lib-count")).toBeVisible();
+}
+const english = [
+  {
+    kind: "sentence",
+    number: 1,
+    section: 1,
+    en: "A fictional example.",
+    ja: "架空の例。",
+  },
+];
+test("全教科で取り込み、検索、再開、結果と予定をつなぐ", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "ホーム", exact: true }),
+  ).toBeVisible();
+  await importFile(page, english);
+  await importFile(page, {
+    format: "subject-cards",
+    version: 1,
+    subject: "ja",
+    cards: [{ deck: "modern", number: 1, question: "架空の語", answer: "例" }],
+  });
+  await expect(page.locator("#lib-count")).toContainText("2問");
+  await page.locator("#lib-query").fill("架空の語");
+  await expect(page.locator("#lib-list .ws-row")).toHaveCount(1);
+  await selectTab(page, "setup");
+  await page.locator(".ws-study a[href='#setup']").click();
+  await page.locator("[data-format=card]").click();
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  await expect(page.locator("#subject-tabs")).toBeHidden();
+  await page.locator("#flip-card").click();
+  await page.getByRole("link", { name: "中断してホームへ" }).click();
+  await page.getByRole("link", { name: /英語の続きを再開/ }).click();
+  await expect(page.locator(".card-answer")).toBeVisible();
+  await page.locator('[data-card-rating="2"]').click();
+  await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
+  await selectTab(page, "progress");
+  await expect(page.locator(".ws-test")).toHaveCount(2);
+  await page.goto("/#hub/testedit/new");
+  await page.getByLabel("テスト名").fill("架空の実力試験");
+  await page
+    .getByRole("combobox", { name: "種類", exact: true })
+    .selectOption("proficiency");
+  await page.getByLabel("終了番号").fill("2");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.locator(".ws-today")).toContainText("50%");
+  await selectTab(page, "progress");
+  await expect(page.locator(".ws-test").nth(1)).toContainText("架空の実力試験");
+  await page.locator(".ws-test").nth(1).click();
+  await page.getByRole("link", { name: "この範囲を学習" }).click();
+  await expect(page.locator("#target-count")).toContainText("対象 1 問");
+});
+test("複数教科バックアップで後半に不正データがあっても登録しない", async ({
+  page,
+}) => {
+  await page.goto("/#hub/transfer");
+  await page.locator("[name=text]").fill(
+    JSON.stringify({
+      format: "duo-library",
+      version: 1,
+      subjects: {
+        ja: {
+          cards: [
+            { deck: "modern", number: 1, question: "テスト", answer: "答え" },
+          ],
+        },
+        en: { version: 1, items: [{}] },
+      },
+      preferences: { goal: 10, tests: [] },
+    }),
+  );
+  await page.getByRole("button", { name: "取り込み前に確認" }).click();
+  await expect(page.locator("#import-summary")).not.toBeEmpty();
+  await expect(page.locator("#commit-import")).toHaveCount(0);
+  await selectTab(page, "data");
+  await expect(page.locator("#lib-list a")).toHaveCount(0);
+});
+
+test("編集・削除が履歴の当日テストへ反映され、表示設定と目標を復元する", async ({
+  page,
+}) => {
+  await page.goto("/#hub/settings");
+  await page.locator("#ws-font").selectOption("large");
+  await expect(page.locator("html")).toHaveAttribute("data-font-size", "large");
+  await page.locator("#ws-motion").selectOption("reduce");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
+  await page.locator("#goal input").fill("25");
+  await page.locator("#goal button").click();
+  await expect(page.locator("#notice")).toContainText("保存しました");
+  await page.goto("/#hub/testedit/new");
+  await page.getByLabel("テスト名").fill("日程変更の確認");
+  await page
+    .getByRole("combobox", { name: "種類", exact: true })
+    .selectOption("proficiency");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await page.getByRole("link", { name: "予定を編集" }).click();
+  await page.getByLabel("テスト名").fill("更新後の実力テスト");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(page.locator(".ws-heading h1")).toHaveText("更新後の実力テスト");
+  await selectTab(page, "progress");
+  await page.getByRole("link", { name: /更新後の実力テスト/ }).click();
+  await page.getByRole("link", { name: "予定を編集" }).click();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "予定を削除" }).click();
+  await expect(page.locator(".ws-calendar")).toBeVisible();
+  await selectTab(page, "progress");
+  await expect(page.locator("a.ws-test").nth(1)).toContainText("予定未登録");
+  await page.reload();
+  await selectTab(page, "home");
+  await expect(page.locator(".ws-total")).toContainText("25 問");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
+});
+
+test("全教科バックアップを新しい保存領域に復元してオフラインで再学習できる", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await importFile(page, english);
+  await page.goto("/#hub/study");
+  await page.locator(".ws-study a[href='#setup']").click();
+  await page.locator("[data-format=card]").click();
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  await page.getByRole("button", { name: "問題をマーク" }).click();
+  await page.locator("[data-mark=favorite]").click();
+  await expect(page.locator("[data-mark=favorite]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.locator("#study-marks [data-dismiss]").click();
+  await page.locator("#flip-card").click();
+  await page.locator('[data-card-rating="2"]').click();
+  await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
+  await selectTab(page, "settings");
+  const nextDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "全教科をまとめて保存" }).click();
+  const file = await (await nextDownload).path();
+  const restored = await browser.newContext({ baseURL });
+  try {
+    const fresh = await restored.newPage();
+    await fresh.goto("/#hub/transfer");
+    await fresh.locator("input[type=file]").setInputFiles(file);
+    await fresh.getByRole("button", { name: "取り込み前に確認" }).click();
+    await fresh.getByRole("button", { name: "この内容を登録" }).click();
+    await expect(fresh.locator("#lib-count")).toContainText("1問");
+    await fresh.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await restored.setOffline(true);
+    await fresh.reload();
+    await selectTab(fresh, "home");
+    await expect(fresh.locator(".ws-total")).toContainText("1 / 10 問");
+    await fresh.locator(".ws-primary").click();
+    await expect(fresh.locator("#flip-card")).toBeVisible();
+    await fresh.getByRole("button", { name: "問題をマーク" }).click();
+    await expect(fresh.locator("[data-mark=favorite]")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  } finally {
+    await restored.close();
+  }
+});

@@ -1,11 +1,19 @@
+import { reducesMotion } from "./motion.js";
 import "./reading-pages.js";
 import { installMenu, closeMenu } from "./menu.js";
 import { createSubjectScreens, subjectPicker } from "./subject-cards.js";
 import { createStudyApp } from "./study-app.js";
-import { createStorage, openStorage, saveStorage } from "./storage.js";
+import {
+  createStorage,
+  openStorage,
+  saveStorage,
+  librarySnapshot,
+} from "./storage.js";
 import { emptyState } from "./core.js";
 import { installSwipeNavigation } from "./swipe.js";
 import "./style.css";
+import "./workspace.css";
+import { createWorkspace, applyDisplay } from "./workspace-ui.js";
 
 const appVersion = __APP_VERSION__;
 const app = document.querySelector("#app");
@@ -55,18 +63,47 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) pause();
 });
 window.addEventListener("pagehide", pause);
-setInterval(() => activeStudy?.tick(), 200);
-
-const subjectHomes = ["#home", "#subject/geography", "#subject/ja", "#subject/history"];
-function restoreHome() {
-  try {
-    const saved = localStorage.getItem("duo-last-subject-home");
-    if (!location.hash && subjectHomes.includes(saved))
-      window.history.replaceState(null, "", saved);
-  } catch { /* An explicit route still works if browser storage is unavailable. */ }
+let clock;
+function syncClock() {
+  clearInterval(clock);
+  if (!document.hidden && activeStudy && main.dataset.screen === "learn")
+    clock = setInterval(() => activeStudy?.tick(), 200);
 }
-restoreHome();
+document.addEventListener("visibilitychange", syncClock);
 
+const subjectHomes = [
+  "#home",
+  "#subject/geography",
+  "#subject/ja",
+  "#subject/history",
+];
+const workspace = createWorkspace(app, notify, versionCard);
+if (!location.hash) window.history.replaceState(null, "", "#hub/home");
+window.addEventListener("library-commit", ({ detail }) => {
+  if (detail.includes("current")) englishStudy.invalidate();
+  if (detail.includes("subject:geography")) geographyStudy.invalidate();
+  for (const id of ["ja", "history"])
+    if (detail.includes("subject:" + id)) subjectScreens.invalidate(id);
+});
+const tabDestinations = {
+  home: "home",
+  setup: "study",
+  progress: "history",
+  data: "data",
+  settings: "settings",
+};
+const tabGroup = {
+  test: "progress",
+  entry: "progress",
+  history: "progress",
+  calendar: "progress",
+  testedit: "progress",
+  item: "data",
+  transfer: "data",
+  study: "setup",
+};
+let lastLocation = "";
+const positions = new Map();
 let routeChange = 0;
 let routeAnimation;
 async function render() {
@@ -75,6 +112,7 @@ async function render() {
   closeMenu();
   document.body.classList.remove("browse-view");
   const [route, ...parts] = (location.hash.slice(1) || "subjects").split("/");
+  const isWorkspace = route === "hub";
   const inSubject = route === "subject";
   const atPicker = route === "subjects";
   const about = route === "about";
@@ -87,7 +125,7 @@ async function render() {
   const history = inSubject && parts[0] === "history";
   const engine = geography
     ? geographyStudy
-    : inSubject || atPicker || about
+    : inSubject || atPicker || about || isWorkspace
       ? null
       : englishStudy;
   if (activeStudy !== engine) {
@@ -95,6 +133,9 @@ async function render() {
     activeStudy?.disposeCanvases();
     activeStudy = engine;
   }
+  if (lastLocation) positions.set(lastLocation, main.scrollTop);
+  const previous = lastLocation;
+  lastLocation = location.hash;
   const nextMain = engine?.app ?? app;
   if (main !== nextMain) {
     main.replaceWith(nextMain);
@@ -116,14 +157,20 @@ async function render() {
           : "";
   const subjectHome = inSubject ? subjectRoot : "#home";
   if (subjectName && subjectHomes.includes(subjectHome)) {
-    try { localStorage.setItem("duo-last-subject-home", subjectHome); } catch { /* Optional shortcut. */ }
+    try {
+      localStorage.setItem("duo-last-subject-home", subjectHome);
+    } catch {
+      /* Optional shortcut. */
+    }
   }
   const switcher = document.querySelector("#subject-switch");
   switcher.hidden = !subjectName;
+  document.querySelector("#workspace-brand").hidden = !isWorkspace;
   switcher.textContent = subjectName;
   switcher.setAttribute("aria-label", subjectName + "・科目を切り替える");
-  document.querySelector(".version-badge").href =
-    geography || useSubjectCards
+  document.querySelector(".version-badge").href = isWorkspace
+    ? "#hub/settings"
+    : geography || useSubjectCards
       ? subjectRoot + "/settings"
       : engine
         ? "#settings"
@@ -147,34 +194,48 @@ async function render() {
     if (page === "data")
       link.textContent = history ? "データ" : "JSONを取り込む";
   }
-  main.dataset.screen = useSubjectCards ? parts[1] || "home" : studyRoute;
+  main.dataset.screen = isWorkspace
+    ? "hub-" + (parts[0] || "home")
+    : useSubjectCards
+      ? parts[1] || "home"
+      : studyRoute === "test-range"
+        ? "setup"
+        : studyRoute;
   const tabs = document.querySelector("#subject-tabs");
   const screen = main.dataset.screen;
-  tabs.hidden = !subjectName || ["learn", "pick-range"].includes(screen);
+  syncClock();
+  tabs.hidden = ["learn", "quick", "resume", "pick-range"].includes(screen);
   const japanese = useSubjectCards && !history;
-  const tabRoutes = japanese
-    ? ["home", "data", "settings"]
-    : ["home", "setup", "progress", "data", "settings"];
+  const tabRoutes = Object.keys(tabDestinations);
   const search = document.querySelector("#header-search");
-  search.hidden = tabs.hidden || japanese;
-  search.href = inSubject ? subjectRoot + "/search" : "#search";
+  search.hidden = tabs.hidden || japanese || (!subjectName && !isWorkspace);
+  search.href = isWorkspace
+    ? "#hub/data"
+    : inSubject
+      ? subjectRoot + "/search"
+      : "#search";
   const searching = ["search", "detail", "section"].includes(screen);
   if (searching) search.setAttribute("aria-current", "page");
   else search.removeAttribute("aria-current");
-  const currentTab =
-    history && screen === "detail" && parts[3] === "progress" ? "progress"
-    : screen === "edit" ? "data"
-    : screen === "result" ? (japanese ? "home" : "progress")
-    : ["daily", "schedule", "review"].includes(screen) ? "setup"
-    : screen;
+  const currentTab = isWorkspace
+    ? tabGroup[parts[0]] || parts[0]
+    : atPicker
+      ? "setup"
+      : history && screen === "detail" && parts[3] === "progress"
+        ? "progress"
+        : screen === "edit"
+          ? "data"
+          : screen === "result"
+            ? japanese
+              ? "home"
+              : "progress"
+            : ["daily", "schedule", "review"].includes(screen)
+              ? "setup"
+              : screen;
   for (const tab of tabs.querySelectorAll("a")) {
     const page = tab.dataset.tab;
     tab.hidden = !tabRoutes.includes(page);
-    tab.href = inSubject
-      ? page === "home"
-        ? subjectRoot
-        : subjectRoot + "/" + page
-      : "#" + page;
+    tab.href = "#hub/" + tabDestinations[page];
     if (page === currentTab) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   }
@@ -183,7 +244,7 @@ async function render() {
       "#app-menu [data-study-page], #app-menu [data-subject-page]",
     )) {
       const page = link.dataset.studyPage ?? link.dataset.subjectPage;
-      if (tabRoutes.includes(page || "home") || (page === "search" && !search.hidden)) link.hidden = true;
+      if (page === "search" && !search.hidden) link.hidden = true;
     }
   }
   const navRoute = ["detail", "section", "pick-range"].includes(studyRoute)
@@ -207,7 +268,8 @@ async function render() {
     .forEach((a) =>
       a.classList.toggle("active", !a.hidden && a.hash === activeHash),
     );
-  if (engine)
+  if (isWorkspace) await workspace.render();
+  else if (engine)
     await engine.render(studyRoute, geography ? parts.slice(2) : parts);
   else if (about)
     app.innerHTML =
@@ -215,10 +277,18 @@ async function render() {
   else if (atPicker) app.innerHTML = subjectPicker();
   else await subjectScreens.render(...parts);
   if (change !== routeChange) return;
-  main.scrollTop = 0;
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+  main.scrollTop = positions.get(location.hash) || 0;
+  if (previous && document.activeElement === document.body) {
+    const h = main.querySelector("h1");
+    if (h) {
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
+  }
+  if (!reducesMotion())
     routeAnimation = main.animate([{ opacity: 0.78 }, { opacity: 1 }], {
-      duration: 170, easing: "ease-out",
+      duration: 170,
+      easing: "ease-out",
     });
 }
 document.querySelector("#notice-close").onclick = () => notify("");
@@ -229,7 +299,7 @@ window.addEventListener("hashchange", () => {
 document.addEventListener("keydown", (event) => {
   if (
     !activeStudy ||
-    document.querySelector("#app-menu").open ||
+    document.querySelector("dialog[open]") ||
     event.defaultPrevented ||
     event.isComposing ||
     event.altKey ||
@@ -293,6 +363,10 @@ function connection() {
 window.addEventListener("online", connection);
 window.addEventListener("offline", connection);
 async function init() {
+  if (!location.hash.startsWith("#hub/"))
+    librarySnapshot(["library"])
+      .then(({ library }) => applyDisplay(library))
+      .catch(() => {});
   render();
   document.querySelector("#app-update [data-refresh-app]").href = refreshURL();
   connection();

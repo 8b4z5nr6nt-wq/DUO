@@ -1,0 +1,307 @@
+:root {
+  --unit: 4px;
+  --gap: calc(3 * var(--unit));
+  --section-gap: calc(6 * var(--unit));
+  --pad: calc(4 * var(--unit));
+  --control: 44px;
+  --corner: 12px;
+  --rule: 1px solid var(--line);
+  --primary-ink: #10251c;
+  --caption: 0.825rem;
+  --body: 1rem;
+  --heading: clamp(1.65rem, 4vw, 2.15rem);
+  --medium: 600;
+  --bold: 730;
+  --motion: 170ms;
+  --tap-motion: 80ms;
+  --danger: #ffb9ac;
+  --rhythm: 1.45;
+}
+#workspace-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  font-size: 1.2rem;
+  letter-spacing: 0.07em;
+  font-style: italic;
+  font-weight: 800;
+  color: var(--ink);
+  text-decoration: none;
+}
+#workspace-brand[hidden] {
+  display: none;
+}
+body:has(.workspace) header #menu-toggle {
+  display: none;
+}
+body:has(.workspace) .brand-group {
+  margin-right: auto;
+}
+.workspace {
+  width: min(100%, 48rem);
+  margin: auto;
+  padding-block: var(--gap) var(--section-gap);
+  line-height: var(--rhythm);
+  font-variant-numeric: tabular-nums;
+}
+#app .workspace h1 {
+  font-size: var(--heading);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  margin: 0;
+}
+.ws-heading {
+  margin-bottom: var(--section-gap);
+}
+.workspace h2 {
+  font-size: 1.08rem;
+  margin: 0 0 var(--gap);
+}
+.workspace h3,
+.workspace p {
+  margin: 0 0 var(--gap);
+}
+.ws-section {
+  margin-block: var(--section-gap);
+}
+.ws-row {
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--gap);
+  align-items: center;
+  border-bottom: var(--rule);
+  padding: var(--gap) 2px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ws-row strong {
+  font-size: var(--body);
+  font-weight: var(--medium);
+  overflow-wrap: anywhere;
+}
+.ws-row span,
+.ws-row i,
+.ws-empty,
+.ws-today p {
+  font-size: var(--caption);
+  color: var(--muted);
+  font-style: normal;
+}
+.ws-row span {
+  max-width: 10em;
+}
+.ws-today {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pad);
+  padding: var(--section-gap);
+  background: var(--surface);
+  border-radius: var(--radius);
+  margin-bottom: var(--pad);
+}
+.ws-today h2 {
+  font-size: var(--body);
+  margin-bottom: 2px;
+}
+.ws-total {
+  font-size: clamp(2.4rem, 8vw, 3.7rem);
+  font-weight: var(--bold);
+  letter-spacing: -0.04em;
+}
+.ws-total small {
+  font-size: var(--body);
+  color: var(--muted);
+  font-weight: var(--medium);
+}
+.ws-today p {
+  margin: 0;
+}
+.ws-primary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+}
+.ws-primary i {
+  font-style: normal;
+}
+.ws-test-pair,
+.ws-fields,
+.ws-tools,
+.ws-dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+a.ws-test {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 6px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: var(--pad);
+  color: var(--ink);
+  text-decoration: none;
+}
+.ws-test h3 {
+  font-size: var(--body);
+  margin: 0;
+}
+.ws-test small {
+  color: var(--muted);
+}
+.ws-test strong {
+  overflow-wrap: anywhere;
+}
+.ws-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: var(--gap);
+}
+.ws-chips button {
+  min-height: var(--control);
+  padding: 4px 10px;
+  font-size: var(--caption);
+}
+#app .ws-chips button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--active);
+}
+.ws-form {
+  display: grid;
+  gap: var(--pad);
+  max-width: 38rem;
+}
+.ws-form label,
+.ws-fields label {
+  margin: 0;
+  min-width: 0;
+}
+.ws-form textarea {
+  min-height: 90px;
+}
+.ws-dl {
+  max-width: 32rem;
+  gap: 7px;
+}
+.ws-dl dd {
+  text-align: right;
+}
+.ws-inline {
+  display: flex;
+  gap: var(--gap);
+  align-items: end;
+}
+.ws-inline label {
+  margin: 0;
+  flex: 1;
+}
+#app .ws-danger {
+  color: var(--danger);
+  border-color: currentColor;
+  background: transparent;
+}
+:is(button, .button, .ws-row, .ws-test, #subject-tabs a):active:not(:disabled) {
+  filter: brightness(0.84);
+  transition: filter var(--tap-motion) ease-out;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.workspace :is(button, summary, input, select) {
+  min-height: var(--control);
+}
+.workspace summary {
+  align-content: center;
+}
+.workspace [role="status"]:not(:empty) {
+  padding-block: var(--gap);
+}
+@media (min-width: 740px) {
+  .ws-home,
+  .ws-history {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    column-gap: var(--section-gap);
+    align-items: start;
+  }
+  .ws-heading,
+  .ws-history > .ws-section:last-child,
+  .ws-home > .ws-today {
+    grid-column: 1/-1;
+  }
+  .ws-home > .ws-section,
+  .ws-history > .ws-section,
+  .ws-history > .ws-row {
+    margin-block: var(--pad);
+  }
+  .ws-history > .ws-row {
+    align-self: end;
+  }
+  .workspace .ws-test-pair {
+    gap: var(--pad);
+  }
+}
+@media (max-width: 350px) {
+  a.ws-test {
+    padding: 10px;
+  }
+  .ws-fields {
+    grid-template-columns: 1fr;
+  }
+  .ws-today {
+    padding: var(--pad);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace * {
+    transition-duration: 0s !important;
+    animation: none !important;
+  }
+}
+.course-symbol {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.35rem;
+  height: 2.35rem;
+  margin-right: var(--gap);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 1.1rem;
+}
+:root[data-font-size="large"] {
+  font-size: 120%;
+}
+:root[data-font-size="large"]
+  #app
+  :is(button, input, select, textarea, .button, p, label) {
+  font-size: max(1rem, 1em);
+}
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 0s !important;
+  transition-duration: 0s !important;
+  scroll-behavior: auto !important;
+}
+.study-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+#show-marks {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.35rem;
+}
+#study-marks button[aria-pressed="true"]::before {
+  content: "✓ ";
+}

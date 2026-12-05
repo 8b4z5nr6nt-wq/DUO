@@ -3,6 +3,7 @@ export function createStorage(key, initialState) {
   let db,
     revision = 0;
   async function open() {
+    if (db) db.close();
     db = await new Promise((resolve, reject) => {
       const req = indexedDB.open("duo-personal", 1);
       req.onupgradeneeded = () => req.result.createObjectStore("state");
@@ -70,4 +71,74 @@ export function storageMessage(e) {
   return e?.name === "QuotaExceededError"
     ? "端末の保存容量が不足しています。バックアップ後、不要なデータや端末の空き容量を確認してください。保存は完了していません。"
     : `端末への保存に失敗しました。Safariの保存制限・空き容量を確認してください。保存前のデータは保持しています。${e?.message ? "（" + e.message + "）" : ""}`;
+}
+
+// Cross-subject views take a single consistent snapshot. Writes compare revisions
+// inside the same transaction, including when restoring more than one subject.
+let libraryDB;
+async function getLibraryDB() {
+  if (!libraryDB)
+    libraryDB = new Promise((resolve, reject) => {
+      const req = indexedDB.open("duo-personal", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => {
+          db.close();
+          libraryDB = null;
+        };
+        resolve(db);
+      };
+      req.onerror = () => reject(req.error);
+    }).catch((error) => {
+      libraryDB = null;
+      throw error;
+    });
+  return libraryDB;
+}
+export async function librarySnapshot(keys) {
+  const db = await getLibraryDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("state"),
+      values = Object.create(null);
+    for (const key of keys) {
+      const req = tx.objectStore("state").get(key);
+      req.onsuccess = () => {
+        values[key] = req.result;
+      };
+    }
+    tx.oncomplete = () => resolve(values);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+export async function commitLibrary(before, changes) {
+  const db = await getLibraryDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("state", "readwrite"),
+      store = tx.objectStore("state");
+    let reason;
+    for (const [key, value] of Object.entries(changes)) {
+      const req = store.get(key);
+      req.onsuccess = () => {
+        if ((req.result?._revision || 0) !== (before[key]?._revision || 0)) {
+          reason = Error(
+            "別の画面で更新されました。この画面を開き直して内容を確認してください。",
+          );
+          tx.abort();
+          return;
+        }
+        store.put(
+          { ...value, _revision: (before[key]?._revision || 0) + 1 },
+          key,
+        );
+      };
+    }
+    tx.oncomplete = () => {
+      window.dispatchEvent(
+        new CustomEvent("library-commit", { detail: Object.keys(changes) }),
+      );
+      resolve();
+    };
+    tx.onabort = () => reject(reason || tx.error);
+  });
 }

@@ -9,12 +9,9 @@ import {
   sentenceWords,
 } from "./study-tools.js";
 import {
-  quizSchedule,
   nextQuiz,
-  examSchedule,
   schedulePresets,
   applyScheduleRange,
-  schedulePresetId,
 } from "./schedule.js";
 import { prepareImport, applyImport } from "./materials.js";
 import { bindCardSwipe, bindCardTap, showCardAnswer } from "./swipe.js";
@@ -42,7 +39,7 @@ import {
   mergeBackup,
   demoItems,
 } from "./core.js";
-import { storageMessage } from "./storage.js";
+import { librarySnapshot, storageMessage } from "./storage.js";
 import { parseGeography } from "./geography.js";
 
 export function createStudyApp(
@@ -87,7 +84,16 @@ export function createStudyApp(
         : prefix + "/" + route
       : "#" + route;
   const go = (route) => {
-    if (isActive()) location.hash = href(route);
+    if (!isActive()) return;
+    if (
+      ["quick", "resume", "test-range"].some(
+        (command) =>
+          location.hash === href(command) ||
+          location.hash.startsWith(href(command) + "/"),
+      )
+    )
+      location.replace(href(route));
+    else location.hash = href(route);
   };
   const onLearn = (hash = location.hash) => hash === href("learn");
   const directions = geography ? ["en-ja"] : ["en-ja", "ja-en"];
@@ -230,28 +236,54 @@ export function createStudyApp(
       };
     }
   }
+  function nextScheduledQuiz() {
+    if (testPresets === schedulePresets)
+      return geography ? null : nextQuiz(new Date());
+    return testPresets
+      .filter((p) => p.type === "weekly" && p.date >= day())
+      .sort((a, b) => a.date.localeCompare(b.date))[0];
+  }
   function schedule() {
     if (geography) { home(); return; }
-    const next = nextQuiz(new Date());
-    const row = (p) => actionRow(href("setup/" + p.id), "calendar", p.label, `例文 ${p.start}〜${p.end}`);
+    const next = nextScheduledQuiz();
+    const row = (p) =>
+      actionRow(
+        href("setup/" + p.id),
+        "calendar",
+        esc(p.label),
+        `${labels[p.kind || "sentence"]} ${p.start}〜${p.end}`,
+      );
     app.innerHTML = `<div class="subheading"><a class="detail-back" href="${href("home")}">‹ 戻る</a><h1>学習予定</h1></div><div class="schedule-list">
       ${next ? `<h2>次の小テスト</h2>${row(next)}` : ""}
-      <details ${next ? "" : "open"}><summary>小テスト一覧</summary>${quizSchedule.map(row).join("")}</details>
-      <details><summary>定期考査・実力テスト</summary>${examSchedule.map(row).join("")}</details></div>`;
+      <details ${next ? "" : "open"}><summary>小テスト一覧</summary>${testPresets
+        .filter(
+          (p) => p.type === "weekly" || (!p.type && p.id.startsWith("quiz-")),
+        )
+        .map(row)
+        .join("")}</details>
+      <details><summary>定期考査・実力テスト</summary>${testPresets
+        .filter((p) =>
+          p.type ? p.type !== "weekly" : !p.id.startsWith("quiz-"),
+        )
+        .map(row)
+        .join("")}</details></div>`;
   }
   function home() {
     const days = weekActivity(state.sessions);
     const today = days.at(-1).count;
     const goal = state.settings.goal;
     const percent = Math.min(100, Math.round((today / goal) * 100));
-    const reviewCount = new Set(directions.flatMap((dir) => reviewItems(dir).map(identity))).size;
-    const savedSetup = state.settings.studyOptions && state.items.length && !study;
-    const quiz = !geography && nextQuiz(new Date());
+    const reviewCount = new Set(
+      directions.flatMap((dir) => reviewItems(dir).map(identity)),
+    ).size;
+    const savedSetup =
+      state.settings.studyOptions && state.items.length && !study;
+    const quiz = nextScheduledQuiz();
     app.innerHTML = `<div class="home-layout">
       ${title(geography ? "地理総合" : "ホーム")}
       <a href="${href("progress")}" class="card home-today" aria-label="今日の学習と直近7日の記録を開く">
         ${ring(percent, percent + "%", `今日 ${today}問 / 目標 ${goal}問`)}
-        <div><h2>今日の学習</h2><p><strong>${today}</strong> / ${goal} 問</p><small>${today >= goal ? "目標達成" : `あと ${goal - today} 問`}</small></div>${weekBars(days,true)}</a>
+        <div><h2>今日の学習</h2><p><strong>${today}</strong> / ${goal} 問</p><small>${today >= goal ? "目標達成" : `あと ${goal - today} 問`}</small></div>${weekBars(days, true)}</a>
       <section class="home-actions">${study ? resumeLink() : !state.items.length ? link("data", "データを登録する", true) : `<button class="primary" id="quick-start">${savedSetup ? "前回の設定で開始" : "学習を開始"}</button>`}</section>
       <div class="home-links">
       ${actionRow(href("setup"), "scope", "範囲・方法", `<span>${state.items.length} 件登録済み</span>`)}
@@ -260,28 +292,49 @@ export function createStudyApp(
       ${geography ? "" : actionRow(href("schedule"), "calendar", "学習予定", quiz?.date || "小テスト・考査")}
       </div></div>`;
     bindResume();
-    if ($("#quick-start"))
-      $("#quick-start").onclick = async () => {
-        try {
-          const run =
-            !savedSetup &&
-            !state.items.some(
-              (i) => options.kind === "all" || i.kind === options.kind,
-            )
-              ? { ...options, kind: "all" }
-              : options;
-          await startStudy(
-            selectItems(state, run),
-            {
-              ...state.settings,
-              answerMode: options.answerMode,
-            },
-            run,
-          );
-        } catch (e) {
-          notify(e.message);
-        }
-      };
+    if ($("#quick-start")) $("#quick-start").onclick = quickStart;
+  }
+  async function quickStart() {
+    if (study) {
+      resume();
+      return;
+    }
+    try {
+      const savedSetup = state.settings.studyOptions;
+      const run =
+        !savedSetup &&
+        !state.items.some(
+          (i) => options.kind === "all" || i.kind === options.kind,
+        )
+          ? { ...options, kind: "all" }
+          : options;
+      await startStudy(
+        selectItems(state, run),
+        {
+          ...state.settings,
+          answerMode: options.answerMode,
+        },
+        run,
+      );
+    } catch (e) {
+      if (location.hash === href("quick")) {
+        location.replace(href("setup"));
+        window.addEventListener("hashchange", () => notify(e.message), {
+          once: true,
+        });
+        return;
+      }
+      notify(e.message);
+    }
+  }
+  function resume() {
+    if (!study) {
+      go("home");
+      return;
+    }
+    study.paused = false;
+    study.lastTick = performance.now();
+    go("learn");
   }
   const resumeLink = () =>
     `<a class="button primary" id="resume-study" href="${href("learn")}">途中の学習を再開</a>`;
@@ -293,27 +346,50 @@ export function createStudyApp(
         study.lastTick = performance.now();
       };
   }
+  let testPresets = schedulePresets;
+  const applyTest = (opts, id) => {
+    const p = testPresets.find((t) => t.id === id);
+    if (!p) return applyScheduleRange(opts, id);
+    return {
+      ...opts,
+      kind: p.kind || "sentence",
+      sections: "",
+      selectedIds: null,
+      sentences: p.kind === "word" ? "" : p.start + "-" + p.end,
+      words: p.kind === "word" ? p.start + "-" + p.end : "",
+    };
+  };
   function scheduleField() {
-    return geography
+    return !testPresets.length
       ? ""
       : `<label>予定表から範囲指定<select name="scheduleRange" id="schedule-range"><option value="" disabled>小テスト・考査を選択</option>${[
-          ["小テスト", quizSchedule],
-          ["定期考査・実力テスト", examSchedule],
+          [
+            "小テスト",
+            testPresets.filter((p) =>
+              p.type ? p.type === "weekly" : p.id.startsWith("quiz-"),
+            ),
+          ],
+          [
+            "定期考査・実力テスト",
+            testPresets.filter((p) =>
+              p.type ? p.type !== "weekly" : !p.id.startsWith("quiz-"),
+            ),
+          ],
         ]
           .map(
             ([label, rows]) =>
-              `<optgroup label="${label}">${rows.map((p) => `<option value="${p.id}">${p.label} · 例文${p.start}〜${p.end}</option>`).join("")}</optgroup>`,
+              `<optgroup label="${label}">${rows.map((p) => `<option value="${p.id}">${esc(p.label)} · ${labels[p.kind || "sentence"]}${p.start}〜${p.end}</option>`).join("")}</optgroup>`,
           )
           .join("")}</select></label>`;
   }
   function setup(presetId) {
-    const preset = schedulePresets.find((p) => !geography && p.id === presetId);
+    const preset = testPresets.find((p) => p.id === presetId);
     if (preset) {
-      options = applyScheduleRange(options, preset.id);
+      options = applyTest(options, preset.id);
       history.replaceState({ returnTo: "schedule" }, "", href("setup"));
     }
     app.innerHTML =
-      `<div class="subheading"><a class="detail-back" href="${href(history.state?.returnTo === "schedule" ? "schedule" : "home")}">‹ 戻る</a><h1>学習設定</h1></div>` +
+      `<div class="subheading"><a class="detail-back" href="${history.state?.returnTo === "calendar" ? (/^[a-zA-Z0-9_-]+$/.test(history.state.testId || "") ? "#hub/test/" + history.state.testId : "#hub/calendar") : history.state?.returnTo === "schedule" ? href("schedule") : "#hub/study"}">‹ 戻る</a><h1>学習設定</h1></div>` +
       `${study ? `<p class="setup-resume">${resumeLink()}</p>` : ""}
       <form id="setup-form" class="paged-form">
         <section class="setup-basic">
@@ -496,18 +572,26 @@ export function createStudyApp(
         const schedule = form.elements.scheduleRange;
         const preset =
           schedule &&
-          schedulePresets.find((p) => p.id === schedulePresetId(options));
+          testPresets.find(
+            (p) =>
+              (p.kind || "sentence") === options.kind &&
+              !options.sections &&
+              !options.selectedIds &&
+              (options.kind === "word" ? options.words : options.sentences) ===
+                p.start + "-" + p.end &&
+              !(options.kind === "word" ? options.sentences : options.words),
+          );
         if (schedule) schedule.value = preset?.id || "";
         const registered =
           preset &&
           state.items.filter(
             (i) =>
-              i.kind === "sentence" &&
+              i.kind === (preset.kind || "sentence") &&
               i.number >= preset.start &&
               i.number <= preset.end,
           ).length;
         $("#range-summary").textContent = preset
-          ? `${preset.label}：例文${preset.start}〜${preset.end}（予定${preset.end - preset.start + 1}問・登録済み${registered}問）。`
+          ? `${preset.label}：${labels[preset.kind || "sentence"]}${preset.start}〜${preset.end}（予定${preset.end - preset.start + 1}問・登録済み${registered}問）。`
           : chosen
             ? `一覧から ${chosen.length} 問選択（${labels.sentence} ${chosen.filter((i) => i.kind === "sentence").length} / ${labels.word} ${chosen.filter((i) => i.kind === "word").length}）。`
             : [options.sections, options.sentences, options.words].some(Boolean)
@@ -558,7 +642,7 @@ export function createStudyApp(
     form.addEventListener("input", (event) => {
       syncChoices();
       if (event.target.name === "scheduleRange") {
-        options = applyScheduleRange(options, event.target.value);
+        options = applyTest(options, event.target.value);
         for (const field of ["kind", "sections", "sentences", "words"])
           form.elements[field].value = options[field];
       }
@@ -811,7 +895,31 @@ export function createStudyApp(
     go("learn");
   }
   function studyHeader(name) {
-    return `<div class="study-header"><a class="detail-back" href="${href("home")}" aria-label="中断してホームへ">‹ 戻る</a><h1>${name}</h1><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div><p class="study-position" style="--completed:${100 * study.index / study.queue.length}%">${study.index + 1} / ${study.queue.length} 問 · 残り ${study.queue.length - study.index - 1} 問 · ${type(current())} ${current().number}</p>`;
+    return `<div class="study-header"><a class="detail-back" href="#hub/home" aria-label="中断してホームへ">‹ 戻る</a><h1>${name}</h1><div class="study-tools"><button id="show-marks" aria-label="問題をマーク" aria-haspopup="dialog">☆</button><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div></div><dialog class="settings-sheet" id="study-marks" aria-label="問題のマーク"><div class="sheet-head"><h2>問題のマーク</h2><button data-dismiss>完了</button></div><div class="sheet-body ws-chips"><button data-mark="favorite">お気に入り</button><button data-mark="review">要復習</button></div></dialog><p class="study-position" style="--completed:${(100 * study.index) / study.queue.length}%">${study.index + 1} / ${study.queue.length} 問 · 残り ${study.queue.length - study.index - 1} 問 · ${type(current())} ${current().number}</p>`;
+  }
+  function bindMarks() {
+    const item = current();
+    const saved = () => state.items.find((i) => identity(i) === identity(item));
+    const dialog = $("#study-marks");
+    $("#show-marks").onclick = () => dialog.showModal();
+    dialog.querySelector("[data-dismiss]").onclick = () => dialog.close();
+    for (const button of dialog.querySelectorAll("[data-mark]")) {
+      const flag = button.dataset.mark;
+      button.setAttribute("aria-pressed", String(Boolean(saved()?.[flag])));
+      button.onclick = async () => {
+        const selected = !saved()?.[flag];
+        if (
+          await commit((state) => {
+            const target = state.items.find(
+              (i) => identity(i) === identity(item),
+            );
+            if (target) target[flag] = selected;
+          })
+        ) {
+          button.setAttribute("aria-pressed", String(selected));
+        }
+      };
+    }
   }
   function learnCard() {
     const item = current(),
@@ -823,6 +931,7 @@ export function createStudyApp(
         : [{ text: study.direction === "en-ja" ? item.en : item.ja }];
     const ratingButtons = `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>`;
     app.innerHTML = `<div class="learning card-learning">${studyHeader("カード学習")}<div class="card-clock"><span id="timer"></span><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード">${revealed ? `<div class="card-answer"><p>${esc(answerText())}</p></div>` : `<div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>`}</section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? ratingButtons : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
+    bindMarks();
     $("#pause").onclick = () => {
       if (!study.paused) advanceClock();
       study.paused = !study.paused;
@@ -1028,6 +1137,7 @@ export function createStudyApp(
     }
     if ($("#auto-next")) bottom.append($("#auto-next"));
     if ($("#skip")) bottom.append($("#skip"));
+    bindMarks();
     $("#pause").onclick = () => {
       captureAnswer();
       if (!study.paused) advanceClock();
@@ -1383,9 +1493,10 @@ export function createStudyApp(
       if (isActive() && onLearn()) learn();
     }
   }
-  function result() {
+  function result(requestedId) {
     const session =
-      state.sessions.find((s) => s.id === lastResult) || state.sessions.at(-1);
+      state.sessions.find((s) => s.id === (requestedId || lastResult)) ||
+      (!requestedId && state.sessions.at(-1));
     if (!session) {
       app.innerHTML =
         title("学習結果") +
@@ -1415,15 +1526,25 @@ export function createStudyApp(
       <div><small>学習した問題</small><strong>${new Set(attempts.map(identity)).size}問</strong></div>
       <div><small>学習時間</small><strong>${seconds == null ? "—" : Math.floor(seconds / 60) + "分" + (seconds % 60) + "秒"}</strong></div>
       <div><small>正答率</small><strong>${percent(graded.filter((a) => a.correctness === "correct").length, graded.length)}</strong></div></div>
-      <div class="result-recall">${ring(attempts.length ? Math.round(100 * attempts.filter((a) => a.rating === 2).length / attempts.length) : 0, percent(attempts.filter((a) => a.rating === 2).length, attempts.length), "覚えた割合")}<div><h2>記憶の評価</h2>${[2, 1, 0].map((i) => {
-        const n = attempts.filter((a) => a.rating === i).length;
-        return `<p><span>${ratings[i]}</span><strong>${n} 回</strong><small>${percent(n, attempts.length)}</small></p>`;
-      }).join("")}</div></div>${outcomeSummary(attempts)}
+      <div class="result-recall">${ring(attempts.length ? Math.round((100 * attempts.filter((a) => a.rating === 2).length) / attempts.length) : 0, percent(attempts.filter((a) => a.rating === 2).length, attempts.length), "覚えた割合")}<div><h2>記憶の評価</h2>${[
+        2, 1, 0,
+      ]
+        .map((i) => {
+          const n = attempts.filter((a) => a.rating === i).length;
+          return `<p><span>${ratings[i]}</span><strong>${n} 回</strong><small>${percent(n, attempts.length)}</small></p>`;
+        })
+        .join("")}</div></div>${outcomeSummary(attempts)}
       <details><summary>間違い・スキップ（${missed.size}問）</summary>${[...new Map(wrong.map((a) => [identity(a), a])).values()].map((a) => `<p>${esc(a.prompt)}<br>${esc(a.correctAnswer)}</p>`).join("")}</details>
       <details><summary>復習対象（${weak.length}問）</summary>${weak.map((id) => `<p>${esc(attempts.find((a) => identity(a) === id).prompt)}</p>`).join("")}</details>
       <details><summary>回答の詳細</summary>${sessionHTML(session, false)}</details></section>
-      <div class="result-actions">${missed.size ? '<button id="retry-missed" class="primary">間違えた問題を再挑戦</button>' : ""}<button id="repeat-session" ${missed.size ? "" : 'class="primary"'}>${session.practice ? "同じ条件でもう一度" : "同じ問題をもう一度"}</button>${link("home", "ホームへ")}</div>`;
+      <div class="result-actions">${missed.size ? '<button id="retry-missed" class="primary">間違えた問題を再挑戦</button>' : ""}<button id="repeat-session" ${missed.size ? "" : 'class="primary"'}>${session.practice ? "同じ条件でもう一度" : "同じ問題をもう一度"}</button><a class="button" href="#hub/home">ホームへ</a></div>`;
     const repeat = async (onlyMissed) => {
+      if (study) {
+        notify(
+          "途中の学習があります。ホームから再開し、終了してから再挑戦してください。",
+        );
+        return;
+      }
       try {
         const run = session.practice?.options || {
           ...defaultOptions,
@@ -2361,11 +2482,67 @@ export function createStudyApp(
     if (route !== "detail") detailNavigationFocus = null;
     if (route !== "learn") pauseForLeaving();
     disposeCanvases();
+    if (["setup", "home", "schedule", "test-range"].includes(route)) {
+      const hash = location.hash;
+      try {
+        const { library } = await librarySnapshot(["library"]);
+        testPresets = library
+          ? library.tests
+              .filter((t) => t.course === (geography ? "geography" : "en"))
+              .map((t) => ({
+                id: t.id,
+                label: t.title,
+                type: t.type,
+                date: t.date,
+                kind: t.kind,
+                start: t.from,
+                end: t.to,
+              }))
+          : geography
+            ? []
+            : schedulePresets;
+      } catch {
+        testPresets = geography ? [] : schedulePresets;
+      }
+      if (!isActive() || location.hash !== hash) return;
+    }
     const screen = Object.hasOwn(screens, route) ? screens[route] : home;
     screen(...parts);
   }
   const screens = {
     home,
+    quick: quickStart,
+    resume,
+    "test-range": (part = "", testId = "") => {
+      const [kind, from, to] = part.split(":");
+      if (
+        !["word", "sentence"].includes(kind) ||
+        !/^\d+$/.test(from) ||
+        !/^\d+$/.test(to)
+      ) {
+        setup();
+        return;
+      }
+      options = {
+        ...options,
+        kind,
+        filter: "all",
+        count: "",
+        sections: "",
+        sentences: kind === "sentence" ? from + "-" + to : "",
+        words: kind === "word" ? from + "-" + to : "",
+        selectedIds: null,
+      };
+      window.history.replaceState(
+        {
+          returnTo: "calendar",
+          testId: testPresets.some((p) => p.id === testId) ? testId : null,
+        },
+        "",
+        href("setup"),
+      );
+      setup();
+    },
     setup,
     daily,
     review,
@@ -2393,6 +2570,12 @@ export function createStudyApp(
       if (!isActive() || !onLearn()) return;
       advanceClock();
       updateClockUI();
+    },
+    invalidate() {
+      state = null;
+      study = null;
+      opening = null;
+      storageReady = false;
     },
     busy: () => busy,
     hasStudy: () => !!study,
