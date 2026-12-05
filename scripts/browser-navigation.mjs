@@ -1,7 +1,10 @@
 export async function navigate(page, name) {
   await closeSheet(page);
   const back = page.getByRole("link", { name: "中断してホームへ" });
-  if (await back.isVisible()) await back.click();
+  if (await back.isVisible()) {
+    await back.click();
+    await page.locator("#subject-tabs").waitFor({ state: "visible" });
+  }
   const link = page.getByRole("link", { name, exact: true });
   if (!(await link.isVisible())) {
     const toggle = page.getByRole("button", {
