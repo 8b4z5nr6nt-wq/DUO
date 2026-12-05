@@ -1,6 +1,6 @@
 import { screenPages } from "./screen-pages.js";
 import { createStorage, storageMessage } from "./storage.js";
-import { bindCardSwipe, bindCardTap } from "./swipe.js";
+import { bindCardSwipe, bindCardTap, showCardAnswer } from "./swipe.js";
 import { day } from "./core.js";
 import {
   historyCategories,
@@ -372,7 +372,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       return;
     }
     if (screen === "learn" && context.session) {
-      const session = context.session;
+      let session = context.session;
       const card = session.queue[session.index];
       async function showResult() {
         const completed = { ...session, ended: Date.now() };
@@ -389,13 +389,14 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       }
       if (!card) return showResult();
       const { revealed } = session;
+      const ratingButtons = '<div class="row card-ratings"><button data-subject-rating="0">← 覚えていない</button><button data-subject-rating="1">微妙</button><button class="primary" data-subject-rating="2">覚えた →</button></div>';
       app.innerHTML = `<div class="learning card-learning"><div class="study-header"><a class="detail-back" href="${base}" aria-label="中断してホームへ">‹ 戻る</a><h1>カード学習</h1><button type="button" id="subject-pause">${session.paused ? "再開" : "一時停止"}</button></div>
-        <p class="muted">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問 · 残り ${session.queue.length - session.index - 1} 問</p>
+        <p class="study-position" style="--completed:${100 * session.index / session.queue.length}%">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問 · 残り ${session.queue.length - session.index - 1} 問</p>
         <section class="swipe-card learning-card" aria-label="学習カード">
           ${revealed ? `<div class="card-answer"><p>${esc(card.answer)}</p></div>` : `<div class="card-question"><p class="prompt">${esc(card.question)}</p></div>`}
 
         </section><reading-pages hidden></reading-pages>
-        ${revealed ? '<div class="row card-ratings"><button data-subject-rating="0">← 覚えていない</button><button data-subject-rating="1">微妙</button><button class="primary" data-subject-rating="2">覚えた →</button></div>' : '<button id="subject-flip" class="primary">カードをめくる</button>'}
+        ${revealed ? ratingButtons : '<button id="subject-flip" class="primary">カードをめくる</button>'}
         <div class="row subject-card-actions"><button id="subject-finish" type="button">学習を終える</button></div></div>`;
       find("#subject-pause").onclick = async () => {
         const changed = { ...session, paused: !session.paused };
@@ -416,22 +417,26 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       }
       if (!revealed) {
         const reveal = async () => {
-          if (!isCurrent() || session.revealed || context.busy) return;
+          if (!isCurrent() || context.session.revealed || context.busy) return;
           const changed = { ...session, revealed: true };
           if (!(await save({ ...context.state, activeSession: changed })))
             return;
           context.session = changed;
           if (!isCurrent()) return;
-          void render(id, screen);
-          find('[data-subject-rating="2"]')?.focus({ preventScroll: true });
+          session = changed;
+          const flip = find("#subject-flip");
+          const focusRating = document.activeElement === flip;
+          showCardAnswer(find(".swipe-card"), card.answer);
+          flip.outerHTML = ratingButtons;
+          bindRatings();
+          if (focusRating) find('[data-subject-rating="2"]').focus({ preventScroll: true });
         };
         find("#subject-flip").onclick = reveal;
         bindCardTap(find(".swipe-card"), reveal);
-        return;
       }
-      const buttons = app.querySelectorAll("[data-subject-rating]");
       async function rate(rating) {
-        if (!isCurrent() || context.busy) return;
+        if (!isCurrent() || !session.revealed || context.busy) return;
+        const buttons = app.querySelectorAll("[data-subject-rating]");
         buttons.forEach((button) => {
           button.disabled = true;
         });
@@ -466,10 +471,12 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
             button.disabled = false;
           });
       }
-      buttons.forEach((button) => {
-        button.onclick = () => void rate(Number(button.dataset.subjectRating));
-      });
-      bindCardSwipe(find(".swipe-card"), () => !context.busy, rate);
+      function bindRatings() {
+        for (const button of app.querySelectorAll("[data-subject-rating]"))
+          button.onclick = () => void rate(Number(button.dataset.subjectRating));
+      }
+      bindRatings();
+      bindCardSwipe(find(".swipe-card"), () => session.revealed && !context.busy, rate);
       return;
     }
 

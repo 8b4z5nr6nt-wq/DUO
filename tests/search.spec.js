@@ -403,27 +403,19 @@ test("矢印キー・横ホイールでも移動でき、入力中と縦ホイ�
 });
 
 test("画面のフェード表示は動きを減らす設定に従う", async ({ page }) => {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    window.routeFades = [];
+    Element.prototype.animate = function (...args) {
+      if (this.id === "app") window.routeFades.push(location.hash);
+      return animate.apply(this, args);
+    };
+  });
   await demo(page);
-  const animated = await page.locator("#app > *").evaluateAll((elements) =>
-    elements.some((element) => {
-      const style = getComputedStyle(element);
-      return (
-        style.animationName !== "none" &&
-        parseFloat(style.animationDuration) > 0.01
-      );
-    }),
-  );
-  expect(animated).toBe(true);
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await navigate(page, "ホーム");
-  const stillAnimated = await page.locator("#app > *").evaluateAll((elements) =>
-    elements.some((element) => {
-      const style = getComputedStyle(element);
-      return (
-        style.animationName !== "none" &&
-        parseFloat(style.animationDuration) > 0.01
-      );
-    }),
-  );
-  expect(stillAnimated).toBe(false);
+  await expect.poll(() => page.evaluate(() => window.routeFades.at(-1))).toBe("#home");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await navigate(page, "検索");
+  await expect(page.locator("#browse-mode")).toBeVisible();
+  expect(await page.evaluate(() => window.routeFades.at(-1))).toBe("#home");
 });

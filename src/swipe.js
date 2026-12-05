@@ -2,13 +2,13 @@ const BLOCKED_TARGETS =
   'button, input, textarea, select, summary, label, [role="button"], a.button, [contenteditable]:not([contenteditable="false"]), [data-no-swipe]';
 
 /** Resolve a deliberate horizontal stroke without consuming vertical scrolling. */
-export function classifySwipe({ dx, dy, duration }) {
+export function classifySwipe({ dx, dy, duration }, maxDuration = 1000) {
   if (
     !Number.isFinite(dx) ||
     !Number.isFinite(dy) ||
     !Number.isFinite(duration) ||
     duration < 0 ||
-    duration > 1000 ||
+    duration > maxDuration ||
     Math.abs(dx) < 60 ||
     Math.abs(dx) < Math.abs(dy) * 1.4
   ) {
@@ -242,57 +242,65 @@ export function bindCardTap(surface, reveal) {
   });
 }
 
+// Keep the card surface and its pagination mounted when turning it over.
+export function showCardAnswer(card, answer) {
+  const face = card.querySelector(".card-question");
+  const text = document.createElement("p");
+  text.textContent = answer;
+  face.className = "card-answer";
+  face.replaceChildren(text);
+  card.nextElementSibling.turn(0);
+}
+
 export function bindCardSwipe(card, canRate, rate) {
   let pointer = null,
     suppressClick = false;
+  let frame = 0;
+  let dx = 0;
+  let reduced = false;
+  function paint() {
+    frame = 0;
+    if (!reduced) card.style.transform = `translate3d(${dx}px,0,0) rotate(${dx / 35}deg)`;
+  }
+  function release() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    pointer = null;
+    card.classList.remove("dragging");
+    card.style.transform = "";
+  }
   card.onpointerdown = (event) => {
-    if (pointer) {
-      pointer = null;
-      card.style.transform = "";
-      return;
-    }
+    if (pointer) { release(); return; }
     if (!canRate() || event.button !== 0 || event.isPrimary === false) return;
-    pointer = {
-      id: event.pointerId,
-      // Screen coordinates stay stable when the viewport scrolls during a touch.
-      x: event.screenX,
-      y: event.screenY,
-      at: event.timeStamp,
-    };
+    reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    pointer = { id: event.pointerId, x: event.screenX, y: event.screenY, at: event.timeStamp };
   };
   card.onpointermove = (event) => {
     if (!pointer || pointer.id !== event.pointerId) return;
-    const dx = event.screenX - pointer.x,
-      dy = event.screenY - pointer.y;
-    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
-      pointer = null;
-      card.style.transform = "";
-      return;
-    }
-    if (Math.abs(dx) > 12) {
-      try {
-        card.setPointerCapture(event.pointerId);
-      } catch {}
-      card.style.transform = `translateX(${dx}px) rotate(${dx / 35}deg)`;
+    dx = event.screenX - pointer.x;
+    const dy = event.screenY - pointer.y;
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { release(); return; }
+    if (Math.abs(dx) > 6 || card.classList.contains("dragging")) {
+      if (!card.classList.contains("dragging")) {
+        card.classList.add("dragging");
+        try { card.setPointerCapture(event.pointerId); } catch {}
+      }
+      if (!frame) frame = requestAnimationFrame(paint);
     }
   };
-  card.onpointercancel = () => {
-    pointer = null;
-    card.style.transform = "";
-  };
+  card.onpointercancel = release;
   card.onpointerup = (event) => {
     if (!pointer || pointer.id !== event.pointerId) return;
     const direction = classifySwipe({
-      dx: event.screenX - pointer.x,
-      dy: event.screenY - pointer.y,
-      duration: event.timeStamp - pointer.at,
-    });
+      dx: event.screenX - pointer.x, dy: event.screenY - pointer.y, duration: event.timeStamp - pointer.at,
+    }, Infinity);
+    if (!direction) { release(); return; }
+    suppressClick = true;
+    cancelAnimationFrame(frame);
+    frame = 0;
     pointer = null;
-    card.style.transform = "";
-    if (direction) {
-      suppressClick = true;
-      void rate(direction === "previous" ? 2 : 0);
-    }
+    card.classList.remove("dragging");
+    Promise.resolve(rate(direction === "previous" ? 2 : 0)).finally(release);
   };
   card.addEventListener(
     "click",

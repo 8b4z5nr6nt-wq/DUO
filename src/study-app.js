@@ -1,3 +1,4 @@
+import { actionRow, ring, weekActivity, weekBars } from "./study-overview.js";
 import { modeIcon, chips, sheet, bindSheets } from "./setup-controls.js";
 import { screenPages } from "./screen-pages.js";
 import {
@@ -16,7 +17,7 @@ import {
   schedulePresetId,
 } from "./schedule.js";
 import { prepareImport, applyImport } from "./materials.js";
-import { bindCardSwipe, bindCardTap } from "./swipe.js";
+import { bindCardSwipe, bindCardTap, showCardAnswer } from "./swipe.js";
 import { emptyDrawing, hasInk, mountHandwriting } from "./handwriting.js";
 import {
   defaults,
@@ -111,6 +112,7 @@ export function createStudyApp(
     lastResult = null;
   const browse = { kind: "sentence", section: null, query: "" };
   let activeNavigation = null;
+  let revealCurrentCard = null;
   let detailNavigationFocus = null;
   let handwritingEditor = null;
   let canvasControllers = [];
@@ -200,29 +202,63 @@ export function createStudyApp(
   function help() {
     return `<details><summary>iPhone・iPadで使う／オフライン確認</summary><p>SafariでHTTPS配信されたアプリを開き、初回読み込み後「オフライン準備完了」を確認します。共有ボタン →「ホーム画面に追加」で登録してください（機種・OSでメニューが異なります）。</p><p>機内モードにしてアプリを開き直し、検索・学習・履歴保存を確認してください。初回はオンライン接続が必要です。Safariのサイトデータ削除・端末の容量整理でデータが失われる場合があります。定期的にJSONバックアップを保存してください。アカウントや同期機能はありません。</p></details>`;
   }
-  function home() {
-    const today = state.sessions
-      .flatMap((s) => s.attempts)
-      .filter((a) => day(a.at) === day()).length;
-    const due = Object.values(state.records).filter(
-      (r) => r.due <= Date.now(),
-    ).length;
-    const goal = state.settings.goal;
-    const percent = Math.min(100, (today / goal) * 100);
-    const savedSetup =
-      state.settings.studyOptions && state.items.length && !study;
-    app.innerHTML =
-      '<div class="home-layout">' +
-      title(geography ? "地理総合" : "ホーム") +
-      `<section class="card home-today"><div class="goal-figure"><svg viewBox="0 0 120 120" role="img" aria-label="今日 ${today}問 / 目標 ${goal}問"><circle class="goal-track" cx="60" cy="60" r="50"/><circle class="goal-fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="${percent} 100" style="opacity:${today ? 1 : 0}"/></svg><span aria-hidden="true"><strong>${today}</strong><small>/ ${goal}問</small></span></div><div><h2>今日の学習</h2><p>${today >= goal ? "目標達成 ✓" : `あと ${goal - today}問`}</p><p class="home-meta"><span>${state.items.length} 件登録済み</span> · 復習待ち ${due}件</p></div></section><section class="home-actions">${study ? resumeLink() : !state.items.length ? link("data", "データを登録する", true) : `<button class="primary" id="quick-start">${savedSetup ? "前回の設定で開始" : "学習を開始"}</button>`}${state.items.length ? `<div class="home-shortcuts">${link("setup", "範囲・方法")}${link("daily", "今日の10問")}</div>` : `<ol class="flow-steps" aria-label="学習の流れ"><li>教材を登録</li><li>範囲を選ぶ</li><li>学習する</li></ol>`}</section></div>`;
-    if (!geography && state.items.length) {
-      const quiz = nextQuiz(new Date());
-      if (quiz)
-        $(".home-actions").insertAdjacentHTML(
-          "afterend",
-          `<a class="next-quiz" href="${href("setup/" + quiz.id)}"><span>次の小テスト</span><strong>${quiz.label} · 例文 ${quiz.start}〜${quiz.end}</strong><i aria-hidden="true">›</i></a>`,
-        );
+  function reviewItems(direction) {
+    return state.items.filter((item) => {
+      const record = state.records[key(item, direction)];
+      return item.review || (record && (record.rating < 2 || record.due <= Date.now()));
+    });
+  }
+  function review() {
+    const direction = directions.includes(options.direction) ? options.direction : directions[0];
+    const choices = directions.map((value) => ({ value, items: reviewItems(value) }));
+    const available = choices.filter(({items}) => items.length);
+    const initial = available.find((choice) => choice.value === direction) || available[0];
+    app.innerHTML = `<div class="subheading"><a class="detail-back" href="${href("home")}">‹ 戻る</a><h1>復習</h1></div>
+      <section class="card review-overview"><h2>復習する問題</h2>
+      <p class="muted">苦手・復習期限を迎えた問題と、要復習にした問題が対象です。</p>
+      ${!initial ? "<p>今の復習対象はありません。</p>" : study ? `<p>途中の学習を終了すると復習を始められます。</p>${resumeLink()}` :
+      `<div class="review-directions">${available.map(({value, items}) => `<button data-review-direction="${value}" class="${value === initial.value ? "primary" : ""}">${geography ? "復習を開始" : directionLabel(value) + "で復習"}（${items.length}問）</button>`).join("")}</div>`}</section>`;
+    bindResume();
+    for (const button of app.querySelectorAll("[data-review-direction]")) {
+      button.onclick = async () => {
+        const direction = button.dataset.reviewDirection;
+        const items = reviewItems(direction);
+        const run = { ...defaultOptions, kind: "all", direction, order: options.order,
+          answerMode: options.answerMode, selectedIds: items.map(identity) };
+        try { await startStudy(items, { ...state.settings, answerMode: run.answerMode }, run, true); }
+        catch (e) { notify(e.message); }
+      };
     }
+  }
+  function schedule() {
+    if (geography) { home(); return; }
+    const next = nextQuiz(new Date());
+    const row = (p) => actionRow(href("setup/" + p.id), "calendar", p.label, `例文 ${p.start}〜${p.end}`);
+    app.innerHTML = `<div class="subheading"><a class="detail-back" href="${href("home")}">‹ 戻る</a><h1>学習予定</h1></div><div class="schedule-list">
+      ${next ? `<h2>次の小テスト</h2>${row(next)}` : ""}
+      <details ${next ? "" : "open"}><summary>小テスト一覧</summary>${quizSchedule.map(row).join("")}</details>
+      <details><summary>定期考査・実力テスト</summary>${examSchedule.map(row).join("")}</details></div>`;
+  }
+  function home() {
+    const days = weekActivity(state.sessions);
+    const today = days.at(-1).count;
+    const goal = state.settings.goal;
+    const percent = Math.min(100, Math.round((today / goal) * 100));
+    const reviewCount = new Set(directions.flatMap((dir) => reviewItems(dir).map(identity))).size;
+    const savedSetup = state.settings.studyOptions && state.items.length && !study;
+    const quiz = !geography && nextQuiz(new Date());
+    app.innerHTML = `<div class="home-layout">
+      ${title(geography ? "地理総合" : "ホーム")}
+      <a href="${href("progress")}" class="card home-today" aria-label="今日の学習と直近7日の記録を開く">
+        ${ring(percent, percent + "%", `今日 ${today}問 / 目標 ${goal}問`)}
+        <div><h2>今日の学習</h2><p><strong>${today}</strong> / ${goal} 問</p><small>${today >= goal ? "目標達成" : `あと ${goal - today} 問`}</small></div>${weekBars(days,true)}</a>
+      <section class="home-actions">${study ? resumeLink() : !state.items.length ? link("data", "データを登録する", true) : `<button class="primary" id="quick-start">${savedSetup ? "前回の設定で開始" : "学習を開始"}</button>`}</section>
+      <div class="home-links">
+      ${actionRow(href("setup"), "scope", "範囲・方法", `<span>${state.items.length} 件登録済み</span>`)}
+      ${actionRow(href("review"), "review", "復習", reviewCount + " 問")}
+      ${actionRow(href("daily"), "daily", "今日の10問")}
+      ${geography ? "" : actionRow(href("schedule"), "calendar", "学習予定", quiz?.date || "小テスト・考査")}
+      </div></div>`;
     bindResume();
     if ($("#quick-start"))
       $("#quick-start").onclick = async () => {
@@ -274,10 +310,10 @@ export function createStudyApp(
     const preset = schedulePresets.find((p) => !geography && p.id === presetId);
     if (preset) {
       options = applyScheduleRange(options, preset.id);
-      history.replaceState(null, "", href("setup"));
+      history.replaceState({ returnTo: "schedule" }, "", href("setup"));
     }
     app.innerHTML =
-      `<div class="subheading"><a class="detail-back" href="${href("home")}">‹ 戻る</a><h1>学習設定</h1></div>` +
+      `<div class="subheading"><a class="detail-back" href="${href(history.state?.returnTo === "schedule" ? "schedule" : "home")}">‹ 戻る</a><h1>学習設定</h1></div>` +
       `${study ? `<p class="setup-resume">${resumeLink()}</p>` : ""}
       <form id="setup-form" class="paged-form">
         <section class="setup-basic">
@@ -775,17 +811,18 @@ export function createStudyApp(
     go("learn");
   }
   function studyHeader(name) {
-    return `<div class="study-header"><a class="detail-back" href="${href("home")}" aria-label="中断してホームへ">‹ 戻る</a><h1>${name}</h1><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div><p class="study-position">${study.index + 1} / ${study.queue.length} 問 · 残り ${study.queue.length - study.index - 1} 問 · ${type(current())} ${current().number}</p>`;
+    return `<div class="study-header"><a class="detail-back" href="${href("home")}" aria-label="中断してホームへ">‹ 戻る</a><h1>${name}</h1><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div><p class="study-position" style="--completed:${100 * study.index / study.queue.length}%">${study.index + 1} / ${study.queue.length} 問 · 残り ${study.queue.length - study.index - 1} 問 · ${type(current())} ${current().number}</p>`;
   }
   function learnCard() {
     const item = current(),
       revealed = study.phase !== "question",
       disabled = study.paused || busy;
     const parts =
-      !geography && study.direction === "en-ja" && item.kind === "sentence"
+      !revealed && !geography && study.direction === "en-ja" && item.kind === "sentence"
         ? cardWordSegments(item, state.items)
         : [{ text: study.direction === "en-ja" ? item.en : item.ja }];
-    app.innerHTML = `<div class="learning card-learning">${studyHeader("カード学習")}<div class="card-clock"><span id="timer"></span><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード">${revealed ? `<div class="card-answer"><p>${esc(answerText())}</p></div>` : `<div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>`}</section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>` : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
+    const ratingButtons = `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>`;
+    app.innerHTML = `<div class="learning card-learning">${studyHeader("カード学習")}<div class="card-clock"><span id="timer"></span><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード">${revealed ? `<div class="card-answer"><p>${esc(answerText())}</p></div>` : `<div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>`}</section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? ratingButtons : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
     $("#pause").onclick = () => {
       if (!study.paused) advanceClock();
       study.paused = !study.paused;
@@ -800,8 +837,16 @@ export function createStudyApp(
       const reveal = () => {
         if (study.paused || busy || study.phase !== "question") return;
         study.phase = "evaluate";
-        learn();
+        showCardAnswer($(".swipe-card"), answerText());
+        const flip = $("#flip-card");
+        const focusRating = document.activeElement === flip;
+        flip.outerHTML = ratingButtons;
+        bindRatings();
+        if (focusRating) $('[data-card-rating="2"]').focus({ preventScroll: true });
+        updateClockUI();
+        saveDraft();
       };
+      revealCurrentCard = reveal;
       $("#flip-card").onclick = reveal;
       if (!disabled) bindCardTap($(".swipe-card"), reveal);
     }
@@ -826,26 +871,25 @@ export function createStudyApp(
       learn();
       return false;
     };
-    app
-      .querySelectorAll("[data-card-rating]")
-      .forEach(
-        (button) =>
-          (button.onclick = () => rate(Number(button.dataset.cardRating))),
-      );
+    function bindRatings() {
+      for (const button of app.querySelectorAll("[data-card-rating]"))
+        button.onclick = () => rate(Number(button.dataset.cardRating));
+    }
+    bindRatings();
     activeNavigation = {
       previous: () => {
-        if (!revealed || study.paused || busy) return false;
+        if (study.phase !== "evaluate" || study.paused || busy) return false;
         void rate(2);
         return true;
       },
       next: () => {
-        if (!revealed || study.paused || busy) return false;
+        if (study.phase !== "evaluate" || study.paused || busy) return false;
         void rate(0);
         return true;
       },
     };
     const card = $(".swipe-card");
-    bindCardSwipe(card, () => revealed && !study.paused && !busy, rate);
+    bindCardSwipe(card, () => study.phase === "evaluate" && !study.paused && !busy, rate);
     updateClockUI();
   }
   function timingFields(s) {
@@ -958,6 +1002,7 @@ export function createStudyApp(
     update(study.drawing);
   }
   function learn() {
+    revealCurrentCard = null;
     activeNavigation = null;
     disposeCanvases();
     if (!study) {
@@ -1298,6 +1343,10 @@ export function createStudyApp(
       if (s.config.timer && s.elapsed >= s.config.limit) {
         captureAnswer();
         s.elapsed = s.config.limit;
+        if (s.inputMode === "card" && revealCurrentCard && isActive() && onLearn() && !busy) {
+          revealCurrentCard();
+          return;
+        }
         s.timedOut = s.inputMode !== "card";
         s.phase = "evaluate";
         s.judgment = s.inputMode === "card" ? null : answerJudgment();
@@ -1307,20 +1356,23 @@ export function createStudyApp(
   }
   function updateClockUI() {
     if (!study || !$("#timer")) return;
-    $("#timer").textContent = study.config.timer
+    const timerText = study.config.timer
       ? `残り ${Math.max(0, Math.ceil(study.config.limit - study.elapsed))} 秒`
       : "時間制限なし";
+    if ($("#timer").textContent !== timerText) $("#timer").textContent = timerText;
     if ($("#card-timer"))
       $("#card-timer").value =
         study.phase === "question"
           ? Math.max(0, study.config.limit - study.elapsed)
           : 0;
-    if ($("#hint"))
-      $("#hint").textContent = study.hints
+    if ($("#hint")) {
+      const hint = study.hints
         ? `ヒント: ${hintWords(answerText(), answerLanguage(study.direction))
             .slice(0, study.hints)
             .join(" ")}`
         : "";
+      if ($("#hint").textContent !== hint) $("#hint").textContent = hint;
+    }
   }
   function pauseForLeaving() {
     if (study && !study.paused) {
@@ -1363,7 +1415,10 @@ export function createStudyApp(
       <div><small>学習した問題</small><strong>${new Set(attempts.map(identity)).size}問</strong></div>
       <div><small>学習時間</small><strong>${seconds == null ? "—" : Math.floor(seconds / 60) + "分" + (seconds % 60) + "秒"}</strong></div>
       <div><small>正答率</small><strong>${percent(graded.filter((a) => a.correctness === "correct").length, graded.length)}</strong></div></div>
-      <h2>記憶の評価</h2><p>${ratings.map((r, i) => r + " " + percent(attempts.filter((x) => x.rating === i).length, attempts.length)).join(" · ")}</p>${outcomeSummary(attempts)}
+      <div class="result-recall">${ring(attempts.length ? Math.round(100 * attempts.filter((a) => a.rating === 2).length / attempts.length) : 0, percent(attempts.filter((a) => a.rating === 2).length, attempts.length), "覚えた割合")}<div><h2>記憶の評価</h2>${[2, 1, 0].map((i) => {
+        const n = attempts.filter((a) => a.rating === i).length;
+        return `<p><span>${ratings[i]}</span><strong>${n} 回</strong><small>${percent(n, attempts.length)}</small></p>`;
+      }).join("")}</div></div>${outcomeSummary(attempts)}
       <details><summary>間違い・スキップ（${missed.size}問）</summary>${[...new Map(wrong.map((a) => [identity(a), a])).values()].map((a) => `<p>${esc(a.prompt)}<br>${esc(a.correctAnswer)}</p>`).join("")}</details>
       <details><summary>復習対象（${weak.length}問）</summary>${weak.map((id) => `<p>${esc(attempts.find((a) => identity(a) === id).prompt)}</p>`).join("")}</details>
       <details><summary>回答の詳細</summary>${sessionHTML(session, false)}</details></section>
@@ -1624,22 +1679,19 @@ export function createStudyApp(
       meter.max = Math.max(0, ordered.length - 1);
       meter.value = position;
       meter.disabled = !ordered.length;
-      const item = ordered[position];
-      $("#browse-position-label").textContent = item
-        ? `§${item.section} / ${item.number}`
-        : "0件";
-      meter.setAttribute(
-        "aria-valuetext",
-        item
-          ? `セクション ${item.section}・${label} ${item.number}`
-          : "登録なし",
-      );
+      const showPosition = (item) => {
+        $("#browse-position-label").textContent = item ? `§${item.section} / ${item.number}` : "0件";
+        meter.setAttribute("aria-valuetext", item ? `セクション ${item.section}・${label} ${item.number}` : "登録なし");
+      };
+      showPosition(ordered[position]);
       meter.oninput = () => {
         const target = ordered[Number(meter.value)];
         if (!target) return;
+        const changedSection = view.section !== target.section;
         view.section = target.section;
         view.jumpNumber = target.number;
-        update();
+        if (changedSection) update();
+        else showPosition(target);
         const row = picking
           ? $(`[data-pick-id="${identity(target)}"]`)?.closest("label")
           : $(`a[href="${href(`detail/${target.kind}/${target.number}`)}"]`);
@@ -1920,35 +1972,14 @@ export function createStudyApp(
     };
   }
   function progress() {
-    const attempts = state.sessions.flatMap((s) => s.attempts),
-      records = Object.values(state.records);
+    const records = Object.values(state.records);
     const counts = ratings.map(
       (_, i) => records.filter((r) => r.rating === i).length,
     );
     const total = records.length || 1;
     app.innerHTML =
       title("履歴・進捗") +
-      `<section class="card"><h2>直近7日の学習量</h2>${Array.from(
-        { length: 7 },
-        (_, i) => {
-          const d = new Date();
-          d.setDate(d.getDate() - 6 + i);
-          const label = day(d),
-            n = attempts.filter((a) => day(a.at) === label).length,
-            max = Math.max(
-              1,
-              state.settings.goal,
-              ...Array.from({ length: 7 }, (_, j) => {
-                const t = new Date();
-                t.setDate(t.getDate() - j);
-                return attempts.filter((a) => day(a.at) === day(t)).length;
-              }),
-            );
-          return `<div class="chart-row"><span>${label.slice(5)}</span><div class="bar" aria-label="${label}: ${n}問"><span style="width:${(n / max) * 100}%;background:var(--accent)"></span></div><span>${n} 問</span></div>`;
-        },
-      ).join(
-        "",
-      )}</section><section class="card"><h2>習得状況</h2><div class="bar" role="img" aria-label="${ratings.map((r, i) => r + " " + counts[i] + "件").join("、")}">${counts.map((n, i) => `<span style="width:${(n / total) * 100}%;background:${["#889296", "#698b81", "#b2d4c8"][i]}"></span>`).join("")}</div><ul class="chart-legend">${ratings.map((r, i) => `<li title="${Math.round((counts[i] / total) * 100)}%"><i style="background:${["#889296", "#698b81", "#b2d4c8"][i]}" aria-hidden="true"></i>${r}<strong>${counts[i]}</strong></li>`).join("")}</ul><details class="compact-help"><summary>集計の見方</summary><p>回答回数は再挑戦を含みます。習得状況は出題方向別の最新評価です。</p></details></section><div class="grid">${[
+      `<section class="card"><h2>直近7日の学習量</h2>${weekBars(weekActivity(state.sessions))}</section><section class="card"><h2>習得状況</h2><div class="bar" role="img" aria-label="${ratings.map((r, i) => r + " " + counts[i] + "件").join("、")}">${counts.map((n, i) => `<span style="width:${(n / total) * 100}%;background:${["#889296", "#698b81", "#b2d4c8"][i]}"></span>`).join("")}</div><ul class="chart-legend">${ratings.map((r, i) => `<li title="${Math.round((counts[i] / total) * 100)}%"><i style="background:${["#889296", "#698b81", "#b2d4c8"][i]}" aria-hidden="true"></i>${r}<strong>${counts[i]}</strong></li>`).join("")}</ul><details class="compact-help"><summary>集計の見方</summary><p>回答回数は再挑戦を含みます。習得状況は出題方向別の最新評価です。</p></details></section><div class="grid">${[
         "sentence",
         "word",
       ]
@@ -2337,6 +2368,8 @@ export function createStudyApp(
     home,
     setup,
     daily,
+    review,
+    schedule,
     learn,
     result,
     search,

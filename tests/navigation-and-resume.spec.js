@@ -135,3 +135,38 @@ test("縦画面で主要設定に届き、小画面の文字拡大時も開始�
   await page.locator(".study-startbar .primary").click();
   await expect(page.locator(".learning")).toBeVisible();
 });
+
+test("ホームから復習と予定を開き、カードをめくっても位置と操作枠が変わらない", async ({page}) => {
+  await seed(page);
+  await page.goto("/#home");
+  await page.getByRole("link", {name: /^復習/}).click();
+  await expect(page.getByText("今の復習対象はありません。")).toBeVisible();
+  await page.locator(".detail-back").click();
+  await page.getByRole("link", {name: /^学習予定/}).click();
+  await page.getByText("定期考査・実力テスト", {exact:true}).click();
+  await page.getByRole("link", {name: /第1回 定期考査/}).click();
+  await expect(page.locator("#range-summary")).toContainText("第1回 定期考査");
+  await page.locator('[data-format="card"]').click();
+  await page.getByRole("button", {name:"学習を開始",exact:true}).click();
+  const card = page.locator(".swipe-card");
+  await card.evaluate(el => window.testCard = el);
+  const before = await card.boundingBox();
+  await page.locator("#flip-card").click();
+  await expect(page.locator(".card-answer")).toBeVisible();
+  expect(await card.evaluate(el => el === window.testCard)).toBe(true);
+  expect(await card.boundingBox()).toEqual(before);
+});
+
+test("ホームの要復習件数が教材と一致し、選んだ向きでその問題だけを復習する", async ({ page }) => {
+  await seed(page);
+  await page.goto("/#detail/sentence/1");
+  await page.locator("#review").click();
+  await expect(page.locator("#review")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#subject-tabs [data-tab=home]").click();
+  const review = page.locator(".home-links a[href='#review']");
+  await expect(review).toContainText("1 問");
+  await review.click();
+  await page.locator("[data-review-direction=ja-en]").click();
+  await expect(page.locator(".study-position")).toContainText("1 / 1 問");
+  await expect(page.locator(".prompt")).toContainText("私のロボット");
+});

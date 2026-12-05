@@ -221,7 +221,7 @@ try {
   assert.equal(counts.refresh, 1);
   assert.equal(counts.login, 1);
   await page.getByRole("link", { name: "Complete fictional login" }).click();
-  await page.getByRole("heading", { name: "科目を選ぶ" }).waitFor();
+  await page.getByRole("heading", { name: "ホーム", exact: true }).waitFor();
   assert.equal(await marker(), "updated");
   assert.deepEqual(await stored(), before);
   const deadline = Date.now() + 15000;
@@ -256,7 +256,7 @@ try {
     .locator(".version-card")
     .getByRole("link", { name: "最新版を開く" })
     .click();
-  await page.getByRole("heading", { name: "科目を選ぶ" }).waitFor();
+  await page.getByRole("heading", { name: "ホーム", exact: true }).waitFor();
   assert.equal(counts.refresh, 1); // Static hosting updates without an auth endpoint.
   assert.equal(await marker(), "updated");
   assert.deepEqual(await stored(), before);

@@ -16,7 +16,7 @@ export function screenPages(groups) {
     button.type = "button";
     button.textContent = name;
     button.setAttribute("aria-pressed", String(!index));
-    button.onclick = () => show(index);
+    button.onclick = () => show(index, true);
     chooser.append(button);
     const pane = document.createElement("section");
     pane.className = "screen-pane";
@@ -29,18 +29,27 @@ export function screenPages(groups) {
       button.setAttribute("aria-pressed", String(i === index)),
     );
   };
-  const show = (index) => {
-    pages.scrollLeft = pages.children[index].offsetLeft;
+  let destination = null;
+  const show = (index, animate = false) => {
+    destination = index;
+    pages.scrollTo({
+      left: pages.children[index].offsetLeft,
+      behavior: animate && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant",
+    });
     mark(index);
   };
+  // Keep the tapped tab selected while the pane travels past intermediate tabs.
+  const followGesture = () => { destination = null; };
+  pages.addEventListener("pointerdown", followGesture, { passive: true });
+  pages.addEventListener("wheel", followGesture, { passive: true });
+  pages.addEventListener("keydown", followGesture);
   pages.onscroll = () => {
-    if (pages.clientWidth)
-      mark(
-        Math.min(
-          chooser.children.length - 1,
-          Math.round(pages.scrollLeft / pages.clientWidth),
-        ),
-      );
+    if (!pages.clientWidth) return;
+    if (destination !== null) {
+      if (Math.abs(pages.scrollLeft - pages.children[destination].offsetLeft) > 1) return;
+      destination = null;
+    }
+    mark(Math.min(chooser.children.length - 1, Math.round(pages.scrollLeft / pages.clientWidth)));
   };
   pages.addEventListener("focusin", (event) => {
     const page = event.target.closest(".screen-pane");

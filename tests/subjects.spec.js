@@ -33,11 +33,13 @@ async function confirm(page) {
   await page.getByRole("button", { name: "この内容を登録" }).click();
 }
 
-test("起動時の科目選択から英語の既存ホーム・教材に戻れる", async ({ page }) => {
+test("再起動で前回の科目ホームに戻り、科目も選び直せる", async ({ page }) => {
   await page.goto("/#data");
   await page.getByRole("button", { name: "開発用の架空データを追加" }).click();
   await expect(page.getByText("4 件登録済み", { exact: true })).toBeVisible();
   await page.goto("/");
+  await expect(page).toHaveURL(/#home$/);
+  await page.locator("#subject-switch").click();
   await expect(page.getByRole("heading", { name: "科目を選ぶ" })).toBeVisible();
   for (const subject of ["英", "国", "地", "歴"])
     await expect(

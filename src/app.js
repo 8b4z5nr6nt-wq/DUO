@@ -57,7 +57,21 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", pause);
 setInterval(() => activeStudy?.tick(), 200);
 
-function render() {
+const subjectHomes = ["#home", "#subject/geography", "#subject/ja", "#subject/history"];
+function restoreHome() {
+  try {
+    const saved = localStorage.getItem("duo-last-subject-home");
+    if (!location.hash && subjectHomes.includes(saved))
+      window.history.replaceState(null, "", saved);
+  } catch { /* An explicit route still works if browser storage is unavailable. */ }
+}
+restoreHome();
+
+let routeChange = 0;
+let routeAnimation;
+async function render() {
+  const change = ++routeChange;
+  routeAnimation?.cancel();
   closeMenu();
   document.body.classList.remove("browse-view");
   const [route, ...parts] = (location.hash.slice(1) || "subjects").split("/");
@@ -100,6 +114,10 @@ function render() {
         : engine
           ? "英語"
           : "";
+  const subjectHome = inSubject ? subjectRoot : "#home";
+  if (subjectName && subjectHomes.includes(subjectHome)) {
+    try { localStorage.setItem("duo-last-subject-home", subjectHome); } catch { /* Optional shortcut. */ }
+  }
   const switcher = document.querySelector("#subject-switch");
   switcher.hidden = !subjectName;
   switcher.textContent = subjectName;
@@ -136,17 +154,19 @@ function render() {
   const japanese = useSubjectCards && !history;
   const tabRoutes = japanese
     ? ["home", "data", "settings"]
-    : ["home", "search", "progress", "data", "settings"];
+    : ["home", "setup", "progress", "data", "settings"];
+  const search = document.querySelector("#header-search");
+  search.hidden = tabs.hidden || japanese;
+  search.href = inSubject ? subjectRoot + "/search" : "#search";
+  const searching = ["search", "detail", "section"].includes(screen);
+  if (searching) search.setAttribute("aria-current", "page");
+  else search.removeAttribute("aria-current");
   const currentTab =
-    history && screen === "detail" && parts[3] === "progress"
-      ? "progress"
-      : screen === "edit"
-        ? "data"
-        : ["detail", "section", "search"].includes(screen)
-          ? "search"
-          : ["home", "setup", "daily", "result"].includes(screen)
-            ? "home"
-            : screen;
+    history && screen === "detail" && parts[3] === "progress" ? "progress"
+    : screen === "edit" ? "data"
+    : screen === "result" ? (japanese ? "home" : "progress")
+    : ["daily", "schedule", "review"].includes(screen) ? "setup"
+    : screen;
   for (const tab of tabs.querySelectorAll("a")) {
     const page = tab.dataset.tab;
     tab.hidden = !tabRoutes.includes(page);
@@ -163,7 +183,7 @@ function render() {
       "#app-menu [data-study-page], #app-menu [data-subject-page]",
     )) {
       const page = link.dataset.studyPage ?? link.dataset.subjectPage;
-      if (tabRoutes.includes(page || "home")) link.hidden = true;
+      if (tabRoutes.includes(page || "home") || (page === "search" && !search.hidden)) link.hidden = true;
     }
   }
   const navRoute = ["detail", "section", "pick-range"].includes(studyRoute)
@@ -188,13 +208,18 @@ function render() {
       a.classList.toggle("active", !a.hidden && a.hash === activeHash),
     );
   if (engine)
-    void engine.render(studyRoute, geography ? parts.slice(2) : parts);
+    await engine.render(studyRoute, geography ? parts.slice(2) : parts);
   else if (about)
     app.innerHTML =
       versionCard() + '<a class="button" href="#subjects">科目を選ぶ</a>';
   else if (atPicker) app.innerHTML = subjectPicker();
-  else void subjectScreens.render(...parts);
+  else await subjectScreens.render(...parts);
+  if (change !== routeChange) return;
   main.scrollTop = 0;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    routeAnimation = main.animate([{ opacity: 0.78 }, { opacity: 1 }], {
+      duration: 170, easing: "ease-out",
+    });
 }
 document.querySelector("#notice-close").onclick = () => notify("");
 window.addEventListener("hashchange", () => {

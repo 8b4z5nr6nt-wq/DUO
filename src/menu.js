@@ -38,7 +38,7 @@ export function installMenu(onOpen) {
       finishClose();
   });
   dialog.addEventListener("click", (event) => {
-    if (event.target.closest("a")) closeMenu();
+    if (event.target.closest("a")) { finishClose(); return; }
     if (event.target === dialog) {
       const r = dialog.getBoundingClientRect();
       if (
