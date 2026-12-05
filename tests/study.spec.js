@@ -1,4 +1,4 @@
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setKind, setMode, setDirection, setCount } from "../scripts/browser-navigation.mjs";
 import { test, expect } from "@playwright/test";
 async function seed(page) {
   await page.goto("/#data");
@@ -32,12 +32,10 @@ async function seed(page) {
   });
   await page.reload();
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "種類", exact: true })
-    .selectOption("word");
-  await page.getByLabel("出題方向").selectOption("ja-en");
-  await page.getByLabel("問題数（空欄は全問）").fill("1");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setKind(page, "word");
+  await setDirection(page, "ja-en");
+  await setCount(page, "1");
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
 }
@@ -45,9 +43,8 @@ test("スクリブル変換文字の自動評価と再読み込み後の設定�
   page,
 }) => {
   await seed(page);
-  await page
-    .getByRole("combobox", { name: "回答方法", exact: true })
-    .selectOption("scribble");
+  await setMode(page, "scribble");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator(".scribble-help")).toBeVisible();
   await page.getByLabel("あなたの回答").fill("moon garden");
@@ -60,23 +57,24 @@ test("スクリブル変換文字の自動評価と再読み込み後の設定�
   await page.goto("/#setup");
   await page.reload();
   await expect(
-    page.getByRole("combobox", { name: "回答方法", exact: true }),
+    page.locator("select[name=answerMode]"),
   ).toHaveValue("scribble");
   await expect(
-    page.getByRole("combobox", { name: "種類", exact: true }),
+    page.locator("input[name=kind]"),
   ).toHaveValue("word");
   const before = await snapshot(page);
+  await sheet(page,"options-sheet");
   await page.getByText("設定のリセット", { exact: true }).click();
   await page
     .getByRole("button", { name: "学習設定を初期化", exact: true })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "回答方法", exact: true }),
+    page.locator("select[name=answerMode]"),
   ).toHaveValue("text");
   expect(await snapshot(page)).toEqual(before);
   await page.reload();
   await expect(
-    page.getByRole("combobox", { name: "回答方法", exact: true }),
+    page.locator("select[name=answerMode]"),
   ).toHaveValue("text");
   expect(
     await page.locator("body").evaluate((el) => el.scrollWidth <= innerWidth),
@@ -100,9 +98,8 @@ test("4択は4つの登録済み候補で自動採点し、カードは自己評
   page,
 }) => {
   await seed(page);
-  await page
-    .getByRole("combobox", { name: "回答方法", exact: true })
-    .selectOption("choice");
+  await setMode(page, "choice");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator("[data-choice]")).toHaveCount(4);
   await page.getByRole("button", { name: "moon garden", exact: true }).click();
@@ -111,9 +108,8 @@ test("4択は4つの登録済み候補で自動採点し、カードは自己評
   ).toBeVisible();
   await page.locator("#auto-next").click();
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "回答方法", exact: true })
-    .selectOption("card");
+  await setMode(page, "card");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator(".learning-card")).not.toContainText("moon garden");
   await page

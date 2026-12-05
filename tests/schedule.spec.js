@@ -1,4 +1,4 @@
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, pickItems } from "../scripts/browser-navigation.mjs";
 import { test, expect } from "@playwright/test";
 async function stored(page) {
   return page.evaluate(async () => {
@@ -47,15 +47,17 @@ test("予定表の選択を保存し追加範囲を含めて学習、一覧選�
   page,
 }) => {
   await seed(page);
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
-  await page.getByRole("button", { name: "範囲を選択", exact: true }).click();
+  await pickItems(page);
   await page
     .getByRole("checkbox", { name: "例文 338を選択", exact: true })
     .check();
   await page.getByRole("button", { name: "選択を確定", exact: true }).click();
+  await sheet(page,"range-sheet");
   await page.getByLabel("予定表から範囲指定").selectOption("quiz-16");
+  await closeSheet(page);
   await expect(page.locator("#target-count")).toContainText("対象 2 問");
   await expect(page.locator("#range-summary")).toContainText(
     "予定22問・登録済み2問",
@@ -64,7 +66,8 @@ test("予定表の選択を保存し追加範囲を含めて学習、一覧選�
     .poll(async () => (await stored(page)).settings.studyOptions.sentences)
     .toBe("361-382");
   await page.reload();
-  await expect(page.getByLabel("予定表から範囲指定")).toHaveValue("quiz-16");
+  await expect(page.locator("#schedule-range")).toHaveValue("quiz-16");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator(".prompt")).toHaveText("Fictional practice 361.");
   await page.getByRole("button", { name: "スキップ", exact: true }).click();
@@ -74,23 +77,26 @@ test("予定表の選択を保存し追加範囲を含めて学習、一覧選�
     page.getByRole("heading", { name: "学習結果", exact: true }),
   ).toBeVisible();
   await navigate(page, "学習");
+  await sheet(page,"range-sheet");
   await page
     .getByLabel("予定表から範囲指定")
     .selectOption("exam-proficiency-3");
+  await closeSheet(page);
   await expect(page.locator("#range-summary")).toContainText(
     "例文339〜478（予定140問・登録済み10問）",
   );
   await expect(page.locator("#target-count")).toContainText("対象 10 問");
-  await page.getByText("番号を入力して範囲指定", { exact: true }).click();
+  await sheet(page,"range-sheet");
   await page.getByLabel("例文番号", { exact: true }).fill("361");
-  await expect(page.getByLabel("予定表から範囲指定")).toHaveValue("");
+  await expect(page.locator("#schedule-range")).toHaveValue("");
   await expect(page.locator("#target-count")).toContainText("対象 1 問");
   const before = await stored(page);
+  await sheet(page,"options-sheet");
   await page.getByText("設定のリセット", { exact: true }).click();
   await page
     .getByRole("button", { name: "学習設定を初期化", exact: true })
     .click();
-  await expect(page.getByLabel("予定表から範囲指定")).toHaveValue("");
+  await expect(page.locator("#schedule-range")).toHaveValue("");
   const after = await stored(page);
   expect(after.items).toEqual(before.items);
   expect(after.sessions).toEqual(before.sessions);
@@ -98,14 +104,17 @@ test("予定表の選択を保存し追加範囲を含めて学習、一覧選�
 });
 test("未登録の予定範囲は問題を補完せず開始を止める", async ({ page }) => {
   await seed(page);
+  await sheet(page,"range-sheet");
   await page.getByLabel("予定表から範囲指定").selectOption("quiz-1");
+  await closeSheet(page);
   await expect(page.locator("#range-summary")).toContainText(
     "予定22問・登録済み0問",
   );
   await expect(
     page.getByRole("button", { name: "学習を開始", exact: true }),
   ).toBeDisabled();
+  await sheet(page,"range-sheet");
   await page.getByRole("button", { name: "全範囲に戻す", exact: true }).click();
-  await expect(page.getByLabel("予定表から範囲指定")).toHaveValue("");
+  await expect(page.locator("#schedule-range")).toHaveValue("");
   await expect(page.locator("#target-count")).toContainText("対象 12 問");
 });

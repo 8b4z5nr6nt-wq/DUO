@@ -1,4 +1,4 @@
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setKind, setDirection, setCount } from "../scripts/browser-navigation.mjs";
 import { test, expect } from "@playwright/test";
 async function demo(page) {
   await page.goto("/#data");
@@ -7,14 +7,13 @@ async function demo(page) {
 }
 async function setup(page, kind = "word", direction = "ja-en", count = "1") {
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "種類", exact: true })
-    .selectOption(kind);
-  await page.getByLabel("出題方向").selectOption(direction);
-  await page.getByLabel("問題数（空欄は全問）").fill(count);
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setKind(page, kind);
+  await setDirection(page, direction);
+  await setCount(page, count);
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始" }).click();
 }
 test("オフラインで再読み込み・検索・4方向学習・履歴保存・再挑戦・バックアップ", async ({
@@ -70,6 +69,7 @@ test("オフラインで再読み込み・検索・4方向学習・履歴保存�
   await expect(page.getByText("登録された正解と一致しました")).toBeVisible();
   await page.locator("#auto-next").click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
+  await page.getByText("回答の詳細", {exact:true}).click();
   await expect(page.getByText("2 回答", { exact: false })).toBeVisible();
   await expect(
     page.getByRole("img", { name: /正解 1 \/ 不正解 1/ }),
@@ -100,11 +100,12 @@ test("オフラインで再読み込み・検索・4方向学習・履歴保存�
 test("タイマー・ヒント・一時停止・時間切れ後の再挑戦", async ({ page }) => {
   await demo(page);
   await navigate(page, "学習");
-  await page.getByLabel("問題数（空欄は全問）").fill("1");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setCount(page, "1");
+  await sheet(page,"options-sheet");
   await page.getByLabel("制限時間（秒）").fill("3");
   await page.getByLabel("ヒント開始（秒）").fill("0");
   await page.getByLabel("ヒント間隔（秒）").fill("1");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始" }).click();
   await expect(page.locator("#hint")).toContainText("ヒント");
   await page.getByRole("button", { name: "一時停止", exact: true }).click();
@@ -242,9 +243,7 @@ test("IME確定中のEnterを送信せず、画面離脱時に停止する", asy
     );
   });
   await expect(page.getByRole("button", { name: "回答を確認" })).toBeVisible();
-  await page
-    .getByRole("button", { name: "メニューを開く", exact: true })
-    .click();
+  await page.getByRole("button", { name: "一時停止", exact: true }).click();
   await expect(page.locator("#paused")).toBeVisible();
   await navigate(page, "ホーム");
   await page.getByRole("link", { name: "途中の学習を再開" }).click();

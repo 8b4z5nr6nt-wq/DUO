@@ -53,6 +53,30 @@ export function dailyWords(state, date, kind = "word") {
     .sort((a, b) => hash(a.number) - hash(b.number) || a.number - b.number)
     .slice(0, 10);
 }
+function formPattern(form) {
+  const escaped = form
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/['’]/g, "['’]");
+  return new RegExp(
+    String.raw`(^|[^\p{L}\p{N}])(${escaped})(?=$|[^\p{L}\p{N}])`,
+    "giu",
+  );
+}
+export function sentenceWords(sentence, items) {
+  return items
+    .filter((word) => {
+      if (word.kind !== "word" || word.section !== sentence.section)
+        return false;
+      if (word.sentenceNumber != null)
+        return word.sentenceNumber === sentence.number;
+      // Older flat imports may have only a headword and a section.
+      const form = (word.sentenceForm || word.en)
+        .replace(/(?:\.{3}|…)+$/u, "")
+        .trim();
+      return Boolean(form) && formPattern(form).test(sentence.en);
+    })
+    .sort((a, b) => a.number - b.number);
+}
 export function cardWordSegments(sentence, items) {
   const candidates = [];
   for (const word of items) {
@@ -65,11 +89,7 @@ export function cardWordSegments(sentence, items) {
     const form = word.sentenceForm || word.en;
     const translation = word.sentenceTranslation;
     if (!translation || !sentence.ja.includes(translation)) continue;
-    const escaped = form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re = new RegExp(
-      String.raw`(^|[^\p{L}\p{N}])(${escaped})(?=$|[^\p{L}\p{N}])`,
-      "giu",
-    );
+    const re = formPattern(form);
     for (const m of sentence.en.matchAll(re)) {
       const start = m.index + m[1].length;
       candidates.push({

@@ -522,6 +522,22 @@ export function hintWords(text, language) {
     .filter((x) => x.isWordLike)
     .map((x) => x.segment);
 }
+export function canOfferChoices(queue, items, direction, settings) {
+  const field = direction === "en-ja" ? "ja" : "en";
+  const aliases = direction === "en-ja" ? "aliasesJa" : "aliasesEn";
+  const pools = { sentence: new Set(), word: new Set() };
+  for (const item of items)
+    pools[item.kind].add(normalize(item[field], settings));
+  return queue.every((item) => {
+    const pool = pools[item.kind];
+    const accepted = new Set(
+      [item[field], ...item[aliases]].map((v) => normalize(v, settings)),
+    );
+    let others = pool.size;
+    for (const key of accepted) if (pool.has(key)) others--;
+    return others >= 3;
+  });
+}
 export function choiceAnswers(item, items, direction, settings) {
   const field = direction === "en-ja" ? "ja" : "en";
   const accepted = [

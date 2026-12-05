@@ -130,6 +130,42 @@ function render() {
       link.textContent = history ? "データ" : "JSONを取り込む";
   }
   main.dataset.screen = useSubjectCards ? parts[1] || "home" : studyRoute;
+  const tabs = document.querySelector("#subject-tabs");
+  const screen = main.dataset.screen;
+  tabs.hidden = !subjectName || ["learn", "pick-range"].includes(screen);
+  const japanese = useSubjectCards && !history;
+  const tabRoutes = japanese
+    ? ["home", "data", "settings"]
+    : ["home", "search", "progress", "data", "settings"];
+  const currentTab =
+    history && screen === "detail" && parts[3] === "progress"
+      ? "progress"
+      : screen === "edit"
+        ? "data"
+        : ["detail", "section", "search"].includes(screen)
+          ? "search"
+          : ["home", "setup", "daily", "result"].includes(screen)
+            ? "home"
+            : screen;
+  for (const tab of tabs.querySelectorAll("a")) {
+    const page = tab.dataset.tab;
+    tab.hidden = !tabRoutes.includes(page);
+    tab.href = inSubject
+      ? page === "home"
+        ? subjectRoot
+        : subjectRoot + "/" + page
+      : "#" + page;
+    if (page === currentTab) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  if (!tabs.hidden) {
+    for (const link of document.querySelectorAll(
+      "#app-menu [data-study-page], #app-menu [data-subject-page]",
+    )) {
+      const page = link.dataset.studyPage ?? link.dataset.subjectPage;
+      if (tabRoutes.includes(page || "home")) link.hidden = true;
+    }
+  }
   const navRoute = ["detail", "section", "pick-range"].includes(studyRoute)
     ? "search"
     : ["learn", "result"].includes(studyRoute)
@@ -147,7 +183,7 @@ function render() {
         : subjectRoot
       : "#" + navRoute;
   document
-    .querySelectorAll("nav a")
+    .querySelectorAll("#app-menu nav a")
     .forEach((a) =>
       a.classList.toggle("active", !a.hidden && a.hash === activeHash),
     );

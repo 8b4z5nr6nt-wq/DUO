@@ -108,3 +108,10 @@ test("予定表を選ぶと以前の一覧・番号範囲を解除し例文だ�
   assert.equal(schedulePresetId(applyScheduleRange(next, "")), "");
   assert.throws(() => applyScheduleRange(next, "unknown"), /選び直し/);
 });
+
+test("直近の予定は年度内の掲載日から選び、終了後の予定を作らない", async () => {
+  const { nextQuiz } = await import("../src/schedule.js");
+  assert.equal(nextQuiz(new Date(2026, 11, 4)).id, "quiz-18");
+  assert.equal(nextQuiz(new Date(2027, 0, 18)).id, "quiz-20");
+  assert.equal(nextQuiz(new Date(2027, 2, 10)), undefined);
+});

@@ -1,4 +1,4 @@
-import { navigate } from "./browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setCount } from "./browser-navigation.mjs";
 // Browser regression for upgrades from the formerly cache-first app shell.
 // The HTTP fixture simulates session expiry and login; access.test.js tests real Worker auth.
 import assert from "node:assert/strict";
@@ -156,10 +156,11 @@ try {
   await page.getByRole("button", { name: "開発用の架空データを追加" }).click();
   await page.getByText("4 件登録済み").waitFor();
   await navigate(page, "学習");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
-  await page.getByLabel("問題数（空欄は全問）").fill("1");
+  await setCount(page, "1");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await page.getByRole("button", { name: "スキップ", exact: true }).click();
   await page.getByRole("heading", { name: "学習結果" }).waitFor();

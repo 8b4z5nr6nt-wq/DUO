@@ -75,6 +75,38 @@
       <a href="/auth/refresh" class="button" data-refresh-app>最新版を開く</a>
     </aside>
     <main id="app"></main>
+    <nav id="subject-tabs" aria-label="科目内の移動" hidden>
+      <a data-tab="home"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v14"
+          /></svg
+        >ホーム</a
+      >
+      <a data-tab="search"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="10" cy="10" r="6.5" />
+          <path d="m15 15 5.5 5.5" /></svg
+        >検索</a
+      >
+      <a data-tab="progress"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 4v16h17M8 16v-4m5 4V7m5 9v-6" /></svg
+        >記録</a
+      >
+      <a data-tab="data"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7V5h7l2 2h9v12H3z" /></svg
+        >データ</a
+      >
+      <a data-tab="settings"
+        ><svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7h5m5 0h8M3 17h10m5 0h3" />
+          <circle cx="10.5" cy="7" r="2.5" />
+          <circle cx="15.5" cy="17" r="2.5" /></svg
+        >設定</a
+      >
+    </nav>
     <dialog id="app-menu" aria-label="メニュー">
       <button type="button" data-close-menu aria-label="メニューを閉じる">
         閉じる ×

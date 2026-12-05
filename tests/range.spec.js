@@ -1,4 +1,4 @@
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, pickItems } from "../scripts/browser-navigation.mjs";
 import { test, expect } from "@playwright/test";
 async function demo(page) {
   await page.goto("/#data");
@@ -7,7 +7,7 @@ async function demo(page) {
   await navigate(page, "学習");
 }
 const choose = (page) =>
-  page.getByRole("button", { name: "範囲を選択", exact: true }).click();
+  pickItems(page);
 const confirm = (page) =>
   page.getByRole("button", { name: "選択を確定", exact: true });
 const pick = (page, label) =>
@@ -30,7 +30,7 @@ test("例文と単語を別セクションから選び、その問題だけを�
   page,
 }) => {
   await demo(page);
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
   await choose(page);
@@ -44,12 +44,13 @@ test("例文と単語を別セクションから選び、その問題だけを�
   await confirm(page).click();
   await expect(page.locator("#target-count")).toContainText("対象 2 問");
   await expect(
-    page.getByRole("combobox", { name: "種類", exact: true }),
+    page.locator("input[name=kind]"),
   ).toHaveValue("all");
   await page.reload();
   await expect(page.locator("#range-summary")).toContainText(
     "一覧から 2 問選択",
   );
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator(".prompt")).toHaveText("moon garden");
   await page.getByRole("button", { name: "スキップ", exact: true }).click();
@@ -98,6 +99,7 @@ test("検索・セクション移動でも選択を保持し、表示中だけ�
   await page.reload();
   await expect(page.locator("#target-count")).toContainText("対象 1 問");
   const before = await stored(page);
+  await sheet(page,"range-sheet");
   await page.getByRole("button", { name: "全範囲に戻す", exact: true }).click();
   await expect(page.locator("#target-count")).toContainText("対象 2 問");
   const after = await stored(page);
@@ -109,7 +111,7 @@ test("番号指定と一覧選択を切り替え、通常の検索は詳細を�
   page,
 }) => {
   await demo(page);
-  await page.getByText("番号を入力して範囲指定", { exact: true }).click();
+  await sheet(page,"range-sheet");
   await page.getByLabel("例文番号", { exact: true }).fill("2");
   await choose(page);
   await page.getByRole("button", { name: "セクション 2", exact: true }).click();
@@ -118,10 +120,10 @@ test("番号指定と一覧選択を切り替え、通常の検索は詳細を�
   await pick(page, "例文 1").check();
   await confirm(page).click();
   await expect(page.locator("#target-count")).toContainText("対象 2 問");
-  await page.getByText("番号を入力して範囲指定", { exact: true }).click();
+  await sheet(page,"range-sheet");
   await page.getByLabel("例文番号", { exact: true }).fill("1");
   await expect(page.locator("#range-summary")).toContainText(
-    "番号で指定した範囲",
+    "例文 1",
   );
   await expect(page.locator("#target-count")).toContainText("対象 1 問");
   await navigate(page, "検索");

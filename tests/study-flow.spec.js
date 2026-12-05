@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setCount } from "../scripts/browser-navigation.mjs";
 
 for (const subject of ["英語", "地理"]) {
   test(`${subject}の下書きを設定から再開し、評価の変更を履歴に反映する`, async ({
@@ -43,9 +43,10 @@ for (const subject of ["英語", "地理"]) {
       ).toBeVisible();
     }
     await navigate(page, "学習");
-    await page.getByLabel("問題数（空欄は全問）").fill("2");
-    await page.getByText("タイマー・ヒント", { exact: true }).click();
+    await setCount(page, "2");
+    await sheet(page,"options-sheet");
     await page.getByLabel("時間制限を使う").uncheck();
+    await closeSheet(page);
     await page.getByRole("button", { name: "学習を開始" }).click();
 
     await page.locator("#answer").fill("自分の言葉で書いた答え");

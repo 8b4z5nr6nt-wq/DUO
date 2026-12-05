@@ -25,6 +25,7 @@ export const quizSchedule = [
   [23, "2/8", 541, 560],
 ].map(([number, date, start, end]) => ({
   id: `quiz-${number}`,
+  date,
   label: `第${number}回（${date}）`,
   start,
   end,
@@ -62,4 +63,20 @@ export function schedulePresetId(options) {
     schedulePresets.find((p) => options.sentences === `${p.start}-${p.end}`)
       ?.id || ""
   );
+}
+
+// The timetable lists a Japanese school year in chronological order from April.
+export function nextQuiz(today) {
+  const academicYear = today.getFullYear() - Number(today.getMonth() < 3);
+  const midnight = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  return quizSchedule.find(({ date }) => {
+    const [month, day] = date.split("/").map(Number);
+    return (
+      new Date(academicYear + Number(month < 4), month - 1, day) >= midnight
+    );
+  });
 }

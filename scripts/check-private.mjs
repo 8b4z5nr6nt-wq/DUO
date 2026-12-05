@@ -1,4 +1,4 @@
-import { navigate } from "./browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setCount } from "./browser-navigation.mjs";
 // Real local Workers runtime + Chromium. All credentials and TLS keys below are test-only.
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
@@ -222,10 +222,11 @@ try {
   await page.getByLabel("番号・英語・日本語").fill("moon");
   assert.match(await page.locator("#list").textContent(), /月の庭/);
   await navigate(page, "学習");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
-  await page.getByLabel("問題数（空欄は全問）").fill("1");
+  await setCount(page, "1");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始" }).click();
   await page
     .getByLabel("あなたの回答")

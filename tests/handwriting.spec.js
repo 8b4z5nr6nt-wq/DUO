@@ -1,4 +1,4 @@
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setKind, setMode, setDirection, setCount } from "../scripts/browser-navigation.mjs";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -11,19 +11,16 @@ async function demo(page) {
 
 async function setup(page, { mode = "handwriting", count = "1", limit } = {}) {
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "種類", exact: true })
-    .selectOption("word");
-  await page.getByLabel("出題方向").selectOption("ja-en");
-  await page
-    .getByRole("combobox", { name: "回答方法", exact: true })
-    .selectOption(mode);
-  await page.getByLabel("問題数（空欄は全問）").fill(count);
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setKind(page, "word");
+  await setDirection(page, "ja-en");
+  await setMode(page, mode);
+  await setCount(page, count);
+  await sheet(page,"options-sheet");
   await page.getByLabel("ヒントを使う").uncheck();
   await page.getByLabel("時間制限を使う").setChecked(limit !== undefined);
   if (limit !== undefined)
     await page.getByLabel("制限時間（秒）").fill(String(limit));
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
 }
 
@@ -316,9 +313,7 @@ test("指の筆跡をオフラインで記録し、履歴・再読み込み・�
     }),
   ).toBe(true);
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "回答方法", exact: true })
-    .selectOption("text");
+  await setMode(page, "text");
   await navigate(page, "データ");
   await page.getByText("バックアップから復元", { exact: true }).click();
   await page.locator("#restore-mode").selectOption("replace");
@@ -331,7 +326,7 @@ test("指の筆跡をオフラインで記録し、履歴・再読み込み・�
   await expect(page.getByText("4 件登録済み")).toBeVisible();
   await navigate(page, "学習");
   await expect(
-    page.getByRole("combobox", { name: "回答方法", exact: true }),
+    page.locator("select[name=answerMode]"),
   ).toHaveValue("handwriting");
   await navigate(page, "データ");
   await page.reload();
@@ -341,7 +336,7 @@ test("指の筆跡をオフラインで記録し、履歴・再読み込み・�
   expect(exportedAgain.sessions[0].attempts[0].drawing).toEqual(drawing);
   await navigate(page, "学習");
   await expect(
-    page.getByRole("combobox", { name: "回答方法", exact: true }),
+    page.locator("select[name=answerMode]"),
   ).toHaveValue("handwriting");
 });
 

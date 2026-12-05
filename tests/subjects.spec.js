@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setMode, setCount } from "../scripts/browser-navigation.mjs";
 
 function material(subject, cards) {
   return { format: "subject-cards", version: 1, subject, cards };
@@ -100,10 +100,11 @@ test("地理は英語と同じ学習画面で、教材・履歴を独立して�
   await expect(page.getByText("4 件登録済み", { exact: true })).toBeVisible();
   await navigate(page, "学習");
   await expect(page.locator("#schedule-range")).toHaveCount(0);
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
-  await page.getByLabel("問題数（空欄は全問）").fill("1");
-  await page.locator("select[name=answerMode]").selectOption("text");
+  await setCount(page, "1");
+  await setMode(page, "text");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page).toHaveURL(/#subject\/geography\/learn$/);
   await expect(page.locator(".prompt")).toHaveText(question);
@@ -116,7 +117,8 @@ test("地理は英語と同じ学習画面で、教材・履歴を独立して�
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
 
   await navigate(page, "学習");
-  await page.locator("select[name=answerMode]").selectOption("choice");
+  await setMode(page, "choice");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator("[data-choice]")).toHaveCount(4);
   await navigate(page, "科目を選ぶ");
@@ -200,7 +202,8 @@ test("国語と歴史総合は別々に取り込み、評価を残してオフ�
   await expect(page.getByText(history.answer, { exact: true })).toBeVisible();
   await navigate(page, "科目を選ぶ");
   await page.getByRole("link", { name: /^国 / }).click();
-  await expect(page.getByText("2枚 · 覚えた 1枚")).toBeVisible();
+  await expect(page.getByLabel("学習範囲")).toHaveValue("classical");
+  await expect(page.getByText("1枚 · 覚えた 1枚")).toBeVisible();
 });
 
 test("歴史総合の検索、学習条件、既存評価、履歴とバックアップがつながる", async ({
@@ -262,6 +265,7 @@ test("歴史総合の検索、学習条件、既存評価、履歴とバック�
   await navigate(page, "学習");
   await page.getByLabel("開始番号").fill("2");
   await page.getByLabel("問題数").fill("1");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator(".prompt")).toHaveText(cards[1].question);
   await page.getByRole("button", { name: "カードをめくる" }).click();
@@ -363,6 +367,7 @@ test("歴の分類を検索と出題に使い、ページ操作を一覧の上�
   await page
     .getByRole("combobox", { name: "分類", exact: true })
     .selectOption("term");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator(".prompt")).toHaveText("架空のカード 41");
   await page.locator(".swipe-card").click();
@@ -403,18 +408,13 @@ test("TXTの歴史教材を未分類として登録でき、再開や画面移�
   const notice = page.locator("#notice");
   const start = page.getByRole("button", { name: "学習を開始", exact: true });
   await page.getByLabel("開始番号").fill("2");
-  await start.click();
-  await expect(notice).toContainText(
-    "この条件で出題できるカードがありません。",
-  );
-  await page.getByRole("button", { name: "案内を閉じる", exact: true }).click();
-  await expect(notice).toBeHidden();
-  await start.click();
-  await expect(notice).toBeVisible();
+  await expect(start).toBeDisabled();
+  await expect(page.locator("#history-target")).toContainText("対象 0 問");
   await navigate(page, "検索");
   await expect(notice).toBeHidden();
-
   await navigate(page, "学習");
+  await expect(page.getByLabel("開始番号")).toHaveValue("2");
+  await page.getByLabel("開始番号").fill("");
   await start.click();
   await expect(page.locator(".prompt")).toHaveText(history.question);
   await navigate(page, "学習");

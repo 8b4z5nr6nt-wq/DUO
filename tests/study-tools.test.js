@@ -128,3 +128,17 @@ test("単語の一致は部分文字列を避け、日本語の対応がない�
     ]).some((p) => p.translation),
   );
 });
+
+test("既存の例文リンクを優先し、未対応の旧教材は同じセクションの単語境界で照合する", async () => {
+  const { sentenceWords } = await import("../src/study-tools.js");
+  const sentence = {kind:"sentence",section:4,number:9,en:"Her artwork didn't glow."};
+  const words = ["art","glow...", "didn’t","unrelated", "another"].map((en,index)=>({kind:"word",section:4,number:index+1,en}));
+  words[3].sentenceNumber = 9;
+  words[4].sentenceNumber = 12;
+  expectNumbers([2,3,4]);
+  words[1].section = 3;
+  expectNumbers([3,4]);
+  function expectNumbers(expected) {
+    assert.deepEqual(sentenceWords(sentence,words).map(w=>w.number),expected);
+  }
+});

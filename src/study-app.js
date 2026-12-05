@@ -1,12 +1,15 @@
+import { modeIcon, chips, sheet, bindSheets } from "./setup-controls.js";
 import { screenPages } from "./screen-pages.js";
 import {
   answerScaffold,
   scaffoldAnswer,
   dailyWords,
   cardWordSegments,
+  sentenceWords,
 } from "./study-tools.js";
 import {
   quizSchedule,
+  nextQuiz,
   examSchedule,
   schedulePresets,
   applyScheduleRange,
@@ -21,6 +24,7 @@ import {
   memoryRating,
   hintWords,
   choiceAnswers,
+  canOfferChoices,
   emptyState,
   difference,
   key,
@@ -210,15 +214,34 @@ export function createStudyApp(
     app.innerHTML =
       '<div class="home-layout">' +
       title(geography ? "地理総合" : "ホーム") +
-      `<section class="card home-today"><div class="goal-figure"><svg viewBox="0 0 120 120" role="img" aria-label="今日 ${today}問 / 目標 ${goal}問"><circle class="goal-track" cx="60" cy="60" r="50"/><circle class="goal-fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="${percent} 100" style="opacity:${today ? 1 : 0}"/></svg><span aria-hidden="true"><strong>${today}</strong><small>/ ${goal}問</small></span></div><div><h2>今日の学習</h2><p>${today >= goal ? "目標達成 ✓" : `あと ${goal - today}問`}</p><p class="home-meta">${state.items.length} 件登録済み${due ? ` · 復習待ち ${due}件` : ""}</p></div></section><section class="home-actions">${study ? resumeLink() : !state.items.length ? link("data", "データを登録する", true) : savedSetup ? '<button class="primary" id="quick-start">前回の設定で開始</button>' : link("setup", "学習設定へ", true)}${state.items.length ? `<div class="home-shortcuts">${savedSetup || study ? link("setup", "範囲・方法") : ""}${link("search", "検索")}${link("daily", "今日の10問")}</div>` : `<ol class="flow-steps" aria-label="学習の流れ"><li>教材を登録</li><li>範囲を選ぶ</li><li>学習する</li></ol>`}</section></div>`;
+      `<section class="card home-today"><div class="goal-figure"><svg viewBox="0 0 120 120" role="img" aria-label="今日 ${today}問 / 目標 ${goal}問"><circle class="goal-track" cx="60" cy="60" r="50"/><circle class="goal-fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="${percent} 100" style="opacity:${today ? 1 : 0}"/></svg><span aria-hidden="true"><strong>${today}</strong><small>/ ${goal}問</small></span></div><div><h2>今日の学習</h2><p>${today >= goal ? "目標達成 ✓" : `あと ${goal - today}問`}</p><p class="home-meta"><span>${state.items.length} 件登録済み</span> · 復習待ち ${due}件</p></div></section><section class="home-actions">${study ? resumeLink() : !state.items.length ? link("data", "データを登録する", true) : `<button class="primary" id="quick-start">${savedSetup ? "前回の設定で開始" : "学習を開始"}</button>`}${state.items.length ? `<div class="home-shortcuts">${link("setup", "範囲・方法")}${link("daily", "今日の10問")}</div>` : `<ol class="flow-steps" aria-label="学習の流れ"><li>教材を登録</li><li>範囲を選ぶ</li><li>学習する</li></ol>`}</section></div>`;
+    if (!geography && state.items.length) {
+      const quiz = nextQuiz(new Date());
+      if (quiz)
+        $(".home-actions").insertAdjacentHTML(
+          "afterend",
+          `<a class="next-quiz" href="${href("setup/" + quiz.id)}"><span>次の小テスト</span><strong>${quiz.label} · 例文 ${quiz.start}〜${quiz.end}</strong><i aria-hidden="true">›</i></a>`,
+        );
+    }
     bindResume();
     if ($("#quick-start"))
       $("#quick-start").onclick = async () => {
         try {
-          await startStudy(selectItems(state, options), {
-            ...state.settings,
-            answerMode: options.answerMode,
-          });
+          const run =
+            !savedSetup &&
+            !state.items.some(
+              (i) => options.kind === "all" || i.kind === options.kind,
+            )
+              ? { ...options, kind: "all" }
+              : options;
+          await startStudy(
+            selectItems(state, run),
+            {
+              ...state.settings,
+              answerMode: options.answerMode,
+            },
+            run,
+          );
         } catch (e) {
           notify(e.message);
         }
@@ -247,9 +270,14 @@ export function createStudyApp(
           )
           .join("")}</select></label>`;
   }
-  function setup() {
+  function setup(presetId) {
+    const preset = schedulePresets.find((p) => !geography && p.id === presetId);
+    if (preset) {
+      options = applyScheduleRange(options, preset.id);
+      history.replaceState(null, "", href("setup"));
+    }
     app.innerHTML =
-      title("学習設定") +
+      `<div class="subheading"><a class="detail-back" href="${href("home")}">‹ 戻る</a><h1>学習設定</h1></div>` +
       `${study ? `<p class="setup-resume">${resumeLink()}</p>` : ""}
       <form id="setup-form" class="paged-form">
         <section class="setup-basic">
@@ -261,27 +289,47 @@ export function createStudyApp(
             ]
               .map(
                 ([mode, name]) =>
-                  `<button type="button" data-format="${mode}" aria-pressed="false"><i aria-hidden="true" class="mode-icon icon-${mode}"></i>${name}</button>`,
+                  `<button type="button" data-format="${mode}" aria-pressed="false">${modeIcon(mode)}${name}</button>`,
               )
               .join("")}</div>
           </fieldset>
-          ${geography ? "" : `<fieldset class="direction-panel"><legend>出題方向を選択</legend><div class="direction-switch"><button type="button" data-direction="en-ja">英 → 日</button><span aria-hidden="true">⇄</span><button type="button" data-direction="ja-en">日 → 英</button></div></fieldset>`}
-          <section class="setup-range">
-            ${scheduleField()}
-            <div class="grid"><label>種類<select name="kind"><option value="sentence">${labels.sentence}</option><option value="word">${labels.word}</option><option value="all">${labels.all}</option></select></label><label>問題数（空欄は全問）<input type="number" name="count" min="1" max="10000" placeholder="全問"></label></div>
-            <button type="button" id="choose-range" class="quiet-action">範囲を選択</button><p id="range-summary" class="muted" aria-live="polite"></p>
-          </section>
+          <div class="setup-pair"><div><strong>種類</strong><input type="hidden" name="kind">${chips(
+            "kind",
+            [
+              ["sentence", labels.sentence],
+              ["word", labels.word],
+              ["all", "両方"],
+            ],
+            "種類",
+          )}</div>
+          <input type="hidden" name="direction" value="en-ja">${geography ? "" : '<div><strong>出題方向</strong><button type="button" id="direction-toggle"><span>英</span><b>→</b><span>日</span></button></div>'}</div>
+          <button type="button" class="setting-row" data-open-sheet="range-sheet"><strong>学習範囲</strong><span id="range-summary"></span><i aria-hidden="true">›</i></button>
+          <div><strong>問題数</strong>${chips(
+            "count",
+            [
+              ["10", "10問"],
+              ["20", "20問"],
+              ["50", "50問"],
+              ["", "全問"],
+              ["custom", "自由入力"],
+            ],
+            "問題数",
+          )}<label id="custom-count" hidden>問題数（空欄は全問）<input type="number" name="count" min="1" max="10000" placeholder="全問"></label></div>
+          <div class="setup-pair"><label>絞り込み<select name="filter"><option value="all">登録済みすべて</option><option value="weak">苦手</option><option value="due">復習期限</option><option value="favorite">お気に入り</option><option value="review">要復習マーク</option></select></label><div><strong>出題順</strong><input type="hidden" name="order">${chips(
+            "order",
+            [
+              ["number", "番号順"],
+              ["random", "ランダム"],
+            ],
+            "出題順",
+          )}</div></div>
+          <button type="button" class="setting-row" data-open-sheet="options-sheet"><strong>詳細設定</strong><span id="timing-summary"></span><i aria-hidden="true">›</i></button>
         </section>
-        <section class="setup-options">
-          <div class="grid"><label>回答方法<select name="answerMode"><option value="text">キーボード</option><option value="scribble">手書き（Apple Pencil）・スクリブル自動採点</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">筆跡を保存（Apple Pencil・指／自己採点）</option></select></label>${geography ? '<input type="hidden" name="direction" value="en-ja">' : '<label>出題方向<select name="direction"><option value="en-ja">英語 → 日本語</option><option value="ja-en">日本語 → 英語</option></select></label>'}</div>
-          <details class="compact-help"><summary>回答方法のヘルプ</summary><p>Apple Pencil：スクリブルで変換した文字を自動採点。4択：異なる答えが4件以上必要。筆跡保存：正解と比べて自己採点。</p></details><button type="button" id="clear-range" class="quiet-action">全範囲に戻す</button><details><summary>番号を入力して範囲指定</summary><fieldset><legend>番号で範囲指定（空欄は全範囲）</legend><label>セクション<input name="sections" placeholder="例: 1-5,8"></label><div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div></fieldset></details><details ${options.order === "random" || options.filter !== "all" ? "open" : ""}><summary>絞り込み・出題順</summary><div class="grid"><label>絞り込み<select name="filter"><option value="all">登録済みすべて</option><option value="weak">苦手（微妙・覚えてない）</option><option value="due">復習期限が来た問題</option><option value="favorite">お気に入り</option><option value="review">要復習マーク</option></select></label><label>順序<select name="order"><option value="number">番号順</option><option value="random">ランダム</option></select></label></div></details><details><summary>タイマー・ヒント</summary><fieldset><legend>時間設定</legend>${timingFields(state.settings)}</fieldset></details><details class="reset-options"><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>
-        </section>
+        ${sheet("range-sheet", "学習範囲", `<button type="button" id="clear-range">全範囲に戻す</button>${scheduleField()}<label>セクション<input name="sections" placeholder="例: 1-5,8"></label><div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div><button type="button" id="choose-range">一覧から個別に選択</button>`)}
+        ${sheet("options-sheet", "詳細設定", `<fieldset><legend>タイマー・ヒント</legend>${timingFields(state.settings)}</fieldset><label>回答方法<select name="answerMode" aria-label="回答方法"><option value="text">タイピング</option><option value="scribble">手書き（Apple Pencil）・スクリブル自動採点</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">筆跡を保存（Apple Pencil・指／自己採点）</option></select></label><details><summary>回答方法のヘルプ</summary><p>4択には異なる答えが4件以上必要です。スクリブルは文字を自動採点し、筆跡保存は正解と見比べて自己採点します。</p></details><details><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>`)}
         <div class="study-startbar"><p id="target-count" aria-live="polite"></p><button class="primary" type="submit">${study ? "今の学習を終了して新しく開始" : "学習を開始"}</button></div>
       </form>`;
-    screenPages([
-      ["基本設定", [$(".setup-basic")]],
-      ["詳細設定・手書き", [$(".setup-options")]],
-    ]);
+    bindSheets($("#setup-form"));
     $("#reset-study").onclick = async () => {
       if (
         await commit((s) => {
@@ -289,6 +337,7 @@ export function createStudyApp(
         })
       ) {
         options = { ...defaultOptions };
+        if (history.state?.setupSheet) history.back();
         setup();
         notify(
           "学習設定を初期化しました。問題・履歴・復習予定は保持しています。",
@@ -320,19 +369,61 @@ export function createStudyApp(
                 ? "筆跡を保存"
                 : "タイピング";
       }
-      for (const button of form.querySelectorAll("[data-direction]"))
-        button.setAttribute(
-          "aria-pressed",
-          String(button.dataset.direction === form.elements.direction.value),
+      const dir = $("#direction-toggle");
+      if (dir) {
+        const forward = form.elements.direction.value === "en-ja";
+        dir.querySelector("b").textContent = forward ? "→" : "←";
+        dir.setAttribute(
+          "aria-label",
+          forward ? "出題方向 英語から日本語" : "出題方向 日本語から英語",
         );
+      }
+      for (const chip of form.querySelectorAll("[data-field]")) {
+        const field = form.elements[chip.dataset.field];
+        const custom =
+          chip.dataset.field === "count" && !$("#custom-count").hidden;
+        chip.setAttribute(
+          "aria-pressed",
+          String(
+            custom
+              ? chip.dataset.value === "custom"
+              : field.value === chip.dataset.value,
+          ),
+        );
+      }
+      $("#timing-summary").textContent =
+        (form.elements.timer.checked
+          ? form.elements.limit.value + "秒"
+          : "時間制限なし") +
+        " · " +
+        (form.elements.hints.checked
+          ? "ヒント " + form.elements.hintStart.value + "秒後"
+          : "ヒントなし");
     }
+    $("#custom-count").hidden = ["", "10", "20", "50"].includes(
+      String(options.count),
+    );
     form.addEventListener("click", (event) => {
-      const button = event.target.closest("[data-format], [data-direction]");
+      const button = event.target.closest(
+        "[data-format], #direction-toggle, [data-field]",
+      );
       if (!button) return;
-      const field = button.dataset.format
-        ? form.elements.answerMode
-        : form.elements.direction;
-      field.value = button.dataset.format || button.dataset.direction;
+      const key =
+        button.dataset.field ||
+        (button.dataset.format ? "answerMode" : "direction");
+      const field = form.elements[key];
+      if (key === "count") {
+        $("#custom-count").hidden = button.dataset.value !== "custom";
+        if (!$("#custom-count").hidden) {
+          field.focus();
+          syncChoices();
+          return;
+        }
+      }
+      field.value =
+        button.dataset.format ??
+        button.dataset.value ??
+        (field.value === "en-ja" ? "ja-en" : "en-ja");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     syncChoices();
@@ -362,7 +453,8 @@ export function createStudyApp(
           !["sections", "sentences", "words"].some(
             (name) => form.elements[name].value,
           );
-        const n = read().length;
+        const available = read();
+        const n = available.length;
         const ids = options.selectedIds && new Set(options.selectedIds);
         const chosen = ids && state.items.filter((i) => ids.has(identity(i)));
         const schedule = form.elements.scheduleRange;
@@ -383,11 +475,33 @@ export function createStudyApp(
           : chosen
             ? `一覧から ${chosen.length} 問選択（${labels.sentence} ${chosen.filter((i) => i.kind === "sentence").length} / ${labels.word} ${chosen.filter((i) => i.kind === "word").length}）。`
             : [options.sections, options.sentences, options.words].some(Boolean)
-              ? "番号で指定した範囲を使用中です。"
-              : "全範囲から出題します。";
+              ? [
+                  ["セクション", options.sections],
+                  [labels.sentence, options.sentences],
+                  [labels.word, options.words],
+                ]
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => k + " " + v)
+                  .join(" · ")
+              : "全範囲";
         $("#target-count").textContent =
           `対象 ${n} 問${Number(options.count) && Number(options.count) < n ? ` · 出題 ${Number(options.count)}問` : ""}`;
-        form.querySelector('[type="submit"]').disabled = n === 0;
+        if (!n)
+          $("#target-count").textContent += state.items.length
+            ? " · 条件を変更してください"
+            : " · 教材を登録してください";
+        const missingChoices =
+          options.answerMode === "choice" &&
+          !canOfferChoices(
+            available,
+            state.items,
+            options.direction,
+            state.settings,
+          );
+        if (missingChoices)
+          $("#target-count").textContent += " · 4択には異なる答えが4件必要です";
+        form.querySelector('[type="submit"]').disabled = !n || missingChoices;
+        syncChoices();
       } catch (e) {
         $("#target-count").textContent = e.message;
         form.querySelector('[type="submit"]').disabled = true;
@@ -424,8 +538,9 @@ export function createStudyApp(
       try {
         await pendingSave;
         if (!(await saveSetup())) return;
+        $("#range-sheet").close();
         rangeDraft = null;
-        go("pick-range");
+        location.replace(href("pick-range"));
       } catch (e) {
         notify(e.message);
       }
@@ -442,9 +557,13 @@ export function createStudyApp(
       }
     };
     update();
+    if (preset) pendingSave = saveSetup().catch((e) => notify(e.message));
     bindResume();
+    let starting = false;
     form.onsubmit = async (e) => {
       e.preventDefault();
+      if (starting) return;
+      starting = true;
       try {
         await pendingSave;
         await startStudy(read(), {
@@ -453,23 +572,97 @@ export function createStudyApp(
         });
       } catch (e) {
         notify(e.message);
+      } finally {
+        starting = false;
       }
     };
   }
-  async function startStudy(queue, config) {
+  // The cursor is saved in the same IndexedDB transaction as each grade.
+  // Only the unfinished answer is stored separately, keyed to that cursor.
+  const draftKey = "duo-answer:" + (geography ? "geography" : "english");
+  let lastDraftWarning = false;
+  function saveDraft() {
+    if (!study) return;
+    const { queue, config, lastTick, judgment, ...draft } = study;
+    try {
+      localStorage.setItem(
+        draftKey,
+        JSON.stringify({ ...draft, step: state.activeStudy?.step }),
+      );
+    } catch {
+      if (!lastDraftWarning)
+        notify(
+          "回答の下書きを保存できませんでした。採点済みの進捗は端末に保存されています。",
+        );
+      lastDraftWarning = true;
+    }
+  }
+  function restoreStudy() {
+    const active = state.activeStudy;
+    const session =
+      active &&
+      state.sessions.find((s) => s.id === active.sessionId && !s.ended);
+    if (!session) return;
+    const byId = new Map(state.items.map((i) => [identity(i), i]));
+    const queue = active.ids.map((id) => byId.get(id));
+    if (!queue[active.index] || queue.some((i) => !i)) return;
+    let draft;
+    try {
+      draft = JSON.parse(localStorage.getItem(draftKey));
+    } catch {
+      /* Use the committed cursor. */
+    }
+    study = {
+      phase: "question",
+      elapsed: 0,
+      activeSeconds: 0,
+      hints: 0,
+      answer: "",
+      drawing: emptyDrawing(),
+      inputMode: active.config.answerMode,
+      retried: !!active.retried,
+      ...(draft?.sessionId === session.id &&
+      draft.step === active.step &&
+      draft.index === active.index
+        ? draft
+        : {}),
+      queue,
+      config: active.config,
+      index: active.index,
+      sessionId: session.id,
+      direction: session.direction,
+      dailyDate: session.dailyDate,
+      paused: true,
+      lastTick: performance.now(),
+    };
+  }
+  function checkpoint(session, queue, config) {
+    return {
+      sessionId: session.id,
+      ids: queue.map(identity),
+      config,
+      index: 0,
+      step: 0,
+    };
+  }
+  async function startStudy(
+    queue,
+    config,
+    runOptions = options,
+    preserveSetup = false,
+  ) {
+    config = { ...config };
+    delete config.studyOptions;
     validateSettings(config);
     if (
       config.answerMode === "choice" &&
-      queue.some(
-        (item) =>
-          !choiceAnswers(item, state.items, options.direction, config).length,
-      )
+      !canOfferChoices(queue, state.items, runOptions.direction, config)
     )
       throw Error(
         "4択には同じ種類の異なる正解が4件以上必要です。問題を追加するか、別の回答方法を選んでください。",
       );
-    if (options.order === "random") queue = shuffle(queue);
-    if (options.count) queue = queue.slice(0, Number(options.count));
+    if (runOptions.order === "random") queue = shuffle(queue);
+    if (runOptions.count) queue = queue.slice(0, Number(runOptions.count));
     if (!queue.length)
       throw Error(
         "出題できる問題がありません。範囲・方法を選び直してください。",
@@ -477,8 +670,10 @@ export function createStudyApp(
     const session = {
       id: crypto.randomUUID(),
       started: Date.now(),
-      direction: options.direction,
+      direction: runOptions.direction,
       attempts: [],
+      practice: { options: runOptions, config },
+      seconds: 0,
     };
     if (
       !(await commit((s) => {
@@ -486,7 +681,9 @@ export function createStudyApp(
           s.sessions.find((item) => item.id === study.sessionId).ended =
             Date.now();
         s.sessions.push(session);
-        s.settings = { ...config, studyOptions: { ...options } };
+        s.activeStudy = checkpoint(session, queue, config);
+        if (!preserveSetup)
+          s.settings = { ...config, studyOptions: { ...runOptions } };
       }))
     )
       return;
@@ -494,10 +691,11 @@ export function createStudyApp(
       queue,
       index: 0,
       sessionId: session.id,
-      direction: options.direction,
+      direction: runOptions.direction,
       config,
       phase: "question",
       elapsed: 0,
+      activeSeconds: 0,
       lastTick: performance.now(),
       paused: false,
       hints: 0,
@@ -536,7 +734,25 @@ export function createStudyApp(
       dailyDate: day(),
       attempts: [],
     };
-    if (!(await commit((s) => s.sessions.push(session)))) return;
+    const config = { ...state.settings, answerMode: "text" };
+    delete config.studyOptions;
+    session.seconds = 0;
+    session.practice = {
+      options: {
+        ...defaultOptions,
+        kind: "all",
+        direction: session.direction,
+        selectedIds: queue.map(identity),
+      },
+      config,
+    };
+    if (
+      !(await commit((s) => {
+        s.sessions.push(session);
+        s.activeStudy = checkpoint(session, queue, config);
+      }))
+    )
+      return;
     // Do not change the saved regular study setup.
     study = {
       queue,
@@ -544,9 +760,10 @@ export function createStudyApp(
       sessionId: session.id,
       dailyDate: day(),
       direction: geography ? "en-ja" : "ja-en",
-      config: { ...state.settings, answerMode: "text" },
+      config,
       phase: "question",
       elapsed: 0,
+      activeSeconds: 0,
       lastTick: performance.now(),
       paused: false,
       hints: 0,
@@ -557,6 +774,9 @@ export function createStudyApp(
     };
     go("learn");
   }
+  function studyHeader(name) {
+    return `<div class="study-header"><a class="detail-back" href="${href("home")}" aria-label="中断してホームへ">‹ 戻る</a><h1>${name}</h1><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div><p class="study-position">${study.index + 1} / ${study.queue.length} 問 · 残り ${study.queue.length - study.index - 1} 問 · ${type(current())} ${current().number}</p>`;
+  }
   function learnCard() {
     const item = current(),
       revealed = study.phase !== "question",
@@ -565,7 +785,7 @@ export function createStudyApp(
       !geography && study.direction === "en-ja" && item.kind === "sentence"
         ? cardWordSegments(item, state.items)
         : [{ text: study.direction === "en-ja" ? item.en : item.ja }];
-    app.innerHTML = `<div class="learning card-learning">${title("カード学習", `${study.index + 1} / ${study.queue.length} 問 · ${type(item)} ${item.number}`)}<div class="card-clock"><span id="timer"></span><button id="pause">${study.paused ? "再開" : "一時停止"}</button><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード">${revealed ? `<div class="card-answer"><p>${esc(answerText())}</p></div>` : `<div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>`}</section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>` : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
+    app.innerHTML = `<div class="learning card-learning">${studyHeader("カード学習")}<div class="card-clock"><span id="timer"></span><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード">${revealed ? `<div class="card-answer"><p>${esc(answerText())}</p></div>` : `<div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>`}</section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>` : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
     $("#pause").onclick = () => {
       if (!study.paused) advanceClock();
       study.paused = !study.paused;
@@ -583,7 +803,7 @@ export function createStudyApp(
         learn();
       };
       $("#flip-card").onclick = reveal;
-      if (!disabled) bindCardTap($(".card-learning"), reveal);
+      if (!disabled) bindCardTap($(".swipe-card"), reveal);
     }
     app.querySelectorAll("[data-card-word]").forEach(
       (button) =>
@@ -658,6 +878,22 @@ export function createStudyApp(
     const values = study.symbolValues || [];
     return `<fieldset class="symbol-answer"><legend>あなたの回答（記号は入力済み）</legend><div class="symbol-slots">${parts.map((p) => (p.slot === undefined ? `<span class="answer-symbol">${esc(p.text)}</span>` : `<textarea ${p.slot === 0 ? 'id="answer"' : ""} data-answer-slot="${p.slot}" aria-label="${p.slot === 0 ? "あなたの回答" : `続きの回答 ${p.slot + 1}`}" lang="${answerLanguage(study.direction)}" rows="2" ${disabled}>${esc(values[p.slot] || "")}</textarea>`)).join("")}</div><button type="button" id="free-text" class="quiet-action" ${disabled}>記号も含めて全文入力する</button></fieldset>`;
   }
+  function choiceGrid(reveal) {
+    return `<p>正しい答えを選択</p><div class="choice-grid">${study.choices
+      .map((v, i) => {
+        const correct = v === answerText(),
+          selected = v === study.answer;
+        const mark = reveal
+          ? correct
+            ? "✓ 正解"
+            : selected
+              ? "× 選択"
+              : ""
+          : "";
+        return `<button type="button" data-choice="${i}" ${reveal || study.paused ? "disabled" : ""} class="${reveal && correct ? "choice-correct" : reveal && selected ? "choice-picked" : ""}">${esc(v)}${mark ? ` <small>${mark}</small>` : ""}</button>`;
+      })
+      .join("")}</div>`;
+  }
   function answerFormHTML() {
     const disabled = study.paused ? "disabled" : "";
     const handwriting = study.inputMode === "handwriting";
@@ -668,7 +904,7 @@ export function createStudyApp(
         study.direction,
         study.config,
       );
-      return `<form id="answer-form"><p>正しい答えを選択</p><div class="choice-grid">${study.choices.map((v, i) => `<button type="button" data-choice="${i}" ${disabled}>${esc(v)}</button>`).join("")}</div><button type="button" id="skip" class="quiet-action" ${disabled}>スキップ</button></form>`;
+      return `<form id="answer-form">${choiceGrid(false)}<button type="button" id="skip" class="quiet-action" ${disabled}>スキップ</button></form>`;
     }
     if (study.inputMode === "card")
       return `<form id="answer-form"><p class="muted">答えを思い出してからカードをめくりましょう。</p><button class="primary" ${disabled}>カードをめくる</button><button type="button" id="skip" class="quiet-action" ${disabled}>スキップ</button></form>`;
@@ -699,6 +935,7 @@ export function createStudyApp(
   function bindHandwriting() {
     const update = (drawing) => {
       study.drawing = drawing;
+      saveDraft();
       const count = drawing.strokes.length;
       $("#ink-status").textContent = count
         ? `${count}画 · 書き終わったら回答を確認`
@@ -728,13 +965,24 @@ export function createStudyApp(
         title("学習を選んでください") + link("setup", "学習設定へ", true);
       return;
     }
+    saveDraft();
     if (study.inputMode === "card") {
       learnCard();
       return;
     }
     const item = current(),
       prompt = study.direction === "en-ja" ? item.en : item.ja;
-    app.innerHTML = `<div class="learning">${title(study.dailyDate ? "今日の10問" : "学習", `${study.index + 1} / ${study.queue.length} 問 · ${type(item)} ${item.number} · セクション ${item.section} · ${directionLabel(study.direction)}`)}<div class="row between"><span id="timer" aria-live="off"></span><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の間違いの記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
+    app.innerHTML = `<div class="learning">${studyHeader(study.dailyDate ? "今日の10問" : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の間違いの記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
+    const bottom = document.createElement("div");
+    bottom.className = "answer-controls";
+    $("#finish").before(bottom);
+    const submitButton = $("#answer-form .primary:not([type=button])");
+    if (submitButton) {
+      submitButton.setAttribute("form", "answer-form");
+      bottom.append(submitButton);
+    }
+    if ($("#auto-next")) bottom.append($("#auto-next"));
+    if ($("#skip")) bottom.append($("#skip"));
     $("#pause").onclick = () => {
       captureAnswer();
       if (!study.paused) advanceClock();
@@ -773,10 +1021,14 @@ export function createStudyApp(
           composing = false;
           compositionEnded = performance.now();
         });
-        input.oninput = captureAnswer;
+        input.oninput = () => {
+          captureAnswer();
+          saveDraft();
+        };
         input.onkeydown = (e) => {
           if (
             e.key === "Enter" &&
+            !e.repeat &&
             !e.shiftKey &&
             !e.isComposing &&
             !composing &&
@@ -841,9 +1093,10 @@ export function createStudyApp(
         };
       $("#retry").onclick = async () => {
         const correctness = $("#correctness").value;
-        if (await recordAttempt(0, correctness)) {
+        if (await recordAttempt(0, correctness, true)) {
           study.phase = "question";
           study.elapsed = 0;
+          study.activeSeconds = 0;
           study.hints = 0;
           study.answer = "";
           study.symbolValues = [];
@@ -870,6 +1123,7 @@ export function createStudyApp(
     study.phase = "evaluate";
     study.judgment = answerJudgment();
     learn();
+    $("#auto-next")?.focus({ preventScroll: true });
   }
   function answerJudgment() {
     if (study.inputMode !== "handwriting") {
@@ -918,14 +1172,14 @@ export function createStudyApp(
             : "意味の一致は自動判断できません。自己判定してください";
     const grading = `<label>回答の正誤（自己判定で変更できます）<select id="correctness"><option value="correct" ${result.exact && !study.timedOut ? "selected" : ""}>正解</option><option value="incorrect" ${!manual && !result.exact && !study.timedOut ? "selected" : ""}>不正解</option><option value="unknown" ${manual && !result.exact && !study.timedOut ? "selected" : ""}>判断保留</option>${study.timedOut ? '<option value="timeout" selected>時間切れ</option>' : ""}</select></label><p>記憶を評価して次へ</p><div class="row">${ratings.map((r, i) => `<button data-rating="${i}" ${study.paused ? "disabled" : ""}>${r}</button>`).join("")}</div><p><button id="retry" ${study.paused ? "disabled" : ""}>覚えてないとして記録し、その場で再挑戦</button></p>`;
     const suggested = `<button id="auto-next" class="primary" ${study.paused ? "disabled" : ""}>${ratings[autoRating]}として記録して次へ</button>`;
-    return `<h2>${study.timedOut ? "時間切れ" : handwritten ? "手書きの回答を見比べましょう" : manual ? "正解と見比べましょう" : `一致率 ${Math.round(score * 100)}% · ${ratings[autoRating]}`}</h2>
+    return `${study.inputMode === "choice" ? choiceGrid(true) : ""}<h2>${study.timedOut ? "時間切れ" : handwritten ? "手書きの回答を見比べましょう" : manual ? "正解と見比べましょう" : `一致率 ${Math.round(score * 100)}% · ${ratings[autoRating]}`}</h2>
       ${manual ? "" : `<p>${status}</p>`}
       <div class="answer-comparison"><div><h3>あなたの回答</h3>${handwritten ? drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review") : `<pre>${esc(study.answer || "（未回答）")}</pre>`}</div>
       <div><h3>正解候補</h3><pre>${result.answers.map(esc).join("\n")}</pre></div></div>
       ${manual ? grading : `${suggested}<details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`}
       ${manual ? "" : `<details class="study-disclosure"><summary>判定の詳細</summary><p>表記の一致率が90%以上なら「覚えた」、60%以上なら「微妙」と判定します。</p>${result.status === "correct" ? "" : diffHTML(study.answer, answerText())}</details>`}`;
   }
-  async function recordAttempt(rating, correctness) {
+  async function recordAttempt(rating, correctness, retry = false) {
     if (study.paused || busy) return false;
     captureAnswer();
     const item = current(),
@@ -952,6 +1206,14 @@ export function createStudyApp(
         direction: study.direction,
       };
       session.attempts.push(attempt);
+      session.seconds = (session.seconds || 0) + activeItemSeconds();
+      s.activeStudy.step++;
+      s.activeStudy.retried = retry;
+      if (!retry) s.activeStudy.index++;
+      if (s.activeStudy.index >= study.queue.length) {
+        session.ended = at;
+        delete s.activeStudy;
+      }
       const k = key(item, study.direction);
       const record = nextRecord(
         s.records[k],
@@ -966,7 +1228,9 @@ export function createStudyApp(
   }
   function next() {
     if (study.index + 1 >= study.queue.length) {
-      finish();
+      lastResult = study.sessionId;
+      study = null;
+      go("result");
       return;
     }
     study.index++;
@@ -974,6 +1238,7 @@ export function createStudyApp(
       phase: "question",
       choices: null,
       elapsed: 0,
+      activeSeconds: 0,
       lastTick: performance.now(),
       hints: 0,
       answer: "",
@@ -992,7 +1257,10 @@ export function createStudyApp(
     const id = study.sessionId;
     if (
       !(await commit((s) => {
-        s.sessions.find((x) => x.id === id).ended = Date.now();
+        const session = s.sessions.find((x) => x.id === id);
+        session.ended = Date.now();
+        session.seconds = (session.seconds || 0) + activeItemSeconds();
+        delete s.activeStudy;
       }))
     )
       return;
@@ -1000,11 +1268,22 @@ export function createStudyApp(
     study = null;
     go("result");
   }
+  function activeItemSeconds() {
+    return (
+      study.activeSeconds +
+      (study.paused
+        ? 0
+        : Math.max(0, performance.now() - study.lastTick) / 1000)
+    );
+  }
   function advanceClock() {
     if (!study) return;
     const now = performance.now();
-    if (!study.paused && study.phase === "question")
-      study.elapsed += Math.max(0, now - study.lastTick) / 1000;
+    if (!study.paused) {
+      const delta = Math.max(0, now - study.lastTick) / 1000;
+      study.activeSeconds += delta;
+      if (study.phase === "question") study.elapsed += delta;
+    }
     study.lastTick = now;
     const s = study;
     if (!s.paused && s.phase === "question") {
@@ -1048,30 +1327,94 @@ export function createStudyApp(
       captureAnswer();
       advanceClock();
       study.paused = true;
+      saveDraft();
       if (isActive() && onLearn()) learn();
     }
   }
   function result() {
     const session =
       state.sessions.find((s) => s.id === lastResult) || state.sessions.at(-1);
+    if (!session) {
+      app.innerHTML =
+        title("学習結果") +
+        "<p>履歴がありません。</p>" +
+        link("home", "ホームへ");
+      return;
+    }
+    const attempts = session.attempts;
+    const wrong = attempts.filter((a) =>
+      ["incorrect", "timeout", "skip"].includes(a.correctness),
+    );
+    const graded = attempts.filter((a) => a.correctness !== "unknown");
+    const latest = new Map(attempts.map((a) => [identity(a), a]));
+    const marked = new Set(state.items.filter((i) => i.review).map(identity));
+    const weak = [...latest]
+      .filter(([id, a]) => a.rating < 2 || marked.has(id))
+      .map(([id]) => id);
+    const missed = new Set(wrong.map(identity));
+    const percent = (n, total) =>
+      total ? Math.round((100 * n) / total) + "%" : "—";
+    const seconds = Number.isFinite(session.seconds)
+      ? Math.round(session.seconds)
+      : null;
     app.innerHTML =
       title("学習結果") +
-      (session ? sessionHTML(session) : "<p>履歴がありません。</p>") +
-      link("setup", "もう一度学習", true);
+      `<section class="card result-body"><div class="result-metrics">
+      <div><small>学習した問題</small><strong>${new Set(attempts.map(identity)).size}問</strong></div>
+      <div><small>学習時間</small><strong>${seconds == null ? "—" : Math.floor(seconds / 60) + "分" + (seconds % 60) + "秒"}</strong></div>
+      <div><small>正答率</small><strong>${percent(graded.filter((a) => a.correctness === "correct").length, graded.length)}</strong></div></div>
+      <h2>記憶の評価</h2><p>${ratings.map((r, i) => r + " " + percent(attempts.filter((x) => x.rating === i).length, attempts.length)).join(" · ")}</p>${outcomeSummary(attempts)}
+      <details><summary>間違い・スキップ（${missed.size}問）</summary>${[...new Map(wrong.map((a) => [identity(a), a])).values()].map((a) => `<p>${esc(a.prompt)}<br>${esc(a.correctAnswer)}</p>`).join("")}</details>
+      <details><summary>復習対象（${weak.length}問）</summary>${weak.map((id) => `<p>${esc(attempts.find((a) => identity(a) === id).prompt)}</p>`).join("")}</details>
+      <details><summary>回答の詳細</summary>${sessionHTML(session, false)}</details></section>
+      <div class="result-actions">${missed.size ? '<button id="retry-missed" class="primary">間違えた問題を再挑戦</button>' : ""}<button id="repeat-session" ${missed.size ? "" : 'class="primary"'}>${session.practice ? "同じ条件でもう一度" : "同じ問題をもう一度"}</button>${link("home", "ホームへ")}</div>`;
+    const repeat = async (onlyMissed) => {
+      try {
+        const run = session.practice?.options || {
+          ...defaultOptions,
+          kind: "all",
+          selectedIds: [...latest.keys()],
+          direction: session.direction,
+        };
+        const config = session.practice?.config || state.settings;
+        const selection = onlyMissed
+          ? {
+              ...run,
+              kind: "all",
+              sections: "",
+              sentences: "",
+              words: "",
+              filter: "all",
+              selectedIds: [...missed],
+              count: "",
+            }
+          : run;
+        await startStudy(
+          selectItems(state, selection),
+          config,
+          selection,
+          true,
+        );
+      } catch (e) {
+        notify(e.message);
+      }
+    };
+    $("#repeat-session").onclick = () => repeat(false);
+    if ($("#retry-missed")) $("#retry-missed").onclick = () => repeat(true);
     mountDrawingPreviews();
   }
-  function sessionHTML(s) {
+  function sessionHTML(s, summary = true) {
     const a = s.attempts;
-    return `<section class="card"><h2>${fmt(s.started)}</h2><p>${directionLabel(s.direction)} · ${a.length} 回答${s.ended ? "" : " · 途中"}</p>${outcomeSummary(a)}${a.map((x) => `<details><summary>${type(x)} ${x.number} · ${ratings[x.rating]} · ${{ correct: "正解", incorrect: "不正解", unknown: "保留", skip: "スキップ", timeout: "時間切れ" }[x.correctness]} ${x.retry ? "（再挑戦）" : ""}</summary><p>${fmt(x.at)} · セクション ${x.section} · ヒント ${x.hints} ${x.hintUnit === "word" ? "語" : "文字"}</p><p>問題: ${esc(x.prompt)}</p>${x.inputMode === "handwriting" ? `<p>回答：手書き</p>${drawingHTML(x.drawing, "保存した手書き回答")}` : `<p>回答: ${esc(x.answer || "（未回答）")}</p>`}<p>正解: ${esc(x.correctAnswer)}</p></details>`).join("")}</section>`;
+    return `<section class="card"><h2>${fmt(s.started)}</h2><p>${directionLabel(s.direction)} · ${a.length} 回答${s.ended ? "" : " · 途中"}</p>${summary ? outcomeSummary(a) : ""}${a.map((x) => `<details><summary>${type(x)} ${x.number} · ${ratings[x.rating]} · ${{ correct: "正解", incorrect: "不正解", unknown: "保留", skip: "スキップ", timeout: "時間切れ" }[x.correctness]} ${x.retry ? "（再挑戦）" : ""}</summary><p>${fmt(x.at)} · セクション ${x.section} · ヒント ${x.hints} ${x.hintUnit === "word" ? "語" : "文字"}</p><p>問題: ${esc(x.prompt)}</p>${x.inputMode === "handwriting" ? `<p>回答：手書き</p>${drawingHTML(x.drawing, "保存した手書き回答")}` : `<p>回答: ${esc(x.answer || "（未回答）")}</p>`}<p>正解: ${esc(x.correctAnswer)}</p></details>`).join("")}</section>`;
   }
   function outcomeSummary(attempts) {
     if (!attempts.length) return '<p class="muted">回答はまだありません。</p>';
     const entries = [
-      ["correct", "正解", "#148977"],
-      ["incorrect", "不正解", "#bb4d64"],
-      ["unknown", "保留", "#668fc2"],
+      ["correct", "正解", "#a4ccbd"],
+      ["incorrect", "不正解", "#a48d91"],
+      ["unknown", "保留", "#7d898b"],
       ["skip", "スキップ", "#7a8797"],
-      ["timeout", "時間切れ", "#ca824b"],
+      ["timeout", "時間切れ", "#a29a8f"],
     ]
       .map(([key, label, color]) => ({
         label,
@@ -1355,6 +1698,12 @@ export function createStudyApp(
       };
     }
     update();
+    if (!picking && view.focusItem) {
+      const row = $(`a[href="${href(view.focusItem)}"]`);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: "nearest" });
+      delete view.focusItem;
+    }
   }
   function itemLink(i) {
     const metadata = [
@@ -1367,7 +1716,20 @@ export function createStudyApp(
   function section(n) {
     search(n);
   }
-  function detail(kind, number) {
+  function vocabularyList(sentence) {
+    const words = sentenceWords(sentence, state.items);
+    return `<section class="sentence-vocabulary" aria-labelledby="vocabulary-title"><h2 id="vocabulary-title">この例文の単語・熟語</h2>${
+      words.length
+        ? `<ul>${words
+            .map((word) => {
+              const form = word.sentenceForm;
+              return `<li><a href="${href(`detail/word/${word.number}/in/${sentence.number}`)}"><span><strong lang="en">${esc(word.en)}</strong>${form && form.toLowerCase() !== word.en.toLowerCase() ? `<small>文中の形 <span lang="en">${esc(form)}</span></small>` : ""}</span><span>${esc(word.sentenceTranslation || word.ja)}</span><span aria-hidden="true">›</span></a></li>`;
+            })
+            .join("")}</ul>`
+        : '<p class="muted">この例文に対応する単語はまだ登録されていません。</p>'
+    }</section>`;
+  }
+  function detail(kind, number, origin, sentenceId) {
     activeNavigation = null;
     const item = state.items.find(
       (i) => i.kind === kind && i.number === Number(number),
@@ -1376,11 +1738,26 @@ export function createStudyApp(
       app.innerHTML = title("未登録の問題です") + link("search", "一覧へ");
       return;
     }
-    browse.kind = kind;
+    const source =
+      !geography && kind === "word" && origin === "in"
+        ? state.items.find(
+            (i) => i.kind === "sentence" && i.number === Number(sentenceId),
+          )
+        : null;
+    const sourceWords = source ? sentenceWords(source, state.items) : [];
+    const fromSentence = sourceWords.some(
+      (word) => word.number === item.number,
+    );
+    browse.kind = fromSentence ? "sentence" : kind;
     browse.section = item.section;
-    const items = state.items
-      .filter((i) => i.kind === kind)
-      .sort((a, b) => a.number - b.number);
+    browse.focusItem = fromSentence
+      ? `detail/sentence/${source.number}`
+      : `detail/${kind}/${item.number}`;
+    const items = fromSentence
+      ? sourceWords
+      : state.items
+          .filter((i) => i.kind === kind)
+          .sort((a, b) => a.number - b.number);
     const index = items.findIndex((i) => identity(i) === identity(item));
     const move = (step) => {
       const target = items[index + step];
@@ -1390,40 +1767,40 @@ export function createStudyApp(
       )
         ? document.activeElement.id
         : null;
-      go(`detail/${target.kind}/${target.number}`);
+      go(
+        `detail/${target.kind}/${target.number}${fromSentence ? `/in/${source.number}` : ""}`,
+      );
       return true;
     };
     activeNavigation = { previous: () => move(-1), next: () => move(1) };
-    app.innerHTML =
-      title(`${type(item)} ${item.number}`, `セクション ${item.section}`) +
-      `<div class="detail-navigation"><button id="detail-previous" aria-label="前の${type(item)}" ${index === 0 ? "disabled" : ""}>← 前へ</button><span id="detail-position" class="section-position">${index + 1} / ${items.length}</span><button id="detail-next" aria-label="次の${type(item)}" ${index === items.length - 1 ? "disabled" : ""}>次へ →</button></div><section class="card focus-card" data-swipe-surface aria-label="${type(item)} ${item.number}の詳細"><p class="prompt">${esc(item.en)}</p><p>${esc(item.ja)}</p><dl>${[
-        ["別解（英語）", item.aliasesEn.join(" / ")],
-        [geography ? "別解" : "別解（日本語）", item.aliasesJa.join(" / ")],
-        ["品詞", item.partOfSpeech],
-        ["その他の意味", item.otherMeanings],
-        ["説明", item.notes],
-        ["類義語", item.synonyms],
-        ["対応する例文", item.sentenceNumber || ""],
-        [
-          "関連語（出題対象外）",
-          (item.relatedWords || []).map((r) => `${r.en}：${r.ja}`).join("\n"),
-        ],
-        ["関連表現", item.related.join("\n")],
-      ]
-        .filter(([, v]) => v)
-        .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`)
-        .join(
-          "",
-        )}</dl><div class="row"><button id="favorite">${item.favorite ? "★ お気に入り解除" : "☆ お気に入り"}</button><button id="review">${item.review ? "要復習を解除" : "要復習にする"}</button>${link(`edit/${kind}/${number}`, "編集")}</div></section>${
-        item.kind === "sentence" && !geography
-          ? ""
-          : `<div class="grid">${directions
-              .map((d) => {
-                const r = state.records[key(item, d)];
-                return `<section class="card"><h2>${directionLabel(d)}</h2><p>${r ? ratings[r.rating] : "未学習"}</p>${r ? `<p>復習予定 ${fmt(r.due)}</p><p>${r.attempts} 回答 / 間違い ${r.mistakes} 回</p>` : ""}</section>`;
-              })
-              .join("")}</div>`
-      }${link("search", "一覧へ")}`;
+    app.innerHTML = `<div class="detail-bar"><a class="detail-back" href="${href(fromSentence ? `detail/sentence/${source.number}` : "search")}"><span aria-hidden="true">‹ </span>${fromSentence ? `例文 ${source.number}へ戻る` : "一覧へ"}</a><div class="detail-navigation"><button id="detail-previous" aria-label="前の${type(item)}" ${index === 0 ? "disabled" : ""}>←</button><span id="detail-position" class="section-position">${index + 1} / ${items.length}</span><button id="detail-next" aria-label="次の${type(item)}" ${index === items.length - 1 ? "disabled" : ""}>→</button></div></div><div class="detail-heading"><h1>${type(item)} ${item.number}</h1><span>セクション ${item.section}</span></div><div class="detail-content"><section class="card focus-card" data-swipe-surface aria-label="${type(item)} ${item.number}の詳細"><p class="prompt">${esc(item.en)}</p><p class="detail-translation">${esc(item.ja)}</p>${!geography && kind === "sentence" ? vocabularyList(item) : ""}<dl>${[
+      ["別解（英語）", item.aliasesEn.join(" / ")],
+      [geography ? "別解" : "別解（日本語）", item.aliasesJa.join(" / ")],
+      ["品詞", item.partOfSpeech],
+      ["その他の意味", item.otherMeanings],
+      ["説明", item.notes],
+      ["類義語", item.synonyms],
+
+      [
+        "関連語（出題対象外）",
+        (item.relatedWords || []).map((r) => `${r.en}：${r.ja}`).join("\n"),
+      ],
+      ["関連表現", item.related.join("\n")],
+    ]
+      .filter(([, v]) => v)
+      .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`)
+      .join(
+        "",
+      )}</dl>${!geography && item.sentenceNumber && !fromSentence && state.items.some((i) => i.kind === "sentence" && i.number === item.sentenceNumber) ? `<a class="source-sentence" href="${href(`detail/sentence/${item.sentenceNumber}`)}">対応する例文 ${item.sentenceNumber}を見る</a>` : ""}<div class="detail-actions"><button id="favorite" aria-pressed="${item.favorite}">${item.favorite ? "★ お気に入り解除" : "☆ お気に入り"}</button><button id="review" aria-pressed="${item.review}">${item.review ? "要復習を解除" : "要復習にする"}</button>${link(`edit/${kind}/${number}${fromSentence ? `/in/${source.number}` : ""}`, "編集")}</div></section>${
+      item.kind === "sentence" && !geography
+        ? ""
+        : `<div class="grid">${directions
+            .map((d) => {
+              const r = state.records[key(item, d)];
+              return `<section class="card"><h2>${directionLabel(d)}</h2><p>${r ? ratings[r.rating] : "未学習"}</p>${r ? `<p>復習予定 ${fmt(r.due)}</p><p>${r.attempts} 回答 / 間違い ${r.mistakes} 回</p>` : ""}</section>`;
+            })
+            .join("")}</div>`
+    }</div>`;
     $("#detail-previous").onclick = () => move(-1);
     $("#detail-next").onclick = () => move(1);
     if (detailNavigationFocus) {
@@ -1443,12 +1820,12 @@ export function createStudyApp(
             i[f] = !i[f];
           })
         ) {
-          detail(kind, number);
+          detail(kind, number, origin, sentenceId);
           $("#" + f)?.focus({ preventScroll: true });
         }
       };
   }
-  function edit(kind, number) {
+  function edit(kind, number, origin, sentenceId) {
     const existing = state.items.find(
         (i) => i.kind === kind && i.number === Number(number),
       ),
@@ -1462,7 +1839,11 @@ export function createStudyApp(
         aliasesJa: [],
         related: [],
       };
+    const returnRoute = existing
+      ? `detail/${existing.kind}/${existing.number}${origin === "in" && /^\d+$/.test(sentenceId) ? "/in/" + sentenceId : ""}`
+      : "data";
     app.innerHTML =
+      `<a class="detail-back" href="${href(returnRoute)}">‹ 戻る</a>` +
       title(existing ? "問題を編集" : "問題を登録", "") +
       `<form id="edit-form"><div class="grid"><label>種類<select name="kind" ${existing ? "disabled" : ""}><option value="sentence" ${item.kind === "sentence" ? "selected" : ""}>${labels.sentence}</option><option value="word" ${item.kind === "word" ? "selected" : ""}>${geography ? labels.word : "単語・熟語"}</option></select></label><label>番号<input name="number" type="number" min="1" required value="${item.number}" ${existing ? "readonly" : ""}></label><label>セクション<input name="section" type="number" min="1" required value="${item.section}"></label></div>${(geography
         ? [
@@ -1487,9 +1868,7 @@ export function createStudyApp(
           ([f, label]) =>
             `<label>${label}<textarea name="${f}" ${["en", "ja"].includes(f) ? "required" : ""}>${esc(Array.isArray(item[f]) ? item[f].join("\n") : item[f] || "")}</textarea></label>`,
         )
-        .join(
-          "",
-        )}<button class="primary">保存</button> ${link("data", "戻る")}</form>`;
+        .join("")}<button class="primary">保存</button></form>`;
     const editor = $("#edit-form");
     editor.classList.add("paged-form");
     const fields = [...editor.querySelectorAll(":scope > label")];
@@ -1537,7 +1916,7 @@ export function createStudyApp(
           else s.items.push(parsed.items[0]);
         })
       )
-        go(`detail/${raw.kind}/${raw.number}`);
+        go(existing ? returnRoute : `detail/${raw.kind}/${raw.number}`);
     };
   }
   function progress() {
@@ -1565,11 +1944,11 @@ export function createStudyApp(
                 return attempts.filter((a) => day(a.at) === day(t)).length;
               }),
             );
-          return `<div class="chart-row"><span>${label.slice(5)}</span><div class="bar" aria-label="${label}: ${n}問"><span style="width:${(n / max) * 100}%;background:#3678e9"></span></div><span>${n} 問</span></div>`;
+          return `<div class="chart-row"><span>${label.slice(5)}</span><div class="bar" aria-label="${label}: ${n}問"><span style="width:${(n / max) * 100}%;background:var(--accent)"></span></div><span>${n} 問</span></div>`;
         },
       ).join(
         "",
-      )}</section><section class="card"><h2>習得状況</h2><div class="bar" role="img" aria-label="${ratings.map((r, i) => r + " " + counts[i] + "件").join("、")}">${counts.map((n, i) => `<span style="width:${(n / total) * 100}%;background:${["#c56e7c", "#81a8da", "#3678e9"][i]}"></span>`).join("")}</div><ul class="chart-legend">${ratings.map((r, i) => `<li title="${Math.round((counts[i] / total) * 100)}%"><i style="background:${["#c56e7c", "#81a8da", "#3678e9"][i]}" aria-hidden="true"></i>${r}<strong>${counts[i]}</strong></li>`).join("")}</ul><details class="compact-help"><summary>集計の見方</summary><p>回答回数は再挑戦を含みます。習得状況は出題方向別の最新評価です。</p></details></section><div class="grid">${[
+      )}</section><section class="card"><h2>習得状況</h2><div class="bar" role="img" aria-label="${ratings.map((r, i) => r + " " + counts[i] + "件").join("、")}">${counts.map((n, i) => `<span style="width:${(n / total) * 100}%;background:${["#889296", "#698b81", "#b2d4c8"][i]}"></span>`).join("")}</div><ul class="chart-legend">${ratings.map((r, i) => `<li title="${Math.round((counts[i] / total) * 100)}%"><i style="background:${["#889296", "#698b81", "#b2d4c8"][i]}" aria-hidden="true"></i>${r}<strong>${counts[i]}</strong></li>`).join("")}</ul><details class="compact-help"><summary>集計の見方</summary><p>回答回数は再挑戦を含みます。習得状況は出題方向別の最新評価です。</p></details></section><div class="grid">${[
         "sentence",
         "word",
       ]
@@ -1599,9 +1978,14 @@ export function createStudyApp(
                 .join("") || "<p>未登録</p>"
             }</section>`,
         )
-        .join(
-          "",
-        )}</div><h2>学習履歴</h2>${state.sessions.length ? [...state.sessions].reverse().map(sessionHTML).join("") : '<p class="empty">まだ履歴がありません。</p>'}`;
+        .join("")}</div><h2>学習履歴</h2>${
+        state.sessions.length
+          ? [...state.sessions]
+              .reverse()
+              .map((session) => sessionHTML(session))
+              .join("")
+          : '<p class="empty">まだ履歴がありません。</p>'
+      }`;
     const [weekly, mastery] = app.querySelectorAll(":scope > .card");
     const historyTitle = app.querySelector(":scope > h2");
     const history = [...app.children].slice(
@@ -1641,10 +2025,11 @@ export function createStudyApp(
           data();
       };
     $("#export").onclick = () => {
+      const { activeStudy: checkpoint, ...backup } = state;
       const blob = new Blob(
           [
             JSON.stringify(
-              geography ? { ...state, subject: "geography" } : state,
+              geography ? { ...backup, subject: "geography" } : backup,
               null,
               2,
             ),
@@ -1782,7 +2167,7 @@ export function createStudyApp(
       p.kind === "items" ? "#preview-import" : "#preview-backup",
     );
     trigger.closest("section").after(preview);
-    preview.innerHTML = `<section class="card"><h2 tabindex="-1">${p.kind === "items" ? "登録プレビュー" : p.mode === "replace" ? "完全復元：既存データを削除します" : "追加統合プレビュー"}</h2><p>${p.kind === "items" ? `追加 ${p.added}件・更新 ${p.updated}件 / ` : ""}${items.length} 問${p.kind === "backup" ? ` / ${p.value.sessions.length} 学習履歴 / ${Object.keys(p.value.records).length} 復習記録` : ""}</p>${p.errors.length ? `<pre class="wrong">${p.errors.map(esc).join("\n")}</pre><p>エラーを修正してください。一部だけの登録は行いません。</p>` : ""}<div class="scroll"><table><thead><tr><th>種類・番号</th><th>セクション</th><th>${labels.question}</th><th>${labels.answer}</th></tr></thead><tbody>${items.map((i) => `<tr><td>${type(i)} ${i.number}</td><td>${i.section}</td><td>${esc(i.en)}${!geography && i.sentenceNumber ? `<small> / 例文 ${i.sentenceNumber}</small>` : ""}</td><td>${esc(i.ja)}${(i.relatedWords || []).map((r) => `<p>関連語: ${esc(r.en)}：${esc(r.ja)}</p>`).join("")}</td></tr>`).join("")}</tbody></table></div>${p.kind === "backup" ? `<p>設定: 1日 ${p.value.settings.goal}問 / 復習間隔 ${p.value.settings.intervals.join(", ")}日</p>` : ""}${p.kind === "backup" && p.mode === "replace" ? '<label><input id="confirm-replace" type="checkbox">既存データを消すことを確認しました</label>' : ""}<button id="apply-import" class="primary" ${p.errors.length || (!items.length && p.kind === "items") ? "disabled" : ""}>${p.kind === "items" ? "この内容を登録" : "この内容で復元"}</button><button id="cancel-import">キャンセル</button></section>`;
+    preview.innerHTML = `<section class="card"><h2 tabindex="-1">${p.kind === "items" ? "登録プレビュー" : p.mode === "replace" ? "完全復元：既存データを削除します" : "追加統合プレビュー"}</h2><p>${p.kind === "items" ? `追加 ${p.added}件・更新 ${p.updated}件 / ` : ""}${items.length} 問${p.kind === "backup" ? ` / ${p.value.sessions.length} 学習履歴 / ${Object.keys(p.value.records).length} 復習記録` : ""}</p>${p.errors.length ? `<pre class="wrong">${p.errors.map(esc).join("\n")}</pre><p>エラーを修正してください。一部だけの登録は行いません。</p>` : ""}<div class="scroll"><table><thead><tr><th>種類・番号</th><th>セクション</th><th>${labels.question}</th><th>${labels.answer}</th></tr></thead><tbody>${items.map((i) => `<tr><td>${type(i)} ${i.number}</td><td>${i.section}</td><td>${esc(i.en)}${!geography && i.sentenceNumber ? `<small> / 例文 ${i.sentenceNumber}</small>` : ""}</td><td>${esc(i.ja)}${(i.relatedWords || []).map((r) => `<p>関連語: ${esc(r.en)}：${esc(r.ja)}</p>`).join("")}</td></tr>`).join("")}</tbody></table></div>${p.kind === "backup" ? `<p>設定: 1日 ${p.value.settings.goal}問 / 復習間隔 ${p.value.settings.intervals.join(", ")}日</p>` : ""}${p.kind === "backup" && p.mode === "replace" ? '<label><input id="confirm-replace" type="checkbox">既存データを消すことを確認しました</label>' : ""}<button id="apply-import" class="${p.kind === "backup" && p.mode === "replace" ? "destructive" : "primary"}" ${p.errors.length || (!items.length && p.kind === "items") ? "disabled" : ""}>${p.kind === "items" ? "この内容を登録" : "この内容で復元"}</button><button id="cancel-import">キャンセル</button></section>`;
     preview.querySelector("h2").focus({ preventScroll: true });
     preview.scrollIntoView({ block: "start" });
     $("#cancel-import").onclick = () => {
@@ -1811,6 +2196,7 @@ export function createStudyApp(
             const result =
               p.mode === "replace" ? p.value : mergeBackup(s, p.value);
             Object.assign(s, result);
+            delete s.activeStudy;
           }
         })
       ) {
@@ -1929,6 +2315,7 @@ export function createStudyApp(
             answerMode: state.settings.answerMode,
           };
           storageReady = true;
+          restoreStudy();
         })
         .catch((error) => {
           state = emptyState();

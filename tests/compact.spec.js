@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setKind, setDirection, setCount } from "../scripts/browser-navigation.mjs";
 async function state(page) {
   return page.evaluate(async () => {
     const db = await new Promise((resolve) => {
@@ -19,16 +19,13 @@ async function prepare(page) {
   await page.getByRole("button", { name: "開発用の架空データを追加" }).click();
   await page.getByText("4 件登録済み", { exact: true }).waitFor();
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "種類", exact: true })
-    .selectOption("word");
-  await page
-    .getByRole("combobox", { name: "出題方向", exact: true })
-    .selectOption("ja-en");
-  await page.getByLabel("問題数（空欄は全問）").fill("1");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setKind(page, "word");
+  await setDirection(page, "ja-en");
+  await setCount(page, "1");
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
 }
 test("前回設定から直接開始し、方向・問題数・教材・過去の履歴と評価を保持する", async ({

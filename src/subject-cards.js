@@ -93,7 +93,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
   const find = (selector) => app.querySelector(selector);
   let renderId = 0;
 
-  async function render(id, screen = "", part = "") {
+  async function render(id, screen = "", part = "", origin = "") {
     const token = ++renderId;
     const hash = location.hash;
     const isCurrent = () => token === renderId && location.hash === hash;
@@ -123,6 +123,8 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       app.innerHTML = heading + '<p role="status">読み込み中…</p>';
       try {
         context.state = await context.loading;
+        context.deck = context.state.selectedDeck || "all";
+        context.session = context.state.activeSession || null;
       } catch (error) {
         contexts.delete(id);
         if (isCurrent()) {
@@ -175,13 +177,17 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       }
       beginSession(cards);
     }
-    function beginSession(cards) {
-      context.session = {
+    async function beginSession(cards) {
+      const session = {
+        started: Date.now(),
         queue: cards,
         index: 0,
         revealed: false,
         totals: [0, 0, 0],
       };
+      if (!(await save({ ...context.state, activeSession: session }))) return;
+      context.session = session;
+      if (!isCurrent()) return;
       if (screen === "learn") void render(id, screen);
       else go("learn");
     }
@@ -190,6 +196,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       renderHistoryScreen(screen, {
         app,
         part,
+        origin,
         context,
         state,
         esc,
@@ -351,43 +358,75 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       return;
     }
 
+    if (screen === "result" && state.lastSession) {
+      const session = state.lastSession;
+      const weak = session.queue
+        .slice(0, session.index)
+        .filter((answered) => context.state.ratings[keyOf(answered)] < 2);
+      app.innerHTML =
+        heading +
+        `<section class="card"><h2>学習結果</h2><p>${session.index}問 · セッション時間 ${Math.max(0, Math.round(((session.ended || Date.now()) - session.started) / 60000))}分</p><p>覚えた ${session.totals[2]} · 微妙 ${session.totals[1]} · 覚えていない ${session.totals[0]}</p><div class="row">${weak.length ? `<button id="subject-retry" class="primary" type="button">苦手な${weak.length}枚をもう一度</button>` : ""}<button id="subject-repeat">同じ範囲でもう一度</button>${back}</div></section>`;
+      find("#subject-repeat").onclick = () => beginSession(session.queue);
+      const retry = find("#subject-retry");
+      if (retry) retry.onclick = () => beginSession(weak);
+      return;
+    }
     if (screen === "learn" && context.session) {
       const session = context.session;
       const card = session.queue[session.index];
-      function showResult() {
-        const weak = session.queue
-          .slice(0, session.index)
-          .filter((answered) => context.state.ratings[keyOf(answered)] < 2);
-        app.innerHTML =
-          heading +
-          `<section class="card"><h2>学習結果</h2><p>覚えた ${session.totals[2]} · 微妙 ${session.totals[1]} · 覚えていない ${session.totals[0]}</p><div class="row">${weak.length ? `<button id="subject-retry" class="primary" type="button">苦手な${weak.length}枚をもう一度</button>` : ""}${back}</div></section>`;
+      async function showResult() {
+        const completed = { ...session, ended: Date.now() };
+        if (
+          !(await save({
+            ...context.state,
+            activeSession: null,
+            lastSession: completed,
+          }))
+        )
+          return;
         context.session = null;
-        const retry = find("#subject-retry");
-        if (retry) retry.onclick = () => beginSession(weak);
+        if (isCurrent()) go("result");
       }
       if (!card) return showResult();
       const { revealed } = session;
-      app.innerHTML = `<div class="learning card-learning"><h1>カード学習</h1>
-        <p class="muted">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問</p>
+      app.innerHTML = `<div class="learning card-learning"><div class="study-header"><a class="detail-back" href="${base}" aria-label="中断してホームへ">‹ 戻る</a><h1>カード学習</h1><button type="button" id="subject-pause">${session.paused ? "再開" : "一時停止"}</button></div>
+        <p class="muted">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問 · 残り ${session.queue.length - session.index - 1} 問</p>
         <section class="swipe-card learning-card" aria-label="学習カード">
           ${revealed ? `<div class="card-answer"><p>${esc(card.answer)}</p></div>` : `<div class="card-question"><p class="prompt">${esc(card.question)}</p></div>`}
 
         </section><reading-pages hidden></reading-pages>
         ${revealed ? '<div class="row card-ratings"><button data-subject-rating="0">← 覚えていない</button><button data-subject-rating="1">微妙</button><button class="primary" data-subject-rating="2">覚えた →</button></div>' : '<button id="subject-flip" class="primary">カードをめくる</button>'}
-        <div class="row subject-card-actions">${back}<button id="subject-finish" type="button">学習を終える</button></div></div>`;
+        <div class="row subject-card-actions"><button id="subject-finish" type="button">学習を終える</button></div></div>`;
+      find("#subject-pause").onclick = async () => {
+        const changed = { ...session, paused: !session.paused };
+        if (await save({ ...context.state, activeSession: changed })) {
+          context.session = changed;
+          if (isCurrent()) void render(id, screen);
+        }
+      };
       find("#subject-finish").onclick = () => {
         if (context.busy) return;
         showResult();
       };
+      if (session.paused) {
+        app
+          .querySelectorAll("#subject-flip, [data-subject-rating]")
+          .forEach((b) => (b.disabled = true));
+        return;
+      }
       if (!revealed) {
-        const reveal = () => {
+        const reveal = async () => {
           if (!isCurrent() || session.revealed || context.busy) return;
-          session.revealed = true;
+          const changed = { ...session, revealed: true };
+          if (!(await save({ ...context.state, activeSession: changed })))
+            return;
+          context.session = changed;
+          if (!isCurrent()) return;
           void render(id, screen);
           find('[data-subject-rating="2"]')?.focus({ preventScroll: true });
         };
         find("#subject-flip").onclick = reveal;
-        bindCardTap(find(".card-learning"), reveal);
+        bindCardTap(find(".swipe-card"), reveal);
         return;
       }
       const buttons = app.querySelectorAll("[data-subject-rating]");
@@ -408,10 +447,16 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
               at: Date.now(),
             },
           ];
+        const updated = {
+          ...session,
+          index: session.index + 1,
+          revealed: false,
+          totals: [...session.totals],
+        };
+        updated.totals[rating]++;
+        next.activeSession = updated;
         if (await save(next)) {
-          session.totals[rating]++;
-          session.index++;
-          session.revealed = false;
+          context.session = updated;
           if (location.hash === hash) {
             void render(id, screen);
             find("#subject-flip")?.focus({ preventScroll: true });
@@ -468,9 +513,12 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
     const deck = find("#subject-deck");
     if (deck) {
       deck.value = context.deck;
-      deck.onchange = () => {
-        context.deck = deck.value;
-        void render(id);
+      deck.onchange = async () => {
+        const value = deck.value;
+        if (await save({ ...context.state, selectedDeck: value })) {
+          context.deck = value;
+          if (isCurrent()) void render(id);
+        }
       };
     }
     const startButton = find("#subject-start");

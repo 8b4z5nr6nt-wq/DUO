@@ -1,3 +1,4 @@
+import { chips } from "./setup-controls.js";
 import { screenPages } from "./screen-pages.js";
 import { day, shuffle } from "./core.js";
 
@@ -118,7 +119,7 @@ function readSettings(raw) {
   return { goal, order, filter, category, from, to, count };
 }
 
-const tone = ["#bf6f57", "#ba8419", "#288865"];
+const tone = ["#889296", "#698b81", "#b2d4c8"];
 const normalize = (value) => value.normalize("NFKC").trim().toLowerCase();
 const control = (name, label, value, max = "", placeholder = "", min = 1) =>
   `<label>${label}<input name="${name}" type="number" inputmode="numeric" min="${min}" ${max ? `max="${max}"` : ""} value="${value || ""}" placeholder="${placeholder}"></label>`;
@@ -128,6 +129,7 @@ export function renderHistoryScreen(
   {
     app,
     part,
+    origin,
     context,
     state,
     esc,
@@ -237,12 +239,16 @@ export function renderHistoryScreen(
 
   if (screen === "detail") {
     const card = list.find(({ number }) => String(number) === part);
+    const back =
+      origin === "progress"
+        ? `<a class="detail-back" href="${base}/progress">‹ 記録へ戻る</a>`
+        : `<a class="detail-back" href="${base}/search">‹ 検索へ戻る</a>`;
     app.innerHTML = card
-      ? `<h1>カード ${card.number}</h1><section class="card">
+      ? `${back}<h1>カード ${card.number}</h1><section class="card">
       <p class="prompt">${esc(card.question)}</p><p class="history-answer">${esc(card.answer)}</p>
       <p class="muted">${ratingLabels[state.ratings[cardKey(card.number)]] ?? "未学習"}</p>
       <form id="history-card-category"><label>分類<select name="category">${categoryOptions(cardCategory(card), false)}</select></label><button type="submit">分類を保存</button></form>
-      </section><a class="button" href="${base}/search">検索へ戻る</a>`
+      </section>`
       : `<h1>カードが見つかりません</h1><a class="button" href="${base}/search">検索へ戻る</a>`;
     if (card)
       select("#history-card-category").onsubmit = async (event) => {
@@ -279,7 +285,7 @@ export function renderHistoryScreen(
       counts[state.ratings[cardKey(number)] ?? 3]++;
     const byNumber = new Map(list.map((card) => [card.number, card]));
     app.innerHTML = `<h1>履歴・進捗</h1>
-      <section class="card"><h2>直近7日の学習量</h2>${week.map(({ label, count }) => `<div class="chart-row"><span>${label.slice(5)}</span><div class="bar" aria-hidden="true"><span style="width:${(count / max) * 100}%;background:#ba8419"></span></div><span>${count} 問</span></div>`).join("")}</section>
+      <section class="card"><h2>直近7日の学習量</h2>${week.map(({ label, count }) => `<div class="chart-row"><span>${label.slice(5)}</span><div class="bar" aria-hidden="true"><span style="width:${(count / max) * 100}%;background:var(--accent)"></span></div><span>${count} 問</span></div>`).join("")}</section>
       <section class="card"><h2>習得状況</h2><div class="bar" aria-hidden="true">${counts.map((count, i) => `<span style="width:${(count / (list.length || 1)) * 100}%;background:${tone[i] ?? "#a59b8b"}"></span>`).join("")}</div>
       <ul class="chart-legend">${[...ratingLabels, "未学習"].map((label, i) => `<li>${label}<strong>${counts[i]}</strong></li>`).join("")}</ul></section>
       <section class="card"><h2>最近の学習履歴</h2>${
@@ -288,7 +294,7 @@ export function renderHistoryScreen(
           .slice(0, 50)
           .map(
             (attempt) =>
-              `<p><a class="history-link" href="${base}/detail/${attempt.number}">${esc(byNumber.get(attempt.number)?.question ?? `カード ${attempt.number}`)}</a> · ${ratingLabels[attempt.rating]}<br><small>${new Date(attempt.at).toLocaleString("ja-JP")}</small></p>`,
+              `<p><a class="history-link" href="${base}/detail/${attempt.number}/progress">${esc(byNumber.get(attempt.number)?.question ?? `カード ${attempt.number}`)}</a> · ${ratingLabels[attempt.rating]}<br><small>${new Date(attempt.at).toLocaleString("ja-JP")}</small></p>`,
           )
           .join("") || '<p class="muted">学習履歴はまだありません。</p>'
       }</section>`;
@@ -307,8 +313,23 @@ export function renderHistoryScreen(
       ${control("from", "開始番号", settings.from, "", "最初から")}
       ${control("to", "終了番号", settings.to, "", "最後まで")}
       <label>分類<select name="category">${categoryOptions(settings.category)}</select></label>
-      <label>絞り込み<select name="filter"><option value="all">すべて</option><option value="weak">苦手</option><option value="new">未学習</option></select></label>
-      <label>出題順<select name="order"><option value="number">番号順</option><option value="random">ランダム</option></select></label>
+      <div>絞り込み<input name="filter" type="hidden">${chips(
+        "filter",
+        [
+          ["all", "すべて"],
+          ["weak", "苦手"],
+          ["new", "未学習"],
+        ],
+        "絞り込み",
+      )}</div>
+      <div>出題順<input name="order" type="hidden">${chips(
+        "order",
+        [
+          ["number", "番号順"],
+          ["random", "ランダム"],
+        ],
+        "出題順",
+      )}</div>
       ${control("count", "問題数", settings.count, 10000, "すべて")}
     </div>`
       : control("goal", "1日の学習目標（回答数）", settings.goal, 1000);
@@ -318,34 +339,68 @@ export function renderHistoryScreen(
         ? `<a class="button primary" href="${base}/learn">途中の学習を再開</a>`
         : '<button id="history-start" class="primary" type="submit">学習を開始</button>';
     app.innerHTML = `<h1>${setup ? "学習設定" : "設定"}</h1>${setup ? "" : versionCard()}<form class="card" id="history-settings">
-      ${fields}<div class="row">${primary}
+      ${fields}<div class="row history-startbar">${setup ? '<span id="history-target" aria-live="polite"></span>' : ""}${primary}
       ${setup ? '<button type="submit">範囲・出題設定を保存</button>' : `<a class="button" href="${base}/setup">範囲・出題設定</a>`}</div>
     </form>`;
     const form = select("#history-settings");
+    let pending = Promise.resolve();
+    const read = () => {
+      const values = Object.fromEntries(new FormData(form));
+      for (const key of ["goal", "from", "to", "count"])
+        if (Object.hasOwn(values, key)) values[key] = Number(values[key]);
+      return readSettings({ ...historySettings(context.state), ...values });
+    };
+    function update() {
+      for (const button of form.querySelectorAll("[data-field]"))
+        button.setAttribute(
+          "aria-pressed",
+          String(
+            button.dataset.value === form.elements[button.dataset.field].value,
+          ),
+        );
+      const label = select("#history-target");
+      let valid = false;
+      try {
+        const config = read();
+        const n = historyQueue({ ...context.state, settings: config }).length;
+        label.textContent = n
+          ? `対象 ${n} 問`
+          : "対象 0 問 · 条件を変更してください";
+        valid = !!n;
+        return config;
+      } catch (e) {
+        label.textContent = e.message;
+      } finally {
+        if (select("#history-start"))
+          select("#history-start").disabled = !valid;
+      }
+    }
     if (setup) {
       form.elements.filter.value = settings.filter;
       form.elements.order.value = settings.order;
+      form.onclick = (event) => {
+        const button = event.target.closest("[data-field]");
+        if (!button) return;
+        const field = form.elements[button.dataset.field];
+        field.value = button.dataset.value;
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      form.oninput = () => {
+        const config = update();
+        if (config)
+          pending = pending.then(() =>
+            save({ ...context.state, settings: config }),
+          );
+      };
+      update();
     }
     form.onsubmit = async (event) => {
       event.preventDefault();
-      if (context.busy) return;
       const begin = event.submitter?.id === "history-start";
-      if (begin && context.session) return;
+      await pending;
+      if (context.busy || !isCurrent() || (begin && context.session)) return;
       try {
-        const values = Object.fromEntries(new FormData(form));
-        for (const key of ["goal", "from", "to", "count"])
-          if (Object.hasOwn(values, key)) values[key] = Number(values[key]);
-        const next = {
-          ...context.state,
-          settings: readSettings({
-            ...historySettings(context.state),
-            ...values,
-          }),
-        };
-        if (begin && !historyQueue(next).length) {
-          notify("この条件で出題できるカードがありません。");
-          return;
-        }
+        const next = { ...context.state, settings: read() };
         if (!(await save(next)) || !isCurrent()) return;
         if (begin) start();
         else notify("設定を保存しました。", "success");

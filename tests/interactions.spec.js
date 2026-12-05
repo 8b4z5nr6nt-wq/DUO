@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setKind, setMode, setDirection } from "../scripts/browser-navigation.mjs";
 async function stored(page) {
   return page.evaluate(async () => {
     const db = await new Promise((resolve) => {
@@ -95,7 +95,7 @@ test("メニューは閉じている間項目を隠し、Escと選択で閉じ�
 }) => {
   await page.goto("/#home");
   await expect(
-    page.getByRole("link", { name: "ホーム", exact: true }),
+    page.locator("#app-menu a[href='#home']"),
   ).toBeHidden();
   await page.getByRole("button", { name: "メニューを開く" }).click();
   await expect(
@@ -118,13 +118,12 @@ test("カードは時間切れで答えに切り替わり、単語タップは�
 }) => {
   await seed(page, data);
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "回答方法", exact: true })
-    .selectOption("card");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setMode(page, "card");
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").check();
   await page.getByLabel("制限時間（秒）", { exact: true }).fill("2");
   await page.getByLabel("ヒントを使う").uncheck();
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator(".card-answer")).toHaveCount(0);
   await page.getByRole("button", { name: "painted", exact: true }).click();
@@ -184,10 +183,11 @@ test("引用符と通貨記号は入力欄に用意し、文字部分を入力�
     },
   ]);
   await navigate(page, "学習");
-  await page.getByLabel("出題方向").selectOption("ja-en");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setDirection(page, "ja-en");
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await expect(page.locator(".answer-symbol")).toContainText([
     "“",
@@ -223,13 +223,12 @@ test("今日の10問はキーボードで覚えた単語を日本語から英語
     { kind: "word", number: 1, section: 1, en: "moon", ja: "月" },
   ]);
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "種類", exact: true })
-    .selectOption("word");
-  await page.getByLabel("出題方向").selectOption("ja-en");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setKind(page, "word");
+  await setDirection(page, "ja-en");
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await page
     .getByRole("textbox", { name: "あなたの回答", exact: true })
@@ -267,11 +266,10 @@ test("長い学習カードは縦操作で動かず、ページ送りで最後�
     },
   ]);
   await navigate(page, "学習");
-  await page
-    .getByRole("combobox", { name: "回答方法", exact: true })
-    .selectOption("card");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await setMode(page, "card");
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   const card = page.locator(".swipe-card");
   const bounds = await card.boundingBox();

@@ -1,4 +1,4 @@
-import { navigate } from "../scripts/browser-navigation.mjs";
+import { navigate, sheet, closeSheet, setCount } from "../scripts/browser-navigation.mjs";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 test("教材JSONをファイルで登録・更新し関連語を検索、履歴を保持する", async ({
@@ -35,10 +35,11 @@ test("教材JSONをファイルで登録・更新し関連語を検索、履歴�
   await page.goto("/#detail/word/1");
   await expect(page.locator("main")).toContainText("月の絵描き");
   await page.goto("/#setup");
-  await page.getByText("タイマー・ヒント", { exact: true }).click();
+  await sheet(page,"options-sheet");
   await page.getByLabel("時間制限を使う").uncheck();
   await page.getByLabel("ヒントを使う").uncheck();
-  await page.getByLabel("問題数（空欄は全問）").fill("1");
+  await setCount(page, "1");
+  await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await page.getByRole("button", { name: "スキップ", exact: true }).click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
