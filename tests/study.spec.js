@@ -107,6 +107,7 @@ test("4択は4つの登録済み候補で自動採点し、カードは自己評
     page.getByRole("heading", { name: "一致率 100% · 覚えた" }),
   ).toBeVisible();
   await page.locator("#auto-next").click();
+  await expect(page.getByRole("heading", { name: "学習結果", exact: true })).toBeVisible();
   await navigate(page, "学習");
   await setMode(page, "card");
   await closeSheet(page);

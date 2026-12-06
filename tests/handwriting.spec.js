@@ -259,6 +259,7 @@ test("回答方法を切り替えても下書きを保持し、記録と次問�
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
   await expect(page.locator("#correctness")).toHaveValue("unknown");
   await page.getByRole("button", { name: "微妙", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "学習結果", exact: true })).toBeVisible();
   const saved = await backup(page);
   const attempts = saved.sessions.flatMap((session) => session.attempts);
   expect(attempts).toHaveLength(2);
