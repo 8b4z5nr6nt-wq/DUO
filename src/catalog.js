@@ -57,21 +57,23 @@ export function createCatalog() {
       if (words.length < 3) words.push(item.en);
       wordsBySentence.set(parent, words);
     }
-    app.innerHTML = `<div class="workspace ws-catalog"><h1>一覧</h1>
-      <label class="catalog-query"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="catalog-query" aria-label="番号・英語・日本語で検索" type="search" value="${esc(view.query)}" placeholder="番号・英語・日本語で検索"></label>
-      <div class="catalog-filters"><select aria-label="教科で絞り込み"><option value="all">全教科</option>${Object.entries(
+    app.innerHTML = `<div class="workspace ws-catalog"><div class="catalog-heading"><h1>一覧</h1>
+      <label class="catalog-query"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="catalog-query" aria-label="番号・英語・日本語で検索" type="search" value="${esc(view.query)}" placeholder="番号・英語・日本語で検索"></label></div>
+      <div class="catalog-summary"><span role="status"></span><button type="button" id="catalog-type"></button><button type="button" id="catalog-filter" aria-haspopup="dialog">絞り込み</button></div>
+      <dialog class="catalog-options" aria-label="一覧の絞り込み"><form method="dialog"><h2>絞り込み</h2><button autofocus>閉じる</button></form><label>教科<select aria-label="教科で絞り込み"><option value="all">全教科</option>${Object.entries(
         courses,
       )
         .map(([id, c]) => `<option value="${id}">${c.name}</option>`)
         .join(
           "",
-        )}</select><div class="catalog-types" role="group" aria-label="教材の種類">${types.map(([id, name]) => `<button type="button" data-type="${id}">${name}</button>`).join("")}</div></div>
-      <div class="catalog-summary"><span role="status"></span><details><summary>教科別検索</summary><nav aria-label="教科別の検索ツール"><a href="#search">英語・セクション検索</a><a href="#subject/geography/search">地理・セクション検索</a><a href="#subject/history/search">歴史・分類検索</a></nav></details></div>
-      <div class="catalog-list" aria-label="教材一覧"></div><div class="catalog-pages"><button data-page="-1">前へ</button><span></span><button data-page="1">次へ</button></div></div>`;
+        )}</select></label><h2>教科別検索</h2><nav aria-label="教科別の検索ツール"><a href="#search">英語・セクション検索</a><a href="#subject/geography/search">地理・セクション検索</a><a href="#subject/history/search">歴史・分類検索</a></nav></dialog>
+      <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0"><div class="catalog-entries"></div><div class="catalog-pages"><button data-page="-1">前へ</button><span></span><button data-page="1">次へ</button></div></div></div>`;
     const get = (s) => app.querySelector(s),
       list = get(".catalog-list"),
       pager = get(".catalog-pages");
     get("select").value = view.course;
+    const options = get(".catalog-options");
+    get("#catalog-filter").onclick = () => options.showModal();
     function show(reset = false) {
       if (reset) {
         view.page = 0;
@@ -88,9 +90,23 @@ export function createCatalog() {
       view.page = Math.min(view.page, pages - 1);
       get("[role=status]").textContent =
         (q ? "検索結果 " : "登録教材 ") + matches.length + "件";
-      for (const b of app.querySelectorAll("[data-type]"))
-        b.setAttribute("aria-pressed", String(b.dataset.type === view.type));
-      list.innerHTML =
+      const typeButton = get("#catalog-type");
+      const typeIndex = types.findIndex(([id]) => id === view.type);
+      typeButton.textContent = types[typeIndex][1] + " ⇄";
+      typeButton.setAttribute(
+        "aria-label",
+        "教材の種類：" +
+          types[typeIndex][1] +
+          "。次は" +
+          types[(typeIndex + 1) % types.length][1],
+      );
+      get("#catalog-filter").textContent =
+        courses[view.course]?.name || "全教科";
+      get("#catalog-filter").setAttribute(
+        "aria-label",
+        "教科で絞り込み：" + (courses[view.course]?.name || "全教科"),
+      );
+      get(".catalog-entries").innerHTML =
         matches
           .slice(view.page * 50, view.page * 50 + 50)
           .map(
@@ -117,11 +133,11 @@ export function createCatalog() {
       view.course = e.target.value;
       show(true);
     };
-    for (const b of app.querySelectorAll("[data-type]"))
-      b.onclick = () => {
-        view.type = b.dataset.type;
-        show(true);
-      };
+    get("#catalog-type").onclick = () => {
+      const current = types.findIndex(([id]) => id === view.type);
+      view.type = types[(current + 1) % types.length][0];
+      show(true);
+    };
     for (const b of pager.querySelectorAll("button"))
       b.onclick = () => {
         view.page += Number(b.dataset.page);
@@ -143,9 +159,7 @@ export function readingDetail(cid, id, state, esc) {
     item.kind === "sentence"
       ? sentenceWords(item, items)
       : item.kind === "word"
-        ? items.filter(
-            (i) => i.kind === "sentence" && wordInSentence(item, i),
-          )
+        ? items.filter((i) => i.kind === "sentence" && wordInSentence(item, i))
         : [];
   const names = {
     word: "単語・用語",

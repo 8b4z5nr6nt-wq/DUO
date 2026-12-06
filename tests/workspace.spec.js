@@ -205,14 +205,17 @@ test("一覧から別解・番号・日本語を検索し、例文と関連語�
   await page.locator(".catalog-item").click();
   await page.getByRole("link", { name: /pears 梨/ }).click();
   await expect(page.locator(".catalog-focus")).toContainText("99");
-  await expect(page.getByRole("link", { name: /Fictional pears grow here/ })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Fictional pears grow here/ }),
+  ).toBeVisible();
   await page.goBack();
   await page.goBack();
   await expect(query).toHaveValue("３１");
   await query.fill("梨");
-  await page.locator("[data-type=word]").click();
+  await page.locator("#catalog-type").click();
+  await page.locator("#catalog-type").click();
   await expect(page.locator(".catalog-item")).toHaveCount(1);
-  await page.locator(".catalog-summary summary").click();
+  await page.locator("#catalog-filter").click();
   await page.getByRole("link", { name: "英語・セクション検索" }).click();
   await expect(page.locator("#query")).toBeVisible();
 });
@@ -230,4 +233,58 @@ test("履歴のグラフと一覧を開き、戻ると直近テストと履歴�
     "aria-current",
     "page",
   );
+});
+
+test("一覧は小型端末でも本文に画面の3分の2を確保し、複数ページを本文内で送れる", async ({
+  page,
+}) => {
+  await importFile(
+    page,
+    Array.from({ length: 55 }, (_, i) => ({
+      kind: "sentence",
+      section: 1,
+      number: i + 1,
+      en: "An example " + (i + 1),
+      ja: "例文" + (i + 1),
+    })),
+  );
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [834, 1112],
+    [844, 390],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await selectTab(page, "catalog");
+    const list = page.getByRole("region", { name: "教材一覧" });
+    await expect
+      .poll(async () =>
+        list.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const tabs = document
+            .querySelector("#subject-tabs")
+            .getBoundingClientRect();
+          return (
+            box.height >= (innerHeight * 2) / 3 &&
+            box.bottom <= tabs.top &&
+            el.scrollHeight > el.clientHeight
+          );
+        }),
+      )
+      .toBe(true);
+  }
+  await page.getByRole("button", { name: "次へ", exact: true }).click();
+  await expect(page.locator(".catalog-item").first()).toContainText("051");
+  await expect(page.locator(".catalog-list")).toHaveJSProperty("scrollTop", 0);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/#search");
+  await expect
+    .poll(() =>
+      page
+        .locator(".section-browser #list")
+        .evaluate(
+          (el) => el.getBoundingClientRect().height >= (innerHeight * 2) / 3,
+        ),
+    )
+    .toBe(true);
 });

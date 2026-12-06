@@ -290,61 +290,68 @@ a.ws-test,
   padding: 8px 0;
   font-size: 16px;
 }
-.catalog-filters {
+/* Keep the search, type and subject within two rows. Only results scroll. */
+.catalog-heading,
+.catalog-summary,
+.catalog-options form {
   display: flex;
-  gap: 6px;
-  align-items: stretch;
-  flex-wrap: wrap;
+  gap: var(--gap);
+  align-items: center;
 }
-.catalog-filters select {
-  width: auto;
-  max-width: 100%;
-  margin: 0;
-}
-.catalog-types {
+.catalog-heading .catalog-query {
   flex: 1;
-  display: flex;
-  padding: 2px;
-  align-items: stretch;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-}
-#app .catalog-types button {
-  flex: 1;
-  padding: 3px 7px;
-  min-width: 44px;
-  color: var(--muted);
-  font-size: 0.85rem;
-  border: 0;
-  background: transparent;
-  min-height: 44px;
-}
-#app .catalog-types button[aria-pressed="true"] {
-  background: var(--accent);
-  color: #062119;
-  border-radius: 11px;
+  min-width: 0;
 }
 .catalog-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  position: relative;
+  gap: 4px;
 }
-.catalog-summary nav {
-  position: absolute;
-  z-index: 1;
-  right: 0;
-  width: min(100%, 250px);
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+.ws-catalog .catalog-summary [role="status"] {
+  margin-right: auto;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--caption);
+}
+#app .catalog-summary button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 4px 9px;
+}
+#catalog-filter::after {
+  content: " ▾";
+}
+.catalog-options {
+  width: min(90%, 28rem);
+  max-height: 85dvh;
+  overflow: auto;
   background: var(--surface);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius);
+  padding: var(--pad);
 }
-.catalog-summary a {
+.catalog-options::backdrop {
+  background: #0009;
+}
+.catalog-options form {
+  justify-content: space-between;
+  margin-bottom: var(--pad);
+}
+.catalog-options h2 {
+  margin: 0;
+}
+.catalog-options nav {
+  display: grid;
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  transform: none;
+}
+.catalog-options a {
   display: block;
-  padding: 11px;
+  padding: 12px 0;
   color: var(--ink);
 }
 .catalog-list {
@@ -403,13 +410,6 @@ a.ws-test,
 @media (max-height: 470px) {
   #app[data-screen="hub-catalog"] {
     overflow: auto;
-  }
-  .ws-catalog {
-    height: auto;
-    min-height: 100%;
-  }
-  .catalog-list {
-    min-height: 160px;
   }
 }
 @media (min-width: 740px) {
@@ -502,4 +502,97 @@ a.ws-test,
   .ws-history > .ws-section:has(.week-bars) {
     grid-column: 1/2;
   }
+}
+
+/* Allow short overview screens to settle between the header and the tab bar. */
+#app:is(
+  [data-screen="hub-home"],
+  [data-screen="hub-study"],
+  [data-screen="hub-data"],
+  [data-screen="hub-settings"],
+  [data-screen="hub-history"]
+) {
+  display: flex;
+  flex-direction: column;
+}
+#app > :is(.ws-home, .ws-study, .ws-data, .ws-settings, .ws-history) {
+  flex: none;
+  margin-block: auto;
+}
+#app h1[tabindex="-1"]:focus {
+  outline: none;
+}
+#app .section-browser.card {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-inline: 0;
+}
+.ws-catalog {
+  margin-block: 0;
+  padding-block: 0;
+  gap: 2px;
+}
+.catalog-list {
+  scrollbar-gutter: stable;
+}
+.catalog-options label {
+  margin-block: var(--pad);
+}
+@media (max-height: 720px), (max-width: 420px) {
+  body:has(.ws-catalog) > header {
+    display: none;
+  }
+  body:has(.ws-catalog) > main {
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+}
+
+/* On phones the existing subject menu shares the search row. */
+@media (max-width: 739px) {
+  body.browse-view:has(.section-browser):not(:has(.range-toolbar)) > header {
+    position: absolute;
+    inset: env(safe-area-inset-top) auto auto
+      max(8px, env(safe-area-inset-left));
+    z-index: 2;
+    width: auto;
+    padding: 4px 0 0;
+    margin: 0;
+  }
+  body.browse-view:has(.section-browser):not(:has(.range-toolbar))
+    > header
+    > :not(#menu-toggle) {
+    display: none;
+  }
+  #app:has(> .section-browser):not(:has(.range-toolbar)) {
+    padding-top: max(4px, calc(env(safe-area-inset-top) + 4px));
+    grid-template-areas: "tools tools" "meter count" "results results";
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 2px 8px;
+  }
+  #app:has(> .section-browser):not(:has(.range-toolbar)) > h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  #app:has(> .section-browser):not(:has(.range-toolbar)) > .browse-tools {
+    margin-inline-start: 48px;
+    min-height: 44px;
+  }
+}
+@media (orientation: landscape) and (min-width: 540px) and (max-height: 470px) {
+  .ws-catalog {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .catalog-list {
+    grid-column: 1 / -1;
+  }
+}
+#app:has(> .section-browser):not(:has(.range-toolbar)) .section-browser {
+  padding-block: 0;
 }
