@@ -1,3 +1,5 @@
+import { createCatalog, readingDetail } from "./catalog.js";
+import { icon } from "./interface-icons.js";
 import { day, identity } from "./core.js";
 import {
   courses,
@@ -19,11 +21,15 @@ import {
 import { librarySnapshot, commitLibrary } from "./storage.js";
 import { baseState, importPlan, exportLibrary } from "./library-transfer.js";
 import { prepareImport } from "./materials.js";
-import { ring } from "./study-overview.js";
+import { ring, weekActivity, weekBars } from "./study-overview.js";
 
 const keys = ["library", ...Object.values(courses).map((c) => c.key)];
 const sections = {
   home: "ホーム",
+  catalog: "一覧",
+  read: "教材の詳細",
+  manage: "登録教材の管理",
+  backup: "バックアップと復元",
   study: "学習",
   history: "履歴",
   data: "データ",
@@ -34,6 +40,7 @@ const sections = {
   transfer: "読み込み・復元",
   item: "教材の編集",
   entry: "学習記録",
+  records: "学習履歴一覧",
 };
 const modes = {
   card: "カード",
@@ -51,7 +58,7 @@ const esc = (v) =>
       ],
   );
 const link = (url, label, extra = "", symbol = "") =>
-  `<a class="ws-row" href="${esc(url)}"><strong>${symbol ? `<b class="course-symbol" aria-hidden="true">${esc(symbol)}</b>` : ""}${esc(label)}</strong><span>${esc(extra)}</span><i aria-hidden="true">›</i></a>`;
+  `<a class="ws-row" href="${esc(url)}"><strong>${symbol ? `<b class="course-symbol" aria-hidden="true">${icon(symbol)}</b>` : ""}${esc(label)}</strong><span>${esc(extra)}</span><i aria-hidden="true">›</i></a>`;
 const primary = (url, label) =>
   `<a class="button primary ws-primary" href="${esc(url)}">${esc(label)} <i aria-hidden="true">→</i></a>`;
 function back(url, label) {
@@ -137,7 +144,7 @@ export function createWorkspace(app, notify, versionCard) {
       return;
     }
     if (
-      !/^#hub\/(calendar|entry|item|test|testedit|transfer)(?:\/|$)/.test(
+      !/^#hub\/(calendar|records|entry|item|read|test|testedit|transfer|manage|backup|settings)(?:\/|$)/.test(
         link.hash,
       ) ||
       link.hash === location.hash
@@ -150,6 +157,7 @@ export function createWorkspace(app, notify, versionCard) {
       new HashChangeEvent("hashchange", { oldURL, newURL: location.href }),
     );
   });
+  const catalog = createCatalog();
   let serial = 0;
   const filters = {
     history: "all",
@@ -204,7 +212,7 @@ export function createWorkspace(app, notify, versionCard) {
         : null;
       const requested = ["settings", "calendar", "testedit"].includes(page)
         ? ["library"]
-        : ["entry", "item"].includes(page) && subjectKey
+        : ["entry", "item", "read"].includes(page) && subjectKey
           ? ["library", subjectKey]
           : keys;
       const values = await librarySnapshot(requested);
@@ -322,12 +330,12 @@ export function createWorkspace(app, notify, versionCard) {
           .filter(Boolean)
           .sort((a, b) => a.date.localeCompare(b.date))[0];
         html(
-          lead("ホーム") +
-            `<section class="ws-today"><div><h2>今日の学習</h2><div class="ws-total">${today}<small> / ${meta.goal} 問</small></div><p>${today >= meta.goal ? "今日の目標を達成しました" : id ? `目標まであと ${meta.goal - today} 問` : "最初の教材を読み込んで学習を始めましょう"}</p></div>${ring(Math.min(100, (100 * today) / meta.goal), Math.min(100, Math.round((100 * today) / meta.goal)) + "%", "今日の目標達成率")}</section>
+          `<div class="ws-heading home-greeting"><h1 aria-label="ホーム">${new Date().getHours() < 11 ? "おはよう" : new Date().getHours() < 18 ? "こんにちは" : "こんばんは"}</h1></div>` +
+            `<section class="ws-today"><div><h2>今日の目標</h2><div class="ws-total">${today}<small> / ${meta.goal} 問</small></div><p>${today >= meta.goal ? "今日の目標を達成しました" : id ? `目標まであと ${meta.goal - today} 問` : "最初の教材を読み込んで学習を始めましょう"}</p></div>${ring(Math.min(100, (100 * today) / meta.goal), Math.min(100, Math.round((100 * today) / meta.goal)) + "%", "今日の目標達成率")}</section>
         ${primary(id ? routeFor(id, running ? "resume" : "quick") : href("transfer"), running ? courses[id].name + "の続きを再開" : id ? courses[id].name + (log.length ? "を前回の設定で学習" : "の学習を開始") : "教材を読み込む")}
-        ${id ? link(href("study"), "新しく学習", "教科・範囲を選ぶ") : ""}
-        ${ready.length ? rows("復習", ready.map(([cid, n]) => link(routeFor(cid, "review"), courses[cid].name, n + "問")).join("")) : ""}
-        ${rows("学習予定", (t ? link(href("test", t.id), t.title, t.date) : "") + link(href("calendar"), "予定表を開く"))}`,
+        ${id ? link(href("study"), "新しく学習", "教科・範囲を選ぶ", "book") : ""}
+        ${ready.length ? rows("復習", ready.map(([cid, n]) => link(routeFor(cid, "review"), courses[cid].name, n + "問", "review")).join("")) : ""}
+        ${rows("学習予定", (t ? link(href("test", t.id), t.title, t.date) : "") + link(href("calendar"), "予定表を開く", "", "calendar"))}`,
         );
       } else if (page === "study") {
         html(
@@ -340,7 +348,12 @@ export function createWorkspace(app, notify, versionCard) {
                     routeFor(id, id === "ja" ? "" : "setup").replace(/\/$/, ""),
                     name,
                     courseItems(stateOf(values, id)).length + "問",
-                    courses[id].symbol,
+                    {
+                      en: "book",
+                      geography: "globe",
+                      history: "history",
+                      ja: "text",
+                    }[id],
                   ),
                 )
                 .join(""),
@@ -354,10 +367,38 @@ export function createWorkspace(app, notify, versionCard) {
         );
       } else if (page === "history") {
         const log = allHistory();
+        const week = weekActivity([]);
+        const dates = new Map(week.map((d) => [d.date, d]));
+        const count = (date, n) => {
+          const d = dates.get(date);
+          if (d) d.count += n;
+        };
+        for (const [cid] of subjectOptions) {
+          const st = stateOf(values, cid);
+          if (st.items) {
+            for (const session of st.sessions)
+              for (const a of session.attempts) count(day(a.at), 1);
+          } else if (st.attempts) {
+            for (const a of st.attempts) count(day(a.at), 1);
+          } else
+            for (const row of log.filter((r) => r.course === cid)) {
+              if (row.byDay)
+                for (const [date, n] of Object.entries(row.byDay))
+                  count(date, n);
+              else count(day(row.at), row.count);
+            }
+        }
         html(
           lead() +
             `<section class="ws-section"><h2>次のテストの習得率</h2><div class="ws-test-pair">${metric(next("weekly"), values, "weekly")}${metric(next("proficiency"), values, "proficiency")}</div></section>` +
-            link(href("calendar"), "予定を管理") +
+            link(href("calendar"), "予定を管理", "", "calendar") +
+            rows("直近7日の回答数", weekBars(week)) +
+            link(href("records"), "学習履歴一覧", log.length + "件", "list"),
+        );
+      } else if (page === "records") {
+        const log = allHistory();
+        html(
+          lead("学習履歴一覧", back(href("history"), "履歴")) +
             rows(
               "学習記録",
               courseButtons(filters.history) +
@@ -417,7 +458,7 @@ export function createWorkspace(app, notify, versionCard) {
         const session =
           r && stateOf(values, cid).sessions?.find((s) => s.id === id);
         html(
-          lead("学習記録", back(href("history"), "履歴")) +
+          lead("学習記録", back(href("records"), "学習履歴一覧")) +
             (r
               ? rows(
                   courses[cid].name,
@@ -558,9 +599,38 @@ export function createWorkspace(app, notify, versionCard) {
                 );
             };
         }
+      } else if (page === "catalog") {
+        catalog(app, values, esc);
+      } else if (page === "read") {
+        const [cid, key] = args;
+        html(
+          lead("教材の詳細", back(href("catalog"), "一覧")) +
+            (Object.hasOwn(courses, cid)
+              ? readingDetail(cid, key, stateOf(values, cid), esc)
+              : "<p>教材が見つかりません。</p>"),
+        );
       } else if (page === "data") {
         html(
           lead() +
+            `<div class="action-menu">${link(href("transfer"), "データの読み込み", "JSON・CSVをインポート", "import")}<button id="export-all" class="ws-row"><strong><b class="course-symbol">${icon("export")}</b>データの書き出し</strong><span>全教科をJSONで保存</span><i aria-hidden="true">›</i></button>${link(href("manage"), "登録教材の管理", "検索・追加・編集・削除", "database")}${link(href("backup"), "バックアップと復元", "学習データを引き継ぐ", "backup")}</div>`,
+        );
+      } else if (page === "backup") {
+        html(
+          lead("バックアップと復元", back(href("data"), "データ")) +
+            rows(
+              "全教科のバックアップ",
+              '<p>教材・学習履歴・評価・予定・設定をまとめて保存します。</p><button id="export-all" class="primary">全教科をまとめて保存</button>',
+            ) +
+            link(
+              href("transfer"),
+              "バックアップから復元",
+              "登録前に内容を確認",
+              "import",
+            ),
+        );
+      } else if (page === "manage") {
+        html(
+          lead("登録教材の管理", back(href("data"), "データ")) +
             `<div class="ws-tools">${primary(href("transfer"), "教材を読み込む")}${link(href("item", filters.data === "all" ? "en" : filters.data, "new"), "1問追加")}</div>` +
             rows(
               "登録教材",
@@ -707,7 +777,7 @@ export function createWorkspace(app, notify, versionCard) {
                 { mode: fresh ? "add" : "update" },
               ).changes[key];
             }
-            save({ [key]: next }, () => location.replace(href("data")));
+            save({ [key]: next }, () => location.replace(href("manage")));
           } catch (err) {
             notify(err.message);
           }
@@ -742,7 +812,7 @@ export function createWorkspace(app, notify, versionCard) {
               next.ratings = { ...st.ratings };
               delete next.ratings[itemId(item)];
             }
-            save({ [key]: next }, () => location.replace(href("data")));
+            save({ [key]: next }, () => location.replace(href("manage")));
           };
       } else if (page === "transfer") {
         html(
@@ -802,62 +872,80 @@ export function createWorkspace(app, notify, versionCard) {
                 notify("対象教科の学習を終了してから登録してください。");
                 return;
               }
-              save(plan.changes, () => location.replace(href("data")));
+              save(plan.changes, () => location.replace(href("manage")));
             };
           } catch (err) {
             if (current() && token === sequence) box.textContent = err.message;
           }
         };
-      } else {
-        html(
-          lead() +
+      } else if (page === "settings") {
+        const part = args[0];
+        const group = (title, body) =>
+          html(lead(title, back(href("settings"), "設定")) + body);
+        if (part === "display") {
+          group(
+            "表示と操作",
+            `<div class="ws-form"><label>文字サイズ<select id="ws-font">${opts(
+              [
+                ["standard", "標準"],
+                ["large", "大きめ"],
+              ],
+              meta.fontSize || "standard",
+            )}</select></label><label>アニメーション<select id="ws-motion">${opts(
+              [
+                ["system", "端末に合わせる"],
+                ["reduce", "動きを減らす"],
+              ],
+              meta.motion || "system",
+            )}</select></label></div>`,
+          );
+          for (const [id, key] of [
+            ["#ws-font", "fontSize"],
+            ["#ws-motion", "motion"],
+          ])
+            get(id).onchange = (e) =>
+              save({ library: { ...meta, [key]: e.target.value } });
+        } else if (part === "study") {
+          group(
+            "学習の既定値",
             rows(
               "学習目標",
               `<form id="goal" class="ws-inline"><label>全教科で1日あたりの回答数<input name="goal" type="number" min="1" max="1000" required value="${meta.goal}"></label><button>保存</button></form>`,
             ) +
+              rows(
+                "教科の設定",
+                subjectOptions
+                  .filter(([id]) => id !== "ja")
+                  .map(([id, name]) =>
+                    link(routeFor(id, "settings"), name, "学習・入力", "book"),
+                  )
+                  .join(""),
+              ),
+          );
+          get("#goal").onsubmit = (e) => {
+            e.preventDefault();
+            save({
+              library: { ...meta, goal: Number(e.target.elements.goal.value) },
+            });
+          };
+        } else if (part === "offline") {
+          group(
+            "オフライン",
             rows(
-              "表示と操作",
-              `<div class="ws-fields"><label>文字サイズ<select id="ws-font">${opts(
-                [
-                  ["standard", "標準"],
-                  ["large", "大きめ"],
-                ],
-                meta.fontSize || "standard",
-              )}</select></label><label>アニメーション<select id="ws-motion">${opts(
-                [
-                  ["system", "端末に合わせる"],
-                  ["reduce", "動きを減らす"],
-                ],
-                meta.motion || "system",
-              )}</select></label></div>`,
-            ) +
-            rows(
-              "教科の既定値",
-              subjectOptions
-                .filter(([id]) => id !== "ja")
-                .map(([id, name]) =>
-                  link(routeFor(id, "settings"), name, "学習・入力"),
-                )
-                .join(""),
-            ) +
-            rows(
-              "バックアップ",
-              `<button id="export-all">全教科をまとめて保存</button><p class="muted">教材・採点済みの履歴・評価・予定をJSONに保存します。</p>` +
-                link(href("transfer"), "バックアップを復元"),
-            ) +
-            rows(
-              "オフライン",
-              `<p>${esc(document.querySelector("#connection").textContent)}</p>`,
-            ) +
-            versionCard(),
-        );
-        for (const [id, key] of [
-          ["#ws-font", "fontSize"],
-          ["#ws-motion", "motion"],
-        ]) {
-          get(id).onchange = (e) =>
-            save({ library: { ...meta, [key]: e.target.value } });
+              "この端末",
+              `<p>${esc(document.querySelector("#connection").textContent)}</p><p>初回の読み込みが完了すると、登録済みの教材でオフライン学習ができます。</p>`,
+            ),
+          );
+        } else if (part === "about") {
+          group("アプリ情報", versionCard());
+        } else {
+          html(
+            lead("設定", back(href("home"), "ホーム")) +
+              `<div class="action-menu">${link(href("settings", "display"), "表示", "文字サイズ・動きの軽減", "display")}${link(href("settings", "study"), "学習の既定値", "回答方法・目標", "controls")}${link(href("settings", "offline"), "オフライン", "端末の準備状況", "database")}${link(href("backup"), "バックアップと復元", "全教科の保存・読み込み", "backup")}${link(href("settings", "about"), "アプリ情報", "バージョン・更新", "info")}</div>`,
+          );
         }
+      }
+      if (get("#export-all"))
         get("#export-all").onclick = async (event) => {
           const button = event.currentTarget;
           button.disabled = true;
@@ -870,13 +958,6 @@ export function createWorkspace(app, notify, versionCard) {
             button.disabled = false;
           }
         };
-        get("#goal").onsubmit = (e) => {
-          e.preventDefault();
-          save({
-            library: { ...meta, goal: Number(e.target.elements.goal.value) },
-          });
-        };
-      }
       function bindCourses(field, update) {
         app.querySelectorAll("[data-course]").forEach(
           (b) =>

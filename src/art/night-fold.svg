@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 184" fill="none">
+  <defs>
+    <linearGradient id="fold" x1="236" y1="-20" x2="431" y2="103" gradientUnits="userSpaceOnUse"><stop stop-color="#04100e"/><stop offset=".49" stop-color="#114530"/><stop offset=".76" stop-color="#123329"/><stop offset="1" stop-color="#091715" stop-opacity="0"/></linearGradient>
+    <linearGradient id="edge"><stop stop-color="#2c8860" stop-opacity="0"/><stop offset=".56" stop-color="#53dd98" stop-opacity=".67"/><stop offset=".8" stop-color="#328e6b" stop-opacity=".38"/><stop offset="1" stop-color="#174d39" stop-opacity="0"/></linearGradient>
+  </defs>
+  <path d="M95-12C245-2 288 21 341 55 368 71 395 81 467 95 384 73 365 31 330-12Z" fill="url(#fold)"/>
+  <path d="M95-12C245-2 288 21 341 55 368 71 395 81 467 95" stroke="url(#edge)" stroke-width="1.4"/>
+  <path d="M307-12C332 14 340 47 361 65" stroke="url(#edge)" stroke-width="1.1"/>
+</svg>

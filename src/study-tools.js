@@ -62,19 +62,18 @@ function formPattern(form) {
     "giu",
   );
 }
+export function wordInSentence(word, sentence) {
+  if (word.kind !== "word" || word.section !== sentence.section) return false;
+  if (word.sentenceNumber != null) return word.sentenceNumber === sentence.number;
+  // Older flat imports may have only a headword and a section.
+  const form = (word.sentenceForm || word.en)
+    .replace(/(?:\.{3}|…)+$/u, "")
+    .trim();
+  return Boolean(form) && formPattern(form).test(sentence.en);
+}
 export function sentenceWords(sentence, items) {
   return items
-    .filter((word) => {
-      if (word.kind !== "word" || word.section !== sentence.section)
-        return false;
-      if (word.sentenceNumber != null)
-        return word.sentenceNumber === sentence.number;
-      // Older flat imports may have only a headword and a section.
-      const form = (word.sentenceForm || word.en)
-        .replace(/(?:\.{3}|…)+$/u, "")
-        .trim();
-      return Boolean(form) && formPattern(form).test(sentence.en);
-    })
+    .filter((word) => wordInSentence(word, sentence))
     .sort((a, b) => a.number - b.number);
 }
 export function cardWordSegments(sentence, items) {

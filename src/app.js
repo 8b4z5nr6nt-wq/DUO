@@ -13,6 +13,7 @@ import { emptyState } from "./core.js";
 import { installSwipeNavigation } from "./swipe.js";
 import "./style.css";
 import "./workspace.css";
+import "./reference-theme.css";
 import { createWorkspace, applyDisplay } from "./workspace-ui.js";
 
 const appVersion = __APP_VERSION__;
@@ -90,15 +91,19 @@ const tabDestinations = {
   setup: "study",
   progress: "history",
   data: "data",
-  settings: "settings",
+  catalog: "catalog",
 };
 const tabGroup = {
   test: "progress",
   entry: "progress",
+  records: "progress",
   history: "progress",
   calendar: "progress",
   testedit: "progress",
   item: "data",
+  manage: "data",
+  backup: "data",
+  read: "catalog",
   transfer: "data",
   study: "setup",
 };
@@ -169,7 +174,7 @@ async function render() {
   switcher.textContent = subjectName;
   switcher.setAttribute("aria-label", subjectName + "・科目を切り替える");
   document.querySelector(".version-badge").href = isWorkspace
-    ? "#hub/settings"
+    ? "#hub/settings/about"
     : geography || useSubjectCards
       ? subjectRoot + "/settings"
       : engine
@@ -208,30 +213,34 @@ async function render() {
   const japanese = useSubjectCards && !history;
   const tabRoutes = Object.keys(tabDestinations);
   const search = document.querySelector("#header-search");
-  search.hidden = tabs.hidden || japanese || (!subjectName && !isWorkspace);
+  search.hidden = tabs.hidden || japanese || isWorkspace || !subjectName;
   search.href = isWorkspace
-    ? "#hub/data"
+    ? "#hub/catalog"
     : inSubject
       ? subjectRoot + "/search"
       : "#search";
   const searching = ["search", "detail", "section"].includes(screen);
   if (searching) search.setAttribute("aria-current", "page");
   else search.removeAttribute("aria-current");
+  document.querySelector("#workspace-settings").hidden =
+    tabs.hidden || !isWorkspace;
   const currentTab = isWorkspace
     ? tabGroup[parts[0]] || parts[0]
     : atPicker
       ? "setup"
       : history && screen === "detail" && parts[3] === "progress"
         ? "progress"
-        : screen === "edit"
-          ? "data"
-          : screen === "result"
-            ? japanese
-              ? "home"
-              : "progress"
-            : ["daily", "schedule", "review"].includes(screen)
-              ? "setup"
-              : screen;
+        : searching
+          ? "catalog"
+          : screen === "edit"
+            ? "data"
+            : screen === "result"
+              ? japanese
+                ? "home"
+                : "progress"
+              : ["daily", "schedule", "review"].includes(screen)
+                ? "setup"
+                : screen;
   for (const tab of tabs.querySelectorAll("a")) {
     const page = tab.dataset.tab;
     tab.hidden = !tabRoutes.includes(page);

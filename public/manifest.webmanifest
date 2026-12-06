@@ -5,8 +5,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#131c1e",
-  "theme_color": "#131c1e",
+  "background_color": "#07100f",
+  "theme_color": "#07100f",
   "icons": [
     {
       "src": "https://8b4z5nr6nt-wq.github.io/DUO/icons/home-ccb71bd4a66e-192.png",

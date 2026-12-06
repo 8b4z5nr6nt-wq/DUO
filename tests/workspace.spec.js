@@ -90,10 +90,13 @@ test("編集・削除が履歴の当日テストへ反映され、表示設定�
   page,
 }) => {
   await page.goto("/#hub/settings");
+  await page.getByRole("link", { name: /^表示/ }).click();
   await page.locator("#ws-font").selectOption("large");
   await expect(page.locator("html")).toHaveAttribute("data-font-size", "large");
   await page.locator("#ws-motion").selectOption("reduce");
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduce");
+  await page.locator("#workspace-settings").click();
+  await page.getByRole("link", { name: /学習の既定値/ }).click();
   await page.locator("#goal input").fill("25");
   await page.locator("#goal button").click();
   await expect(page.locator("#notice")).toContainText("保存しました");
@@ -141,7 +144,8 @@ test("全教科バックアップを新しい保存領域に復元してオフ�
   await page.locator("#flip-card").click();
   await page.locator('[data-card-rating="2"]').click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
-  await selectTab(page, "settings");
+  await selectTab(page, "data");
+  await page.getByRole("link", { name: /バックアップと復元/ }).click();
   const nextDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "全教科をまとめて保存" }).click();
   const file = await (await nextDownload).path();
@@ -168,4 +172,62 @@ test("全教科バックアップを新しい保存領域に復元してオフ�
   } finally {
     await restored.close();
   }
+});
+
+test("一覧から別解・番号・日本語を検索し、例文と関連語を往復して条件を保持する", async ({
+  page,
+}) => {
+  await importFile(page, [
+    {
+      kind: "sentence",
+      section: 1,
+      number: 31,
+      en: "Fictional pears grow here.",
+      ja: "架空の梨が育つ。",
+    },
+    {
+      kind: "word",
+      section: 1,
+      number: 99,
+      en: "pears",
+      ja: "梨",
+      aliasesJa: ["なし"],
+    },
+  ]);
+  await selectTab(page, "catalog");
+  await expect(
+    page.locator("#subject-tabs [data-tab=catalog]"),
+  ).toHaveAttribute("aria-current", "page");
+  const query = page.locator("#catalog-query");
+  await query.fill("なし");
+  await expect(page.locator(".catalog-item")).toHaveCount(1);
+  await query.fill("３１");
+  await page.locator(".catalog-item").click();
+  await page.getByRole("link", { name: /pears 梨/ }).click();
+  await expect(page.locator(".catalog-focus")).toContainText("99");
+  await expect(page.getByRole("link", { name: /Fictional pears grow here/ })).toBeVisible();
+  await page.goBack();
+  await page.goBack();
+  await expect(query).toHaveValue("３１");
+  await query.fill("梨");
+  await page.locator("[data-type=word]").click();
+  await expect(page.locator(".catalog-item")).toHaveCount(1);
+  await page.locator(".catalog-summary summary").click();
+  await page.getByRole("link", { name: "英語・セクション検索" }).click();
+  await expect(page.locator("#query")).toBeVisible();
+});
+
+test("履歴のグラフと一覧を開き、戻ると直近テストと履歴タブを表示する", async ({
+  page,
+}) => {
+  await page.goto("/#hub/history");
+  await expect(page.locator(".week-bars [role=listitem]")).toHaveCount(7);
+  await page.getByRole("link", { name: /学習履歴一覧/ }).click();
+  await expect(page.locator("#period")).toBeVisible();
+  await page.locator(".detail-back").click();
+  await expect(page.locator("a.ws-test")).toHaveCount(2);
+  await expect(page.locator('[data-tab="progress"]')).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
