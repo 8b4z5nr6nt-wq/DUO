@@ -34,6 +34,7 @@ export function installSwipeNavigation(
   const removers = [];
   let pointer = null;
   let ghostClick = null;
+  let lastSwipeAt = -Infinity;
   let wheel = null;
 
   function listen(target, name, callback, options) {
@@ -64,6 +65,7 @@ export function installSwipeNavigation(
     contacts.clear();
     pointer = null;
     wheel = null;
+    lastSwipeAt = -Infinity;
     ghostClick = null;
   }
 
@@ -81,6 +83,8 @@ export function installSwipeNavigation(
     pointer = {
       id: event.pointerId,
       surface,
+      // Mobile browsers can suppress the first native anchor click after a swipe.
+      tapLink: clock() - lastSwipeAt < 600 ? event.target.closest?.("a.list-item[href]") : null,
       x: event.clientX,
       y: event.clientY,
       at: clock(),
@@ -91,6 +95,7 @@ export function installSwipeNavigation(
     if (!pointer || event.pointerId !== pointer.id) return;
     const dx = Math.abs(event.clientX - pointer.x);
     const dy = Math.abs(event.clientY - pointer.y);
+    if (dx > 10 || dy > 10) pointer.tapLink = null;
     if (
       !root.contains(pointer.surface) ||
       hasSelection() ||
@@ -111,7 +116,10 @@ export function installSwipeNavigation(
       dy: event.clientY - gesture.y,
       duration: clock() - gesture.at,
     });
-    if (!direction) return;
+    const intentionalTap = !direction && gesture.tapLink &&
+      gesture.tapLink.contains(event.target) && clock() - gesture.at < 400 &&
+      Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) <= 10;
+    if (!direction && !intentionalTap) return;
     // Safari may synthesize an anchor click after the pointer sequence. Suppress
     // only that release, even at a navigation boundary or after a DOM refresh.
     ghostClick = {
@@ -119,7 +127,14 @@ export function installSwipeNavigation(
       y: event.clientY,
       until: clock() + 500,
     };
-    navigate(direction);
+    if (intentionalTap) {
+      lastSwipeAt = -Infinity;
+      // detail=0 for this activation; suppress only a subsequent physical click.
+      gesture.tapLink.click();
+    } else {
+      lastSwipeAt = clock();
+      navigate(direction);
+    }
   }
 
   function pointerCancel(event) {
@@ -129,10 +144,9 @@ export function installSwipeNavigation(
 
   function click(event) {
     const release = ghostClick;
-    if (!release) return;
+    if (!release || event.detail === 0) return;
     ghostClick = null;
     if (
-      event.detail === 0 ||
       clock() > release.until ||
       Math.abs(event.clientX - release.x) > 32 ||
       Math.abs(event.clientY - release.y) > 32
