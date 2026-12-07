@@ -2435,7 +2435,7 @@ body > main {
 
 /* An active question stays still under a finger, a stylus or the mouse wheel. */
 body:has(.learning) {
-  height: var(--learning-height, 100dvh);
+  height: var(--visual-viewport-height, 100dvh);
   overscroll-behavior: none;
 }
 #app:has(> .learning) {

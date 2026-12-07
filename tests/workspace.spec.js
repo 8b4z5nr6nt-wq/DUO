@@ -288,3 +288,50 @@ test("一覧は小型端末でも本文に画面の3分の2を確保し、複数
     )
     .toBe(true);
 });
+
+test("ホーム画面起動ではタブを下端に置き、柿をヘッダーと追加用アイコンに使う", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "端末の安全領域をCDPで設定する");
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, "standalone", { value: true }),
+  );
+  await page.setViewportSize({ width: 393, height: 852 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+    insets: { top: 59, bottom: 34 },
+  });
+  await page.goto("/#hub/home");
+  const brand = page.locator("#workspace-brand img");
+  await expect(brand).toBeVisible();
+  expect(
+    await brand.evaluate(async (img) => {
+      await img.decode();
+      const touchIcon = document.querySelector(
+        'link[rel="apple-touch-icon"][sizes="152x152"]',
+      );
+      return (
+        img.naturalWidth === 152 &&
+        new URL(touchIcon.href).pathname.split("/").pop() ===
+          img.src.split("/").pop()
+      );
+    }),
+  ).toBe(true);
+  for (const tab of ["catalog", "home"]) {
+    await selectTab(page, tab);
+    await expect
+      .poll(() =>
+        page.locator("#subject-tabs").evaluate((nav) => {
+          const item = nav.querySelector("a").getBoundingClientRect();
+          return [
+            innerHeight - nav.getBoundingClientRect().bottom,
+            innerHeight - item.bottom,
+            item.height,
+          ];
+        }),
+      )
+      .toEqual([0, 22, 44]);
+  }
+});

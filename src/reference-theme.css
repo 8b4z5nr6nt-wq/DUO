@@ -12,10 +12,7 @@
 }
 body,
 body[data-subject-theme] {
-  background:
-    url("./art/night-fold.svg") right -4px top calc(env(safe-area-inset-top, 0px) + 8px) / min(100%, 640px) auto no-repeat,
-    radial-gradient(ellipse at 3% 95%, #0a211a 0, transparent 22rem),
-    var(--page);
+  background: var(--page);
   --subject-accent: var(--accent);
 }
 body:has(.learning) {
@@ -25,23 +22,12 @@ body header {
   background: transparent;
 }
 #workspace-brand {
-  position: relative;
-  padding: 0 7px;
-  font:
-    italic 700 40px/1 Georgia,
-    serif;
-  letter-spacing: -0.1em;
+  padding: 0;
+  flex: none;
 }
-#workspace-brand:after {
-  content: "";
-  position: absolute;
-  bottom: 3px;
-  left: 3px;
-  width: 30px;
-  height: 3px;
-  border-radius: 100%;
-  background: var(--accent);
-  transform: rotate(-9deg);
+#workspace-brand img {
+  display: block;
+  border-radius: 24%;
 }
 #workspace-settings {
   width: 44px;
@@ -65,6 +51,38 @@ body header {
   stroke-width: 1.65;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+/* In an installed PWA the viewport edges anchor the shell, including on iOS
+   releases where 100dvh can leave a browser-sized gap after resuming. */
+.installed-app body:not(:has(.learning)) {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}
+.installed-app
+  body:not(:has(.learning)):has(
+    input:focus,
+    textarea:focus,
+    [contenteditable="true"]:focus
+  ) {
+  inset-block-end: auto;
+  height: var(--visual-viewport-height, 100dvh);
+}
+.installed-app #subject-tabs {
+  padding-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+}
+.update-banner:not([hidden]) {
+  flex-wrap: nowrap;
+  padding: 2px 10px;
+  margin-block: 2px;
+  gap: 8px;
+}
+.update-banner p {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.update-banner a {
+  flex: none;
 }
 #subject-tabs {
   background: var(--page);

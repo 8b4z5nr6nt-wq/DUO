@@ -18,6 +18,15 @@ import { createWorkspace, applyDisplay } from "./workspace-ui.js";
 
 const appVersion = __APP_VERSION__;
 const app = document.querySelector("#app");
+const installedDisplay = window.matchMedia("(display-mode: standalone)");
+function syncInstalledDisplay() {
+  document.documentElement.classList.toggle(
+    "installed-app",
+    installedDisplay.matches || navigator.standalone === true,
+  );
+}
+syncInstalledDisplay();
+installedDisplay.addEventListener("change", syncInstalledDisplay);
 const esc = (v) =>
   String(v ?? "").replace(
     /[&<>"']/g,
@@ -385,7 +394,7 @@ async function init() {
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (hadController)
           updateNotice(
-            "更新の準備ができました。学習を記録したあと、最新版を開いてください。",
+            "更新の準備ができました。",
           );
         hadController = true;
       });
@@ -428,15 +437,15 @@ async function init() {
 init();
 
 // Mobile Safari reports the keyboard in the visual viewport. Leave pinch zoom
-// to the browser and resize only the active learning screen.
+// to the browser and resize learning or focused input screens.
 function fitLearningViewport() {
   const viewport = window.visualViewport;
   if (viewport?.scale === 1)
     document.body.style.setProperty(
-      "--learning-height",
+      "--visual-viewport-height",
       viewport.height + "px",
     );
-  else document.body.style.removeProperty("--learning-height");
+  else document.body.style.removeProperty("--visual-viewport-height");
 }
 window.visualViewport?.addEventListener("resize", fitLearningViewport);
 fitLearningViewport();
