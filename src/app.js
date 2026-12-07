@@ -24,17 +24,9 @@ function syncInstalledDisplay() {
     "installed-app",
     installedDisplay.matches || navigator.standalone === true,
   );
-  // A full-screen iPhone web clip can report a layout viewport shortened by
-  // the status bar after launch. Split-screen windows use their own viewport.
-  const style = document.documentElement.style;
-  if (navigator.standalone && screen.width === innerWidth && screen.height > screen.width)
-    style.setProperty("--installed-screen-height", screen.height + "px");
-  else style.removeProperty("--installed-screen-height");
 }
 syncInstalledDisplay();
 installedDisplay.addEventListener("change", syncInstalledDisplay);
-window.addEventListener("resize", syncInstalledDisplay);
-window.addEventListener("pageshow", syncInstalledDisplay);
 const esc = (v) =>
   String(v ?? "").replace(
     /[&<>"']/g,
@@ -445,8 +437,8 @@ async function init() {
 init();
 
 // Mobile Safari reports the keyboard in the visual viewport. Leave pinch zoom
-// to the browser and resize learning or focused input screens.
-function fitLearningViewport() {
+// to the browser and size the app to the visible area.
+function fitVisualViewport() {
   const viewport = window.visualViewport;
   if (viewport?.scale === 1)
     document.body.style.setProperty(
@@ -455,5 +447,6 @@ function fitLearningViewport() {
     );
   else document.body.style.removeProperty("--visual-viewport-height");
 }
-window.visualViewport?.addEventListener("resize", fitLearningViewport);
-fitLearningViewport();
+window.visualViewport?.addEventListener("resize", fitVisualViewport);
+window.addEventListener("pageshow", fitVisualViewport);
+fitVisualViewport();

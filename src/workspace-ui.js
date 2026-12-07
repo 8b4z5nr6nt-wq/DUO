@@ -330,7 +330,7 @@ export function createWorkspace(app, notify, versionCard) {
           .filter(Boolean)
           .sort((a, b) => a.date.localeCompare(b.date))[0];
         html(
-          `<div class="ws-heading home-greeting"><h1 aria-label="ホーム">${new Date().getHours() < 11 ? "おはよう" : new Date().getHours() < 18 ? "こんにちは" : "こんばんは"}</h1></div>` +
+          `<div class="ws-heading"><h1>ホーム</h1></div>` +
             `<section class="ws-today"><div><h2>今日の目標</h2><div class="ws-total">${today}<small> / ${meta.goal} 問</small></div><p>${today >= meta.goal ? "今日の目標を達成しました" : id ? `目標まであと ${meta.goal - today} 問` : "最初の教材を読み込んで学習を始めましょう"}</p></div>${ring(Math.min(100, (100 * today) / meta.goal), Math.min(100, Math.round((100 * today) / meta.goal)) + "%", "今日の目標達成率")}</section>
         ${primary(id ? routeFor(id, running ? "resume" : "quick") : href("transfer"), running ? courses[id].name + "の続きを再開" : id ? courses[id].name + (log.length ? "を前回の設定で学習" : "の学習を開始") : "教材を読み込む")}
         ${id ? link(href("study"), "新しく学習", "教科・範囲を選ぶ", "book") : ""}

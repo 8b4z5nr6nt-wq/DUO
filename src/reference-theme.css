@@ -60,21 +60,11 @@ body header {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* In an installed PWA the viewport edges anchor the shell, including on iOS
-   releases where 100dvh can leave a browser-sized gap after resuming. */
+/* The system can reserve part of the display even in standalone mode. */
 .installed-app body:not(:has(.learning)) {
   position: fixed;
   inset: 0 0 auto;
-  height: clamp(100dvh, var(--installed-screen-height, 100dvh), calc(100dvh + env(safe-area-inset-top, 0px)));
-}
-.installed-app
-  body:not(:has(.learning)):has(
-    input:focus,
-    textarea:focus,
-    [contenteditable="true"]:focus
-  ) {
-  inset-block-end: auto;
-  height: var(--visual-viewport-height, 100dvh);
+  height: min(100dvh, var(--visual-viewport-height, 100dvh));
 }
 .installed-app #subject-tabs {
   padding-bottom: min(16px, env(safe-area-inset-bottom, 0px));

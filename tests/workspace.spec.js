@@ -304,6 +304,7 @@ test("ホーム画面起動ではタブを下端に置き、柿をヘッダー�
     insets: { top: 59, bottom: 34 },
   });
   await page.goto("/#hub/home");
+  await expect(page.locator(".ws-home h1")).toHaveText("ホーム");
   const brand = page.locator("#workspace-brand img");
   await expect(brand).toBeVisible();
   expect(
@@ -341,13 +342,21 @@ test("ホーム画面起動ではタブを下端に置き、柿をヘッダー�
     Object.defineProperty(screen, "height", { configurable: true, value: 852 });
     window.dispatchEvent(new Event("resize"));
   });
-  const bottom = () => page.locator("#subject-tabs").evaluate(
-    (nav) => nav.getBoundingClientRect().bottom,
-  );
-  await expect.poll(bottom).toBe(852);
+  const tabsFit = () => page.locator("#subject-tabs").evaluate((nav) => {
+    return nav.getBoundingClientRect().bottom <= visualViewport.height &&
+      Array.from(nav.querySelectorAll("a")).every((tab) => {
+        const box = tab.getBoundingClientRect();
+        return tab.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));
+      });
+  });
+  await expect.poll(tabsFit).toBe(true);
   await selectTab(page, "catalog");
   await page.locator(".catalog-query input").focus();
-  await expect.poll(bottom).toBe(805);
+  await page.setViewportSize({ width: 393, height: 495 });
+  await expect.poll(tabsFit).toBe(true);
   await page.locator(".catalog-query input").blur();
-  await expect.poll(bottom).toBe(852);
+  await page.setViewportSize({ width: 393, height: 805 });
+  await expect.poll(tabsFit).toBe(true);
+  await selectTab(page, "home");
+  await expect(page.locator(".ws-home h1")).toHaveText("ホーム");
 });
