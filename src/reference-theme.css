@@ -24,10 +24,18 @@ body header {
 #workspace-brand {
   padding: 0;
   flex: none;
+  width: var(--control);
+  height: var(--control);
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
 }
 #workspace-brand img {
   display: block;
-  border-radius: 24%;
+  width: 72px;
+  height: 72px;
+  max-width: none;
+  flex: none;
 }
 #workspace-settings {
   width: 44px;
@@ -56,8 +64,8 @@ body header {
    releases where 100dvh can leave a browser-sized gap after resuming. */
 .installed-app body:not(:has(.learning)) {
   position: fixed;
-  inset: 0;
-  height: auto;
+  inset: 0 0 auto;
+  height: clamp(100dvh, var(--installed-screen-height, 100dvh), calc(100dvh + env(safe-area-inset-top, 0px)));
 }
 .installed-app
   body:not(:has(.learning)):has(
@@ -69,7 +77,7 @@ body header {
   height: var(--visual-viewport-height, 100dvh);
 }
 .installed-app #subject-tabs {
-  padding-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+  padding-bottom: min(16px, env(safe-area-inset-bottom, 0px));
 }
 .update-banner:not([hidden]) {
   flex-wrap: nowrap;
@@ -86,6 +94,8 @@ body header {
 }
 #subject-tabs {
   background: var(--page);
+  width: min(calc(100% - 2 * var(--gap)), 52rem);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   padding-block: 0 env(safe-area-inset-bottom, 0px);
 }
 #subject-tabs a {

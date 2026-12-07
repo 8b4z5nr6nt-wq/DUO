@@ -29,11 +29,11 @@ export default defineConfig({
           "icon-192.png",
           "icon-512.png",
           "apple-touch-icon.png",
-          "icons/home-86c483babb0d-152.png",
-          "icons/home-d15928e70445-167.png",
-          "icons/home-771d6e9b6a60-180.png",
-          "icons/home-085c9fab60ea-192.png",
-          "icons/home-e0c499c0d349-512.png",
+          "icons/home-64412f81e662-152.png",
+          "icons/home-231db291976e-167.png",
+          "icons/home-54fa36def4b6-180.png",
+          "icons/home-fe13b971da96-192.png",
+          "icons/home-88047b63954b-512.png",
         ]) {
           hash.update(asset);
           hash.update(readFileSync(`${options.dir}/${asset}`));

@@ -24,9 +24,17 @@ function syncInstalledDisplay() {
     "installed-app",
     installedDisplay.matches || navigator.standalone === true,
   );
+  // A full-screen iPhone web clip can report a layout viewport shortened by
+  // the status bar after launch. Split-screen windows use their own viewport.
+  const style = document.documentElement.style;
+  if (navigator.standalone && screen.width === innerWidth && screen.height > screen.width)
+    style.setProperty("--installed-screen-height", screen.height + "px");
+  else style.removeProperty("--installed-screen-height");
 }
 syncInstalledDisplay();
 installedDisplay.addEventListener("change", syncInstalledDisplay);
+window.addEventListener("resize", syncInstalledDisplay);
+window.addEventListener("pageshow", syncInstalledDisplay);
 const esc = (v) =>
   String(v ?? "").replace(
     /[&<>"']/g,

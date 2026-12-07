@@ -319,7 +319,7 @@ test("ホーム画面起動ではタブを下端に置き、柿をヘッダー�
       );
     }),
   ).toBe(true);
-  for (const tab of ["catalog", "home"]) {
+  for (const tab of ["setup", "catalog", "progress", "data", "home"]) {
     await selectTab(page, tab);
     await expect
       .poll(() =>
@@ -329,9 +329,25 @@ test("ホーム画面起動ではタブを下端に置き、柿をヘッダー�
             innerHeight - nav.getBoundingClientRect().bottom,
             innerHeight - item.bottom,
             item.height,
+            nav.getBoundingClientRect().left,
           ];
         }),
       )
-      .toEqual([0, 22, 44]);
+      .toEqual([0, 16, 44, 12]);
   }
+  // Simulate a standalone layout viewport ending one status bar above the screen edge.
+  await page.setViewportSize({ width: 393, height: 805 });
+  await page.evaluate(() => {
+    Object.defineProperty(screen, "height", { configurable: true, value: 852 });
+    window.dispatchEvent(new Event("resize"));
+  });
+  const bottom = () => page.locator("#subject-tabs").evaluate(
+    (nav) => nav.getBoundingClientRect().bottom,
+  );
+  await expect.poll(bottom).toBe(852);
+  await selectTab(page, "catalog");
+  await page.locator(".catalog-query input").focus();
+  await expect.poll(bottom).toBe(805);
+  await page.locator(".catalog-query input").blur();
+  await expect.poll(bottom).toBe(852);
 });
