@@ -13,7 +13,7 @@
 body,
 body[data-subject-theme] {
   background:
-    url("./art/night-fold.svg") right -4px top / min(100%, 640px) auto no-repeat,
+    url("./art/night-fold.svg") right -4px top calc(env(safe-area-inset-top, 0px) + 8px) / min(100%, 640px) auto no-repeat,
     radial-gradient(ellipse at 3% 95%, #0a211a 0, transparent 22rem),
     var(--page);
   --subject-accent: var(--accent);
@@ -68,10 +68,12 @@ body header {
 }
 #subject-tabs {
   background: var(--page);
-  padding-top: 5px;
+  padding-block: 0 env(safe-area-inset-bottom, 0px);
 }
 #subject-tabs a {
   position: relative;
+  justify-content: flex-end;
+  padding-block: 2px 3px;
   color: var(--muted);
 }
 #subject-tabs a[aria-current="page"] {
