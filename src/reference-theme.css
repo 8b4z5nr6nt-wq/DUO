@@ -64,10 +64,13 @@ body header {
 .installed-app body:not(:has(.learning)) {
   position: fixed;
   inset: 0 0 auto;
-  height: min(100dvh, var(--visual-viewport-height, 100dvh));
+  height: var(--visual-viewport-height, 100dvh);
 }
 .installed-app #subject-tabs {
-  padding-bottom: min(16px, env(safe-area-inset-bottom, 0px));
+  /* With a translucent status bar the top inset is inside the app.
+     Credit space already outside the viewport against the footer padding. */
+  --tab-clearance: min(16px, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(0px, calc(var(--tab-clearance) - min(var(--outside-viewport, 0px), env(safe-area-inset-top, 0px))));
 }
 .update-banner:not([hidden]) {
   flex-wrap: nowrap;

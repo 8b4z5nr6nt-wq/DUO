@@ -343,7 +343,8 @@ test("ホーム画面起動ではタブを下端に置き、柿をヘッダー�
     window.dispatchEvent(new Event("resize"));
   });
   const tabsFit = () => page.locator("#subject-tabs").evaluate((nav) => {
-    return nav.getBoundingClientRect().bottom <= visualViewport.height &&
+    return nav.getBoundingClientRect().bottom === visualViewport.height &&
+      getComputedStyle(nav).paddingBottom === "0px" &&
       Array.from(nav.querySelectorAll("a")).every((tab) => {
         const box = tab.getBoundingClientRect();
         return tab.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 1));

@@ -440,13 +440,22 @@ init();
 // to the browser and size the app to the visible area.
 function fitVisualViewport() {
   const viewport = window.visualViewport;
-  if (viewport?.scale === 1)
-    document.body.style.setProperty(
-      "--visual-viewport-height",
-      viewport.height + "px",
-    );
-  else document.body.style.removeProperty("--visual-viewport-height");
+  const style = document.body.style;
+  if (viewport?.scale !== 1) {
+    style.removeProperty("--visual-viewport-height");
+    style.removeProperty("--outside-viewport");
+    return;
+  }
+  style.setProperty("--visual-viewport-height", viewport.height + "px");
+  // Only use the device size to reduce padding on a full-width iPhone web clip.
+  // The shell itself always fits inside the visible viewport.
+  if (navigator.standalone && screen.width === innerWidth && matchMedia("(max-width: 600px) and (orientation: portrait)").matches) {
+    const outside = Math.max(0, screen.height - (viewport.height + viewport.offsetTop));
+    style.setProperty("--outside-viewport", outside + "px");
+  } else style.removeProperty("--outside-viewport");
 }
 window.visualViewport?.addEventListener("resize", fitVisualViewport);
+window.visualViewport?.addEventListener("scroll", fitVisualViewport);
+window.addEventListener("resize", fitVisualViewport);
 window.addEventListener("pageshow", fitVisualViewport);
 fitVisualViewport();
