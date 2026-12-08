@@ -212,7 +212,21 @@ export function importPlan(
       `${name}　追加 ${added}件・更新 ${updated}件・既存を保持 ${skipped}件`,
     );
   }
-  if (raw?.format === "duo-library") {
+  if (raw?.format === "subject-materials-collection") {
+    if (raw.version !== 1 || !Array.isArray(raw.materials) || !raw.materials.length)
+      throw Error("一括教材の形式とバージョンを確認してください。");
+    for (const material of raw.materials) {
+      let id;
+      if (material?.format === "duo-materials") id = "en";
+      else if (material?.format === "geography-cards") id = "geography";
+      else if (material?.format === "subject-cards" && ["ja", "history"].includes(material.subject))
+        id = material.subject;
+      else throw Error("一括教材に未対応の教材形式が含まれています。");
+      if (material.version !== 1 || Object.hasOwn(changes, courses[id].key))
+        throw Error("一括教材のバージョンと教科の重複を確認してください。");
+      accept(id, material);
+    }
+  } else if (raw?.format === "duo-library") {
     if (
       raw.version !== 1 ||
       !raw.subjects ||

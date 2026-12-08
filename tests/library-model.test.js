@@ -126,3 +126,20 @@ test("全教科バックアップは採点・日別履歴・表示・予定を�
   assert.equal(merged["subject:history"].attempts.length, 1);
   assert.equal(merged["subject:ja"].cardHistory.length, 1);
 });
+
+test("教材の一括取り込みは教科ごとに検証し、既存の評価や予定を保つ", async () => {
+  const { importPlan } = await import("../src/library-transfer.js");
+  const history = { format: "subject-cards", version: 1, subject: "history",
+    cards: [{ number: 1, question: "サンプル", answer: "例" }] };
+  const english = { format: "duo-materials", version: 1,
+    sections: [{ number: 1, sentences: [{ number: 1, en: "Sample.", ja: "例。" }] }] };
+  const batch = { format: "subject-materials-collection", version: 1, materials: [english, history] };
+  const initial = importPlan(batch, {}).changes;
+  initial["subject:history"].ratings["general:1"] = 2;
+  const updated = importPlan(batch, initial, { mode: "update" }).changes;
+  assert.deepEqual(updated["subject:history"].ratings, { "general:1": 2 });
+  assert.equal(updated.current.items.length, 1);
+  assert.equal(Object.hasOwn(updated, "library"), false);
+  assert.throws(() => importPlan({ ...batch, materials: [english, english] }, {}), /重複/);
+  assert.throws(() => importPlan({ ...batch, materials: [english, { ...history, cards: [] }] }, {}), /カード/);
+});
