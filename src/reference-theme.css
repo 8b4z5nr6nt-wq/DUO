@@ -340,6 +340,14 @@ a.ws-test,
   color: var(--ink);
   padding: 4px 9px;
 }
+.catalog-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  white-space: nowrap;
+  color: var(--accent);
+  text-decoration: none;
+}
 #catalog-filter::after {
   content: " ▾";
 }

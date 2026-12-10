@@ -256,6 +256,7 @@ test("一覧は小型端末でも本文に画面の3分の2を確保し、複数
   ]) {
     await page.setViewportSize({ width, height });
     await selectTab(page, "catalog");
+    await page.locator('a[href="#hub/catalog/en"]').click();
     const list = page.getByRole("region", { name: "教材一覧" });
     await expect
       .poll(async () =>
@@ -380,6 +381,7 @@ test("読み込み中はスマホのタブを隠し、セクション選択を�
   await expect(tabs).toBeVisible();
   await page.setViewportSize({ width: 393, height: 852 });
   await selectTab(page, "catalog");
+  await page.locator('a[href="#hub/catalog/en"]').click();
   const headings = page.locator(".catalog-group-title");
   await expect(headings).toHaveText(["英語セクション 2", "英語セクション 10"]);
   const picker = page.getByRole("combobox", { name: "セクション・分類で絞り込み" });
@@ -390,4 +392,25 @@ test("読み込み中はスマホのタブを隠し、セクション選択を�
   await expect(headings).toHaveText(["英語セクション 10"]);
   await expect(picker).toHaveValue("en/セクション 10");
   await expect(page.locator("#catalog-query")).toHaveValue("練習");
+});
+
+test("教科別一覧を切り替え、全教科検索と詳細からの戻り先を保つ", async ({ page }) => {
+  await importFile(page, english);
+  await importFile(page, { format: "subject-cards", version: 1, subject: "history",
+    cards: [{ number: 1, question: "架空の人物", answer: "人物A", category: "person" }] });
+  await selectTab(page, "catalog");
+  const rows = page.locator(".catalog-entries .ws-row");
+  await expect(rows).toHaveCount(4);
+  await expect(page.locator(".catalog-item")).toHaveCount(0);
+  await rows.filter({ hasText: "歴史総合" }).click();
+  await expect(page.locator(".catalog-item")).toHaveCount(1);
+  await page.locator(".catalog-item").click();
+  await page.locator(".detail-back").click();
+  await expect(page).toHaveURL(/#hub\/catalog\/history$/);
+  await page.locator(".catalog-back").click();
+  await page.locator("#catalog-query").fill("架空");
+  await expect(page.locator(".catalog-item")).toHaveCount(2);
+  await page.locator("#catalog-query").fill("");
+  await rows.filter({ hasText: "国語" }).click();
+  await expect(page.getByRole("link", { name: "教材を読み込む" })).toBeVisible();
 });

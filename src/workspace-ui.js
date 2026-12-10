@@ -600,7 +600,7 @@ export function createWorkspace(app, notify, versionCard) {
             };
         }
       } else if (page === "catalog") {
-        catalog(app, values, esc);
+        catalog(app, values, esc, args[0]);
       } else if (page === "read") {
         const [cid, key] = args;
         html(
