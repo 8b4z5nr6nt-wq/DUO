@@ -82,7 +82,7 @@ test("複数教科バックアップで後半に不正データがあっても�
   await page.getByRole("button", { name: "取り込み前に確認" }).click();
   await expect(page.locator("#import-summary")).not.toBeEmpty();
   await expect(page.locator("#commit-import")).toHaveCount(0);
-  await selectTab(page, "data");
+  await page.locator(".detail-back").click();
   await expect(page.locator("#lib-list a")).toHaveCount(0);
 });
 
@@ -360,4 +360,34 @@ test("ホーム画面起動ではタブを下端に置き、柿をヘッダー�
   await expect.poll(tabsFit).toBe(true);
   await selectTab(page, "home");
   await expect(page.locator(".ws-home h1")).toHaveText("ホーム");
+});
+
+test("読み込み中はスマホのタブを隠し、セクション選択を詳細から戻っても保つ", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto("/#hub/transfer");
+  const tabs = page.locator("#subject-tabs");
+  await expect(tabs).toBeHidden();
+  await page.locator("[name=text]").focus();
+  await page.setViewportSize({ width: 393, height: 490 });
+  await expect(tabs).toBeHidden();
+  const items = [10, 2].map(section => ({
+    kind: "sentence", section, number: section, en: "Example " + section, ja: "練習"
+  }));
+  await page.locator("[name=text]").fill(JSON.stringify(items));
+  await page.getByRole("button", { name: "取り込み前に確認" }).click();
+  await expect(tabs).toBeHidden();
+  await page.getByRole("button", { name: "この内容を登録" }).click();
+  await expect(tabs).toBeVisible();
+  await page.setViewportSize({ width: 393, height: 852 });
+  await selectTab(page, "catalog");
+  const headings = page.locator(".catalog-group-title");
+  await expect(headings).toHaveText(["英語セクション 2", "英語セクション 10"]);
+  const picker = page.getByRole("combobox", { name: "セクション・分類で絞り込み" });
+  await picker.selectOption({ label: "英語 · セクション 10" });
+  await page.locator("#catalog-query").fill("練習");
+  await page.locator(".catalog-item").click();
+  await page.goBack();
+  await expect(headings).toHaveText(["英語セクション 10"]);
+  await expect(picker).toHaveValue("en/セクション 10");
+  await expect(page.locator("#catalog-query")).toHaveValue("練習");
 });

@@ -6,6 +6,7 @@ import {
   answer,
   routeFor,
 } from "./library-model.js";
+import { cardCategory, historyCategories, subjects } from "./card-model.js";
 import { sentenceWords, wordInSentence } from "./study-tools.js";
 
 const normalize = (value) =>
@@ -35,19 +36,42 @@ const extraText = (item) =>
     .filter(Boolean)
     .join(" ");
 
+function groupName(cid, item) {
+  if (cid === "history") return historyCategories[cardCategory(item)];
+  if (cid === "ja") return subjects.ja.decks[item.deck];
+  return item.section ? "セクション " + item.section : "セクション未指定";
+}
+const courseOrder = Object.keys(courses);
+const groupOrder = new Intl.Collator("ja", { numeric: true });
+
 export function createCatalog() {
-  const view = { query: "", course: "all", type: "all", page: 0, scroll: 0 };
+  const view = {
+    query: "",
+    course: "all",
+    type: "all",
+    group: "",
+    page: 0,
+    scroll: 0,
+  };
   return function catalog(app, snapshot, esc) {
     const items = Object.entries(courses).flatMap(([cid, course]) =>
       courseItems(snapshot[course.key]).map((item) => ({
         cid,
         item,
+        group: groupName(cid, item),
         terms: normalize(
           [item.number, question(item), answer(item), extraText(item)].join(
             " ",
           ),
         ),
       })),
+    );
+    items.sort(
+      (a, b) =>
+        courseOrder.indexOf(a.cid) - courseOrder.indexOf(b.cid) ||
+        groupOrder.compare(a.group, b.group) ||
+        itemType(a.item).localeCompare(itemType(b.item)) ||
+        a.item.number - b.item.number,
     );
     const wordsBySentence = new Map();
     for (const { cid, item } of items) {
@@ -67,13 +91,29 @@ export function createCatalog() {
         .join(
           "",
         )}</select></label><h2>教科別検索</h2><nav aria-label="教科別の検索ツール"><a href="#search">英語・セクション検索</a><a href="#subject/geography/search">地理・セクション検索</a><a href="#subject/history/search">歴史・分類検索</a></nav></dialog>
-      <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0"><div class="catalog-entries"></div><div class="catalog-pages"><button data-page="-1">前へ</button><span></span><button data-page="1">次へ</button></div></div></div>`;
+      <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0"><label class="catalog-group-picker">表示範囲<select id="catalog-group" aria-label="セクション・分類で絞り込み"></select></label><div class="catalog-entries"></div><div class="catalog-pages"><button data-page="-1">前へ</button><span></span><button data-page="1">次へ</button></div></div></div>`;
     const get = (s) => app.querySelector(s),
       list = get(".catalog-list"),
       pager = get(".catalog-pages");
-    get("select").value = view.course;
+    get(".catalog-options select").value = view.course;
     const options = get(".catalog-options");
     get("#catalog-filter").onclick = () => options.showModal();
+    const groupSelect = get("#catalog-group");
+    function syncGroups() {
+      const groups = new Map();
+      for (const { cid, item, group } of items) {
+        if (view.course !== "all" && view.course !== cid) continue;
+        if (view.type !== "all" && view.type !== itemType(item)) continue;
+        groups.set(cid + "/" + group, courses[cid].name + " · " + group);
+      }
+      if (!groups.has(view.group)) view.group = "";
+      groupSelect.replaceChildren(new Option("すべてのセクション・分類", ""));
+      for (const [key, label] of groups)
+        groupSelect.add(new Option(label, key));
+      groupSelect.value = view.group;
+      groupSelect.parentElement.hidden = groups.size < 2;
+    }
+    syncGroups();
     function show(reset = false) {
       if (reset) {
         view.page = 0;
@@ -81,9 +121,10 @@ export function createCatalog() {
       }
       const q = normalize(view.query);
       const matches = items.filter(
-        ({ cid, item, terms }) =>
+        ({ cid, item, group, terms }) =>
           (view.course === "all" || cid === view.course) &&
           (view.type === "all" || itemType(item) === view.type) &&
+          (!view.group || view.group === cid + "/" + group) &&
           terms.includes(q),
       );
       const pages = Math.max(1, Math.ceil(matches.length / 50));
@@ -106,13 +147,20 @@ export function createCatalog() {
         "aria-label",
         "教科で絞り込み：" + (courses[view.course]?.name || "全教科"),
       );
+      const pageItems = matches.slice(view.page * 50, (view.page + 1) * 50);
       get(".catalog-entries").innerHTML =
-        matches
-          .slice(view.page * 50, view.page * 50 + 50)
-          .map(
-            ({ cid, item }) =>
-              `<a class="catalog-item" href="${itemURL(cid, item)}"><small>${String(item.number).padStart(3, "0")}</small><div><strong>${esc(question(item))}</strong><p>${esc(answer(item))}</p>${item.kind === "sentence" ? (wordsBySentence.get(cid + ":" + item.number) || []).map((word) => `<em class="catalog-token">${esc(word)}</em>`).join("") : ""}<span>${courses[cid].name}${item.section ? " · §" + item.section : ""}</span></div><i aria-hidden="true">›</i></a>`,
-          )
+        pageItems
+          .map(({ cid, item, group }, index) => {
+            const previous = pageItems[index - 1];
+            const heading =
+              !previous || previous.cid !== cid || previous.group !== group
+                ? `<h2 class="catalog-group-title"><small>${courses[cid].name}</small>${esc(group)}</h2>`
+                : "";
+            return (
+              heading +
+              `<a class="catalog-item" href="${itemURL(cid, item)}"><small>${String(item.number).padStart(3, "0")}</small><div><strong>${esc(question(item))}</strong><p>${esc(answer(item))}</p>${item.kind === "sentence" ? (wordsBySentence.get(cid + ":" + item.number) || []).map((word) => `<em class="catalog-token">${esc(word)}</em>`).join("") : ""}</div><i aria-hidden="true">›</i></a>`
+            );
+          })
           .join("") ||
         (items.length
           ? "<p>一致する教材がありません。検索語か絞り込みを変更してください。</p>"
@@ -129,13 +177,19 @@ export function createCatalog() {
       view.query = e.target.value;
       show(true);
     };
-    get("select").onchange = (e) => {
+    get(".catalog-options select").onchange = (e) => {
       view.course = e.target.value;
+      syncGroups();
       show(true);
     };
     get("#catalog-type").onclick = () => {
       const current = types.findIndex(([id]) => id === view.type);
       view.type = types[(current + 1) % types.length][0];
+      syncGroups();
+      show(true);
+    };
+    groupSelect.onchange = () => {
+      view.group = groupSelect.value;
       show(true);
     };
     for (const b of pager.querySelectorAll("button"))

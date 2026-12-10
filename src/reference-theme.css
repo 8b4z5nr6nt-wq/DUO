@@ -383,6 +383,44 @@ a.ws-test,
   overflow: auto;
   overscroll-behavior: contain;
 }
+#app .catalog-group-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  margin: 0;
+  font-size: var(--caption);
+  color: var(--muted);
+}
+#app .catalog-group-picker[hidden] {
+  display: none;
+}
+.catalog-group-picker select {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control);
+}
+#app .catalog-group-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap);
+  margin: var(--gap) 0 0;
+  padding: var(--unit) 0;
+  font-size: var(--body);
+}
+.catalog-group-title small {
+  color: var(--muted);
+  font-size: var(--caption);
+  font-weight: var(--medium);
+}
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
+  #app[data-screen="hub-transfer"] ~ #subject-tabs,
+  #app[data-screen="data"]:has(textarea:focus, input[type="file"]:focus) ~ #subject-tabs {
+    display: none;
+  }
+  body > #app[data-screen="hub-transfer"] {
+    padding-bottom: max(var(--gap), env(safe-area-inset-bottom, 0px));
+  }
+}
 .catalog-item {
   min-height: 64px;
   display: grid;
