@@ -136,3 +136,31 @@ test("番号指定と一覧選択を切り替え、通常の検索は詳細を�
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),
   ).toBeTruthy();
 });
+
+test("個別選択の後も種類を変更でき、全角の範囲と件数が実際の出題に一致する", async ({page}) => {
+  await demo(page);
+  await choose(page);
+  await pick(page, "例文 1").check();
+  await confirm(page).click();
+  const kind = value => page.locator(`[data-field="kind"][data-value="${value}"]`);
+  await kind("word").click();
+  await expect(kind("word")).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator("#target-count")).toContainText("対象 2 問");
+  await sheet(page,"range-sheet");
+  await expect(page.getByLabel("例文番号",{exact:true})).toBeHidden();
+  await page.getByLabel("セクション",{exact:true}).fill("１～２");
+  await page.getByLabel("単語番号",{exact:true}).fill("２");
+  await expect(page.locator("#range-feedback")).toContainText("対象 1 問");
+  await closeSheet(page);
+  await kind("all").click();
+  await expect(page.locator("#target-count")).toContainText("対象 1 問");
+  await kind("sentence").click();
+  await expect(page.locator("#target-count")).toContainText("対象 2 問");
+  await expect(page.locator("#range-summary")).not.toContainText("単語");
+  await kind("word").click();
+  await page.reload();
+  await expect(kind("word")).toHaveAttribute("aria-pressed","true");
+  await page.getByRole("button",{name:"学習を開始",exact:true}).click();
+  await expect(page.locator(".study-position")).toContainText("単語 2");
+  expect((await stored(page)).activeStudy.ids).toEqual(["word:2"]);
+});

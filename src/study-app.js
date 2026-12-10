@@ -31,6 +31,7 @@ import {
   judge,
   nextRecord,
   selectItems,
+  activeSelection,
   shuffle,
   parseCSV,
   validateItems,
@@ -171,6 +172,7 @@ export function createStudyApp(
   let rangeDraft = null;
   let rangeBrowse = { kind: "sentence", section: null, query: "" };
   let options = { ...defaultOptions };
+  let pendingSetupSave = Promise.resolve();
   async function commit(change) {
     if (busy) {
       notify("保存中です。少し待ってから操作してください。");
@@ -353,6 +355,7 @@ export function createStudyApp(
     return {
       ...opts,
       kind: p.kind || "sentence",
+      testKind: geography ? null : p.kind || "sentence",
       sections: "",
       selectedIds: null,
       sentences: p.kind === "word" ? "" : p.start + "-" + p.end,
@@ -382,7 +385,7 @@ export function createStudyApp(
           )
           .join("")}</select></label>`;
   }
-  function setup(presetId) {
+  function setup(presetId, persistRange = false) {
     const preset = testPresets.find((p) => p.id === presetId);
     if (preset) {
       options = applyTest(options, preset.id);
@@ -437,12 +440,13 @@ export function createStudyApp(
           )}</div></div>
           <button type="button" class="setting-row" data-open-sheet="options-sheet"><strong>詳細設定</strong><span id="timing-summary"></span><i aria-hidden="true">›</i></button>
         </section>
-        ${sheet("range-sheet", "学習範囲", `<button type="button" id="clear-range">全範囲に戻す</button>${scheduleField()}<label>セクション<input name="sections" placeholder="例: 1-5,8"></label><div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div><button type="button" id="choose-range">一覧から個別に選択</button>`)}
+        ${sheet("range-sheet", "学習範囲", `<button type="button" id="clear-range">全範囲に戻す</button>${scheduleField()}<label>セクション<input name="sections" placeholder="例: 1-5,8"></label><div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div><p id="range-feedback" class="muted" role="status"></p><button type="button" id="choose-range">一覧から個別に選択</button>`)}
         ${sheet("options-sheet", "詳細設定", `<fieldset><legend>タイマー・ヒント</legend>${timingFields(state.settings)}</fieldset><label>回答方法<select name="answerMode" aria-label="回答方法"><option value="text">タイピング</option><option value="scribble">手書き（Apple Pencil）・スクリブル自動採点</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">筆跡を保存（Apple Pencil・指／自己採点）</option></select></label><details><summary>回答方法のヘルプ</summary><p>4択には異なる答えが4件以上必要です。スクリブルは文字を自動採点し、筆跡保存は正解と見比べて自己採点します。</p></details><details><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>`)}
         <div class="study-startbar"><p id="target-count" aria-live="polite"></p><button class="primary" type="submit">${study ? "今の学習を終了して新しく開始" : "学習を開始"}</button></div>
       </form>`;
     bindSheets($("#setup-form"));
     $("#reset-study").onclick = async () => {
+      await pendingSetupSave;
       if (
         await commit((s) => {
           s.settings = structuredClone(defaults);
@@ -458,10 +462,11 @@ export function createStudyApp(
       }
     };
     const form = $("#setup-form");
-    let pendingSave = Promise.resolve();
     for (const [k, v] of Object.entries(options))
       if (form.elements[k]) form.elements[k].value = v;
     function syncChoices() {
+      form.elements.sentences.closest("label").hidden = form.elements.kind.value === "word";
+      form.elements.words.closest("label").hidden = form.elements.kind.value === "sentence";
       const mode = form.elements.answerMode.value;
       for (const tile of form.querySelectorAll("[data-format]")) {
         const typing = ["scribble", "handwriting", "text"].includes(mode);
@@ -567,19 +572,20 @@ export function createStudyApp(
           );
         const available = read();
         const n = available.length;
-        const ids = options.selectedIds && new Set(options.selectedIds);
+        const activeIds = activeSelection(options);
+        const ids = activeIds && new Set(activeIds);
         const chosen = ids && state.items.filter((i) => ids.has(identity(i)));
         const schedule = form.elements.scheduleRange;
+        const sourceKind = options.testKind || options.kind;
         const preset =
           schedule &&
           testPresets.find(
             (p) =>
-              (p.kind || "sentence") === options.kind &&
+              (p.kind || "sentence") === sourceKind &&
               !options.sections &&
-              !options.selectedIds &&
-              (options.kind === "word" ? options.words : options.sentences) ===
-                p.start + "-" + p.end &&
-              !(options.kind === "word" ? options.sentences : options.words),
+              !ids &&
+              (sourceKind === "word" ? options.words : options.sentences) ===
+                p.start + "-" + p.end,
           );
         if (schedule) schedule.value = preset?.id || "";
         const registered =
@@ -590,26 +596,33 @@ export function createStudyApp(
               i.number >= preset.start &&
               i.number <= preset.end,
           ).length;
+        const spans = [
+          ["セクション", options.sections],
+          [labels.sentence, (options.kind !== "word" || options.testKind === "sentence") && options.sentences],
+          [labels.word, (options.kind !== "sentence" || options.testKind === "word") && options.words],
+        ].filter(([, value]) => value);
         $("#range-summary").textContent = preset
           ? `${preset.label}：${labels[preset.kind || "sentence"]}${preset.start}〜${preset.end}（予定${preset.end - preset.start + 1}問・登録済み${registered}問）。`
           : chosen
             ? `一覧から ${chosen.length} 問選択（${labels.sentence} ${chosen.filter((i) => i.kind === "sentence").length} / ${labels.word} ${chosen.filter((i) => i.kind === "word").length}）。`
-            : [options.sections, options.sentences, options.words].some(Boolean)
-              ? [
-                  ["セクション", options.sections],
-                  [labels.sentence, options.sentences],
-                  [labels.word, options.words],
-                ]
-                  .filter(([, v]) => v)
-                  .map(([k, v]) => k + " " + v)
-                  .join(" · ")
+            : spans.length
+              ? spans.map(([label, range]) => label + " " + range).join(" · ")
               : "全範囲";
+        if (options.testKind && options.kind !== options.testKind) {
+          $("#range-summary").textContent += options.kind === "all"
+            ? " 対応する例文と単語"
+            : ` 範囲内の${labels[options.testKind]}に対応する${labels[options.kind]}`;
+        }
         $("#target-count").textContent =
           `対象 ${n} 問${Number(options.count) && Number(options.count) < n ? ` · 出題 ${Number(options.count)}問` : ""}`;
-        if (!n)
-          $("#target-count").textContent += state.items.length
-            ? " · 条件を変更してください"
-            : " · 教材を登録してください";
+        if (!n) {
+          const linkedMode = options.testKind && options.kind !== "all" && options.kind !== options.testKind;
+          $("#target-count").textContent += !state.items.length
+            ? " · 教材を登録してください"
+            : linkedMode && options.filter === "all" && !options.sections
+              ? ` · 対応する${labels[options.kind]}がありません。範囲か種類を変更してください`
+              : " · 条件を変更してください";
+        }
         const missingChoices =
           options.answerMode === "choice" &&
           !canOfferChoices(
@@ -621,43 +634,53 @@ export function createStudyApp(
         if (missingChoices)
           $("#target-count").textContent += " · 4択には異なる答えが4件必要です";
         form.querySelector('[type="submit"]').disabled = !n || missingChoices;
+        $("#range-feedback").textContent = $("#target-count").textContent;
         syncChoices();
+        return true;
       } catch (e) {
+        $("#range-feedback").textContent = e.message;
+        $("#range-summary").textContent = "範囲を確認してください";
         $("#target-count").textContent = e.message;
         form.querySelector('[type="submit"]').disabled = true;
       }
     };
-    const saveSetup = async () => {
-      read();
+    const saveSetup = () => {
       const saved = {
         ...readTiming(form, state.settings),
         answerMode: options.answerMode,
         studyOptions: { ...options },
       };
       validateSettings(saved);
-      return commit((s) => {
+      pendingSetupSave = pendingSetupSave.then(() => commit((s) => {
         s.settings = saved;
+      })).catch((error) => {
+        notify(error.message);
+        return false;
       });
+      return pendingSetupSave;
     };
     form.addEventListener("input", (event) => {
       syncChoices();
       if (event.target.name === "scheduleRange") {
         options = applyTest(options, event.target.value);
+        if (!geography) options.kind = form.elements.kind.value;
         for (const field of ["kind", "sections", "sentences", "words"])
           form.elements[field].value = options[field];
       }
-      if (["sections", "sentences", "words"].includes(event.target.name))
-        options.selectedIds = null;
-      update();
-      pendingSave = pendingSave.then(saveSetup).catch((e) => {
-        notify(e.message);
-        return false;
-      });
+      const field = event.target.name;
+      if (["sections", "sentences", "words"].includes(field)) options.selectedIds = null;
+      if (options.testKind && ["sentences", "words"].includes(field)) {
+        const sourceField = options.testKind === "sentence" ? "sentences" : "words";
+        if (sourceField !== field) form.elements[sourceField].value = "";
+        options.testKind = null;
+      }
+      if (update()) {
+        try { saveSetup(); } catch (e) { notify(e.message); }
+      }
     });
     $("#choose-range").onclick = async () => {
       try {
-        await pendingSave;
-        if (!(await saveSetup())) return;
+        if (!update() || !(await saveSetup())) return;
         $("#range-sheet").close();
         rangeDraft = null;
         location.replace(href("pick-range"));
@@ -666,18 +689,18 @@ export function createStudyApp(
       }
     };
     $("#clear-range").onclick = async () => {
-      await pendingSave;
+      options.testKind = null;
       options.selectedIds = null;
       for (const field of ["sections", "sentences", "words"])
         form.elements[field].value = "";
       try {
-        if (await saveSetup()) update();
+        if (update()) await saveSetup();
       } catch (e) {
         notify(e.message);
       }
     };
     update();
-    if (preset) pendingSave = saveSetup().catch((e) => notify(e.message));
+    if (preset || persistRange) saveSetup();
     bindResume();
     let starting = false;
     form.onsubmit = async (e) => {
@@ -685,7 +708,7 @@ export function createStudyApp(
       if (starting) return;
       starting = true;
       try {
-        await pendingSave;
+        await pendingSetupSave;
         await startStudy(read(), {
           ...readTiming(form, state.settings),
           answerMode: options.answerMode,
@@ -1604,8 +1627,8 @@ export function createStudyApp(
     if (!rangeDraft) {
       const registered = new Set(state.items.map(identity));
       const previous =
-        options.selectedIds ??
-        ([options.sections, options.sentences, options.words].some(Boolean)
+        activeSelection(options) ??
+        ([options.sections, options.testKind, options.kind !== "word" && options.sentences, options.kind !== "sentence" && options.words].some(Boolean)
           ? selectItems(state, { ...options, filter: "all" }).map(identity)
           : []);
       rangeDraft = new Set(previous.filter((id) => registered.has(id)));
@@ -1680,7 +1703,7 @@ export function createStudyApp(
           ].some((v) => String(v).normalize("NFKC").toLowerCase().includes(q)),
       );
       sections = [
-        ...new Set((q ? matches : state.items).map((i) => i.section)),
+        ...new Set((q || picking ? matches : state.items).map((i) => i.section)),
       ].sort((a, b) => a - b);
       if (!sections.includes(view.section)) view.section = sections[0] ?? null;
       const index = sections.indexOf(view.section);
@@ -1854,6 +1877,7 @@ export function createStudyApp(
         const chosenOptions = {
           ...options,
           selectedIds,
+          testKind: null,
           kind: kinds.size === 2 ? "all" : [...kinds][0],
           sections: "",
           sentences: "",
@@ -2529,6 +2553,7 @@ export function createStudyApp(
         filter: "all",
         count: "",
         sections: "",
+        testKind: geography ? null : kind,
         sentences: kind === "sentence" ? from + "-" + to : "",
         words: kind === "word" ? from + "-" + to : "",
         selectedIds: null,
@@ -2541,7 +2566,7 @@ export function createStudyApp(
         "",
         href("setup"),
       );
-      setup();
+      setup(undefined, true);
     },
     setup,
     daily,

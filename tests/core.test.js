@@ -50,6 +50,8 @@ test("番号範囲・部分登録・種類と方向別絞り込み", () => {
   const s = emptyState();
   s.items = structuredClone(demoItems);
   assert.deepEqual([...parseRange("1-3,5")], [1, 2, 3, 5]);
+  assert.deepEqual([...parseRange("１〜３、５")], [1, 2, 3, 5]);
+  assert.throws(() => parseRange("9007199254740992"));
   assert.throws(() => parseRange("3-1"));
   assert.throws(() => parseRange("abc"));
   const o = {
@@ -249,4 +251,17 @@ test("相違範囲を表示し、挿入・削除・Unicodeを区別する", asyn
   assert.equal(difference("cat", "cart").answer.changed, "");
   assert.equal(difference("月の畑", "月の庭").expected.changed, "庭");
   assert.equal(difference("🦋a", "🦋b").answer.prefix, "🦋");
+});
+
+test("単語番号を指定したテストは各単語の出典から例文を重複なく選ぶ", () => {
+  const state = emptyState();
+  state.items = [
+    {kind: "sentence", number: 2}, {kind: "sentence", number: 3},
+    {kind: "word", number: 20, sentenceNumber: 2},
+    {kind: "word", number: 21, sentenceNumber: 2},
+    {kind: "word", number: 22}, {kind: "word", number: 23, sentenceNumber: 3},
+  ];
+  const options = {testKind: "word", words: "20-22"};
+  assert.deepEqual(selectItems(state, {...options, kind: "sentence"}).map(identity), ["sentence:2"]);
+  assert.deepEqual(selectItems(state, {...options, kind: "all"}).map(identity), ["sentence:2", "word:20", "word:21", "word:22"]);
 });

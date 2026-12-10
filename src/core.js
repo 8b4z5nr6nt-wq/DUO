@@ -86,6 +86,7 @@ export function nextRecord(previous, rating, intervals, now = Date.now()) {
   };
 }
 export function parseRange(value) {
+  value = value.normalize("NFKC").replace(/[〜~–—−ー]/g, "-").replace(/、/g, ",");
   if (!value.trim()) return null;
   const set = new Set();
   for (const part of value.split(",")) {
@@ -93,9 +94,10 @@ export function parseRange(value) {
     if (!m) throw Error("範囲は「1-5,8」の形式で指定してください。");
     const lo = +m[1],
       hi = +(m[2] || m[1]);
-    if (lo < 1 || hi < lo || hi - lo > 10000)
+    if (!Number.isSafeInteger(lo) || !Number.isSafeInteger(hi) || lo < 1 || hi < lo || hi - lo >= 10000)
       throw Error("範囲は1以上、昇順で10000件以内にしてください。");
     for (let n = lo; n <= hi; n++) set.add(n);
+    if (set.size > 10000) throw Error("範囲は10000件以内にしてください。");
   }
   return set;
 }
@@ -117,18 +119,36 @@ function selectionSet(ids) {
     throw Error("選択した学習範囲に重複があります。");
   return selected;
 }
+// A selection made in one mode stays available when the user returns to it.
+export function activeSelection({ selectedIds, kind }) {
+  if (!selectedIds?.length || kind === "all") return selectedIds;
+  const matching = selectedIds.filter((id) => id.startsWith(kind + ":"));
+  return matching.length ? matching : null;
+}
 export function selectItems(state, options) {
-  const sections = parseRange(options.sections || ""),
-    sentences = parseRange(options.sentences || ""),
-    words = parseRange(options.words || ""),
-    selected = selectionSet(options.selectedIds);
+  const sections = parseRange(options.sections || "");
+  const explicit = selectionSet(options.selectedIds);
+  const selected = activeSelection(options) == null ? null : explicit;
+  const testKind = !explicit && options.testKind;
+  const sentences = (testKind === "sentence" || options.kind !== "word") && parseRange(options.sentences || "");
+  const words = (testKind === "word" || options.kind !== "sentence") && parseRange(options.words || "");
+  const testRange = testKind === "sentence" ? sentences : testKind === "word" && words;
+  const parents = testRange && testKind === "word" && options.kind !== "word"
+    ? new Set(state.items.filter(i => i.kind === "word" && words.has(i.number)).map(i => i.sentenceNumber))
+    : null;
   return state.items
     .filter((item) => {
       if (selected && !selected.has(identity(item))) return false;
       if (options.kind !== "all" && item.kind !== options.kind) return false;
       if (sections && !sections.has(item.section)) return false;
-      const range = item.kind === "sentence" ? sentences : words;
-      if (range && !range.has(item.number)) return false;
+      if (testRange && item.kind !== testKind) {
+        const linked = item.kind === "word" ? testRange.has(item.sentenceNumber) : parents.has(item.number);
+        if (!linked) return false;
+      } else {
+        const range = item.kind === "sentence" ? sentences : words;
+        if (range && !range.has(item.number)) return false;
+        if (!selected && options.kind === "all" && (sentences || words) && !range) return false;
+      }
       const record = state.records[key(item, options.direction)];
       if (options.filter === "weak" && (!record || record.rating === 2))
         return false;
