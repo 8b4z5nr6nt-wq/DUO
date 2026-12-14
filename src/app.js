@@ -305,8 +305,9 @@ async function render() {
     }
   }
   if (previous && previous !== location.hash && !reducesMotion()) {
-    const from = tabRoutes.indexOf(oldTab);
-    const to = tabRoutes.indexOf(currentTab);
+    const order = Array.from(tabs.querySelectorAll("a"), (tab) => tab.dataset.tab);
+    const from = order.indexOf(oldTab);
+    const to = order.indexOf(currentTab);
     const direction = from >= 0 && to >= 0 ? Math.sign(to - from) : 0;
     const offset = direction ? `translateX(${direction * 9}px)` : "translateY(6px)";
     routeAnimation = main.animate(
