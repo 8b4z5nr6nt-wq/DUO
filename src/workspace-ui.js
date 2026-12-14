@@ -1,3 +1,4 @@
+import { illustration } from "./illustrations.js";
 import { createCatalog, readingDetail } from "./catalog.js";
 import { icon } from "./interface-icons.js";
 import { day, identity } from "./core.js";
@@ -23,7 +24,7 @@ import { baseState, importPlan, exportLibrary } from "./library-transfer.js";
 import { prepareImport } from "./materials.js";
 import { ring, weekActivity, weekBars } from "./study-overview.js";
 
-const courseIcon = { en: "book", geography: "globe", history: "history", ja: "text" };
+const pageScene = { history: "historyChart", data: "data", settings: "settings" };
 const keys = ["library", ...Object.values(courses).map((c) => c.key)];
 const sections = {
   home: "ホーム",
@@ -59,7 +60,7 @@ const esc = (v) =>
       ],
   );
 const link = (url, label, extra = "", symbol = "") =>
-  `<a class="ws-row" href="${esc(url)}"><strong>${symbol ? `<b class="course-symbol" aria-hidden="true">${icon(symbol)}</b>` : ""}${esc(label)}</strong><span>${esc(extra)}</span><i aria-hidden="true">›</i></a>`;
+  `<a class="ws-row" href="${esc(url)}"><strong>${symbol ? `<b class="course-symbol" aria-hidden="true">${illustration(symbol) || icon(symbol)}</b>` : ""}${esc(label)}</strong><span>${esc(extra)}</span><i aria-hidden="true">›</i></a>`;
 const primary = (url, label) =>
   `<a class="button primary ws-primary" href="${esc(url)}">${esc(label)} <i aria-hidden="true">→</i></a>`;
 function back(url, label) {
@@ -240,7 +241,7 @@ export function createWorkspace(app, notify, versionCard) {
       applyDisplay(meta);
       app.removeAttribute("aria-busy");
       const lead = (title = sections[page], trail = "") =>
-        `<div class="ws-heading">${trail}<h1 tabindex="-1">${esc(title)}</h1></div>`;
+        `<div class="ws-heading">${trail}<h1 tabindex="-1">${esc(title)}</h1>${illustration(pageScene[page])}</div>`;
       const html = (body) => {
         app.innerHTML = `<div class="workspace ws-${page}">${body}</div>`;
       };
@@ -336,7 +337,7 @@ export function createWorkspace(app, notify, versionCard) {
           month: "long", day: "numeric", weekday: "short",
         }).format(new Date());
         const subjects = subjectOptions.map(([cid, name]) =>
-          `<a href="${href("catalog", cid)}">${icon(courseIcon[cid])}<strong>${esc(name)}</strong><small>${courseItems(stateOf(values, cid)).length}問</small></a>`
+          `<a href="${href("catalog", cid)}">${illustration(cid)}<strong>${esc(name)}</strong><small>${courseItems(stateOf(values, cid)).length}問</small></a>`
         ).join("");
         html(`
           <div class="ws-heading"><h1>ホーム</h1><time datetime="${todayDate}">${dateLabel}</time></div>
@@ -379,7 +380,7 @@ export function createWorkspace(app, notify, versionCard) {
                     routeFor(id, id === "ja" ? "" : "setup").replace(/\/$/, ""),
                     name,
                     courseItems(stateOf(values, id)).length + "問",
-                    courseIcon[id],
+                    id,
                   ),
                 )
                 .join(""),

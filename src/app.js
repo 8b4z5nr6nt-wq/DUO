@@ -221,6 +221,7 @@ async function render() {
   tabs.hidden = ["learn", "quick", "resume", "pick-range"].includes(screen);
   const japanese = useSubjectCards && !history;
   const tabRoutes = Object.keys(tabDestinations);
+  const oldTab = tabs.querySelector("[aria-current]")?.dataset.tab;
   const search = document.querySelector("#header-search");
   search.hidden = tabs.hidden || japanese || isWorkspace || !subjectName;
   search.href = isWorkspace
@@ -303,11 +304,16 @@ async function render() {
       h.focus({ preventScroll: true });
     }
   }
-  if (!reducesMotion())
-    routeAnimation = main.animate([{ opacity: 0.78 }, { opacity: 1 }], {
-      duration: 170,
-      easing: "ease-out",
-    });
+  if (previous && previous !== location.hash && !reducesMotion()) {
+    const from = tabRoutes.indexOf(oldTab);
+    const to = tabRoutes.indexOf(currentTab);
+    const direction = from >= 0 && to >= 0 ? Math.sign(to - from) : 0;
+    const offset = direction ? `translateX(${direction * 9}px)` : "translateY(6px)";
+    routeAnimation = main.animate(
+      [{ opacity: 0.7, transform: offset }, { opacity: 1, transform: "none" }],
+      { duration: 185, easing: "cubic-bezier(.2,.75,.25,1)" },
+    );
+  }
 }
 document.querySelector("#notice-close").onclick = () => notify("");
 window.addEventListener("hashchange", () => {

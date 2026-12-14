@@ -1,3 +1,4 @@
+import { illustration } from "./illustrations.js";
 import {
   courses,
   courseItems,
@@ -63,7 +64,7 @@ export function createCatalog() {
     const directory = entries
       .map(([id, subject]) => {
         const count = courseItems(snapshot[subject.key]).length;
-        return `<a class="ws-row" href="#hub/catalog/${id}"><strong>${subject.name}</strong><span>${count}件</span><i aria-hidden="true">›</i></a>`;
+        return `<a class="ws-row" href="#hub/catalog/${id}"><strong>${illustration(id)}${subject.name}</strong><span>${count}件</span><i aria-hidden="true">›</i></a>`;
       })
       .join("");
     const items = entries
