@@ -1,4 +1,5 @@
 const paths = {
+  search: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
   display: '<path d="M20 14a8 8 0 0 1-10-10 8.5 8.5 0 1 0 10 10z"/>',
   controls:
     '<path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/>',

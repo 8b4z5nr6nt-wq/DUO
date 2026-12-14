@@ -46,13 +46,13 @@ const groupOrder = new Intl.Collator("ja", { numeric: true });
 
 export function createCatalog() {
   const views = new Map();
-  return function catalog(app, snapshot, esc, requestedCourse) {
+  return function catalog(app, snapshot, esc, requestedCourse, homeQuery) {
     const course = Object.hasOwn(courses, requestedCourse)
       ? requestedCourse
       : "all";
-    if (!views.has(course))
+    if (!views.has(course) || (course === "all" && homeQuery !== undefined))
       views.set(course, {
-        query: "",
+        query: homeQuery ?? "",
         type: "all",
         group: "",
         page: 0,

@@ -23,6 +23,7 @@ import { baseState, importPlan, exportLibrary } from "./library-transfer.js";
 import { prepareImport } from "./materials.js";
 import { ring, weekActivity, weekBars } from "./study-overview.js";
 
+const courseIcon = { en: "book", geography: "globe", history: "history", ja: "text" };
 const keys = ["library", ...Object.values(courses).map((c) => c.key)];
 const sections = {
   home: "ホーム",
@@ -158,6 +159,7 @@ export function createWorkspace(app, notify, versionCard) {
     );
   });
   const catalog = createCatalog();
+  let homeQuery;
   let serial = 0;
   const filters = {
     history: "all",
@@ -329,14 +331,43 @@ export function createWorkspace(app, notify, versionCard) {
         const t = [next("weekly"), next("proficiency"), next("regular")]
           .filter(Boolean)
           .sort((a, b) => a.date.localeCompare(b.date))[0];
-        html(
-          `<div class="ws-heading"><h1>ホーム</h1></div>` +
-            `<section class="ws-today"><div><h2>今日の目標</h2><div class="ws-total">${today}<small> / ${meta.goal} 問</small></div><p>${today >= meta.goal ? "今日の目標を達成しました" : id ? `目標まであと ${meta.goal - today} 問` : "最初の教材を読み込んで学習を始めましょう"}</p></div>${ring(Math.min(100, (100 * today) / meta.goal), Math.min(100, Math.round((100 * today) / meta.goal)) + "%", "今日の目標達成率")}</section>
-        ${primary(id ? routeFor(id, running ? "resume" : "quick") : href("transfer"), running ? courses[id].name + "の続きを再開" : id ? courses[id].name + (log.length ? "を前回の設定で学習" : "の学習を開始") : "教材を読み込む")}
-        ${id ? link(href("study"), "新しく学習", "教科・範囲を選ぶ", "book") : ""}
-        ${ready.length ? rows("復習", ready.map(([cid, n]) => link(routeFor(cid, "review"), courses[cid].name, n + "問", "review")).join("")) : ""}
-        ${rows("学習予定", (t ? link(href("test", t.id), t.title, t.date) : "") + link(href("calendar"), "予定表を開く", "", "calendar"))}`,
-        );
+        const progress = Math.min(100, Math.round(100 * today / meta.goal));
+        const dateLabel = new Intl.DateTimeFormat("ja-JP", {
+          month: "long", day: "numeric", weekday: "short",
+        }).format(new Date());
+        const subjects = subjectOptions.map(([cid, name]) =>
+          `<a href="${href("catalog", cid)}">${icon(courseIcon[cid])}<strong>${esc(name)}</strong><small>${courseItems(stateOf(values, cid)).length}問</small></a>`
+        ).join("");
+        html(`
+          <div class="ws-heading"><h1>ホーム</h1><time datetime="${todayDate}">${dateLabel}</time></div>
+          <section class="ws-today">
+            <h2>今日の目標</h2>
+            <div class="ws-total">${today}<small> / ${meta.goal} 問</small></div>
+            <div class="daily-meter"><progress aria-label="今日の目標達成率" value="${progress}" max="100"></progress>${progress}%</div>
+            <p>${today >= meta.goal ? "今日の目標を達成しました" : id ? `目標まであと ${meta.goal - today} 問` : "教材を追加して始めましょう"}</p>
+          </section>
+          <div class="home-actions">
+            ${primary(id ? routeFor(id, running ? "resume" : "quick") : href("transfer"), running ? courses[id].name + "の続きを再開" : id ? courses[id].name + (log.length ? "を前回の設定で学習" : "の学習を開始") : "教材を読み込む")}
+            ${id ? link(href("study"), "新しく学習", "教科・範囲を選ぶ", "book") : ""}
+          </div>
+          <section class="bookshelf">
+            <h2>教科別の教材</h2>
+            <form class="home-search" role="search">
+              ${icon("search")}
+              <input type="search" aria-label="全教科を検索" placeholder="全教科を検索" enterkeyhint="search">
+              <button type="submit">検索</button>
+            </form>
+            <div class="subject-books">${subjects}</div>
+          </section>
+          <div class="home-agenda">
+            ${ready.length ? rows("復習", ready.map(([cid, n]) => link(routeFor(cid, "review"), courses[cid].name, n + "問", "review")).join("")) : ""}
+            ${rows("学習予定", (t ? link(href("test", t.id), t.title, t.date) : "") + link(href("calendar"), "予定表を開く", "", "calendar"))}
+          </div>`);
+        get(".home-search").onsubmit = (event) => {
+          event.preventDefault();
+          homeQuery = get(".home-search input").value.trim();
+          location.hash = href("catalog");
+        };
       } else if (page === "study") {
         html(
           lead() +
@@ -348,12 +379,7 @@ export function createWorkspace(app, notify, versionCard) {
                     routeFor(id, id === "ja" ? "" : "setup").replace(/\/$/, ""),
                     name,
                     courseItems(stateOf(values, id)).length + "問",
-                    {
-                      en: "book",
-                      geography: "globe",
-                      history: "history",
-                      ja: "text",
-                    }[id],
+                    courseIcon[id],
                   ),
                 )
                 .join(""),
@@ -600,7 +626,8 @@ export function createWorkspace(app, notify, versionCard) {
             };
         }
       } else if (page === "catalog") {
-        catalog(app, values, esc, args[0]);
+        catalog(app, values, esc, args[0], homeQuery);
+        homeQuery = undefined;
       } else if (page === "read") {
         const [cid, key] = args;
         html(

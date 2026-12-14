@@ -1,6 +1,6 @@
 :root {
   --page: #131c1e;
-  color-scheme: dark;
+  color-scheme: light;
   font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
   color: var(--ink);
   background: var(--page);
@@ -8,14 +8,14 @@
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  --muted: #bac7c7;
-  --accent: #87e4bd;
+  --muted: #586780;
+  --accent: #2355ce;
   --line: #435253;
   --surface: #212e30;
   --active: #30594e;
   --shadow: 0 3px 10px #13181924;
   --ink: #edf1ed;
-  --blue: #a7d0be;
+  --blue: #2355ce;
   --radius: 14px;
   --subject-accent-ink: #f6f7f2;
 }
@@ -179,8 +179,8 @@ fieldset,
 .section-card,
 #setup-form,
 #edit-form {
-  --muted: #bac7c7;
-  --accent: #87e4bd;
+  --muted: #586780;
+  --accent: #2355ce;
   color: var(--ink);
 }
 .card,
@@ -208,7 +208,7 @@ fieldset,
   margin: 24px 0;
 }
 #setup-form fieldset {
-  background: #293236;
+  background: #ffffff;
 }
 #target-count {
   padding-top: 8px;
@@ -238,8 +238,8 @@ fieldset,
 button,
 .button {
   font: inherit;
-  border: 1px solid #79898b;
-  background: #414c50;
+  border: 1px solid #cbd3df;
+  background: #ffffff;
   color: var(--ink);
   padding: 11px 18px;
   border-radius: 13px;
@@ -267,7 +267,7 @@ button.primary,
   box-shadow: none;
 }
 button.danger {
-  color: #ffbfbc;
+  color: #a52c39;
   border-color: var(--line);
 }
 button:disabled {
@@ -279,9 +279,9 @@ select,
 textarea {
   font: inherit;
   font-size: 16px;
-  background: #293236;
+  background: #ffffff;
   color: var(--ink);
-  border: 1px solid #79898b;
+  border: 1px solid #cbd3df;
   border-radius: 13px;
   padding: 12px 14px;
   width: 100%;
@@ -327,7 +327,7 @@ label input[type="checkbox"] {
 }
 fieldset {
   border: 1px solid var(--line);
-  background: #293236;
+  background: #ffffff;
   border-radius: 18px;
   min-width: 0;
   margin: 24px 0;
@@ -336,7 +336,7 @@ fieldset {
 legend {
   padding: 2px 10px;
   border-radius: 8px;
-  background: #293236;
+  background: #ffffff;
   color: var(--muted);
   font-size: 14px;
 }
@@ -383,8 +383,8 @@ a {
   z-index: 20;
   margin: 0 auto;
   max-width: min(1040px, calc(100% - 32px));
-  color: #ffbfbc;
-  background: #503b40;
+  color: #a52c39;
+  background: #ffeded;
   border: 1px solid var(--line);
   padding: 16px;
   border-radius: 14px;
@@ -411,7 +411,7 @@ a {
 }
 #notice[data-tone="success"] {
   color: var(--ink);
-  background: #503b40;
+  background: #ffeded;
   border-color: var(--line);
 }
 .big {
@@ -771,7 +771,7 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--ink);
-  background: #293236;
+  background: #ffffff;
   border: 1px solid var(--line);
   padding: 16px;
   border-radius: 12px;
@@ -789,7 +789,7 @@ th {
 }
 th {
   color: var(--ink);
-  background: #293236;
+  background: #ffffff;
 }
 .scroll {
   overflow: auto;
@@ -804,7 +804,7 @@ progress {
 }
 progress::-webkit-progress-bar {
   border-radius: 20px;
-  background: #242d31;
+  background: #eff3fc;
 }
 progress::-webkit-progress-value {
   border-radius: 20px;
@@ -816,7 +816,7 @@ progress::-moz-progress-bar {
 }
 .bar {
   height: 15px;
-  background: #242d31;
+  background: #eff3fc;
   border-radius: 8px;
   overflow: hidden;
   display: flex;
@@ -834,10 +834,10 @@ progress::-moz-progress-bar {
   font-size: 13px;
 }
 .correct {
-  color: #c0e4c7;
+  color: #116846;
 }
 .wrong {
-  color: #ffbfbc;
+  color: #a52c39;
 }
 .empty {
   padding: 30px 0;
@@ -876,13 +876,13 @@ dd {
   overflow-wrap: anywhere;
 }
 del {
-  color: #ffbfbc;
-  background: #503b40;
+  color: #a52c39;
+  background: #ffeded;
   text-decoration: none;
 }
 ins {
-  color: #c0e4c7;
-  background: #374f45;
+  color: #116846;
+  background: #def6eb;
   text-decoration: none;
 }
 del,
@@ -1006,27 +1006,27 @@ ins {
 @media (hover: hover) {
   button:not(:disabled):hover,
   .button:hover {
-    background: #414e51;
+    background: #e4edff;
     border-color: var(--line);
     box-shadow: none;
   }
   button.primary:not(:disabled):hover,
   .button.primary:hover {
-    background: #414e51;
+    background: #e4edff;
   }
   .list-item:hover {
-    background: #414e51;
+    background: #e4edff;
   }
   nav a:not(.active):hover {
     color: var(--ink);
-    background: #414e51;
+    background: #e4edff;
   }
   .browse-mode:not([aria-pressed="true"]):hover {
     color: var(--ink);
-    background: #414e51;
+    background: #e4edff;
   }
   .section-tabs button[aria-current="true"]:hover {
-    background: #414e51;
+    background: #e4edff;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1407,7 +1407,7 @@ button {
   flex-basis: 100%;
   height: 14px;
   margin: 0 0 10px;
-  accent-color: #4ee5bc;
+  accent-color: #2355ce;
 }
 .swipe-card {
   width: min(100%, 480px);
@@ -1485,7 +1485,7 @@ button {
   min-height: 24px;
   padding: 0;
   margin: 0;
-  accent-color: #adffdd;
+  accent-color: #2355ce;
   touch-action: none;
 }
 .browse-meter output {
@@ -1711,7 +1711,7 @@ button {
   line-height: 1.2;
   font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
   font-weight: 600;
-  color: #b4d2d9;
+  color: #425777;
 }
 .subject-tile span {
   font-size: 14px;
@@ -1777,7 +1777,7 @@ body[data-subject-theme="history"] #app .history-link {
 }
 body[data-subject-theme="history"] #app .card.history-search-panel {
   --search-panel: var(--surface);
-  --search-row: #2b3337;
+  --search-row: var(--surface);
   --search-ink: var(--ink);
   --search-muted: var(--muted);
   --search-border: var(--line);
@@ -1895,7 +1895,7 @@ body[data-subject-theme] {
   background-attachment: fixed;
 }
 body[data-subject-theme] #app :is(.card, .swipe-card) {
-  --muted: #bac7c7;
+  --muted: #586780;
   background: var(--surface);
   color: var(--ink);
 }
@@ -3164,7 +3164,7 @@ body:has(.learning) > main {
 /* Primary actions, subject selection and study summaries. */
 body #app :is(button, a).primary {
   background: var(--accent);
-  color: #10251c;
+  color: #ffffff;
   border-color: transparent;
 }
 #header-search {
@@ -3197,7 +3197,7 @@ body #app :is(button, a).primary {
 #app .subject-tile strong {
   display: grid; place-items: center;
   width: 36px; height: 36px; border-radius: 10px;
-  background: #293e38; color: var(--accent); font-size: 20px;
+  background: #e4edff; color: var(--accent); font-size: 20px;
 }
 #app .subject-tile span { font-size: 16px; font-weight: 600; }
 .home-layout, .subject-picker, .schedule-list { width: min(100%, 44rem); margin-inline: auto; }
