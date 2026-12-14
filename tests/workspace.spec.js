@@ -414,3 +414,49 @@ test("教科別一覧を切り替え、全教科検索と詳細からの戻り�
   await rows.filter({ hasText: "国語" }).click();
   await expect(page.getByRole("link", { name: "教材を読み込む" })).toBeVisible();
 });
+
+test.describe("ホームの時間帯", () => {
+  test.use({ timezoneId: "UTC" });
+  test("ホームの風景は現地時刻で切り替わり、再訪時に一度だけ動く", async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date("2026-06-01T04:59:55Z") });
+    await page.clock.pauseAt(new Date("2026-06-01T04:59:58Z"));
+    await page.goto("/#hub/home");
+    const goal = page.locator(".ws-home .ws-today");
+    const query = page.locator(".home-search input");
+    await expect(goal).toHaveAttribute("data-light", "night");
+    await query.fill("保存");
+    for (const [hours, name] of [
+      [5, "morning"],
+      [11, "day"],
+      [16, "evening"],
+      [19, "night"],
+    ]) {
+      await page.clock.fastForward(
+        Date.UTC(2026, 5, 1, hours, 0, 1) -
+          (await page.evaluate(() => Date.now())),
+      );
+      await expect(goal).toHaveAttribute("data-light", name);
+      await expect(query).toHaveValue("保存");
+    }
+    const animations = () =>
+      goal
+        .locator(".landscape")
+        .evaluate((svg) =>
+          svg
+            .getAnimations({ subtree: true })
+            .map((a) => a.effect.getTiming().duration),
+        );
+    await selectTab(page, "setup");
+    await selectTab(page, "home");
+    expect(await animations()).toContain(4500);
+    await query.fill("入力中");
+    await expect.poll(animations, { timeout: 6500 }).toEqual([]);
+    await expect(query).toHaveValue("入力中");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await selectTab(page, "setup");
+    await selectTab(page, "home");
+    expect(await animations()).toEqual([]);
+  });
+});

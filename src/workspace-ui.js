@@ -1,3 +1,4 @@
+import ridge from "./assets/ridge.svg?raw";
 import { illustration } from "./illustrations.js";
 import { createCatalog, readingDetail } from "./catalog.js";
 import { icon } from "./interface-icons.js";
@@ -23,6 +24,16 @@ import { librarySnapshot, commitLibrary } from "./storage.js";
 import { baseState, importPlan, exportLibrary } from "./library-transfer.js";
 import { prepareImport } from "./materials.js";
 import { ring, weekActivity, weekBars } from "./study-overview.js";
+
+// Local clock boundaries also drive the next refresh while Home stays open.
+const landscapes = [
+  { until: 5, name: "night" },
+  { until: 11, name: "morning" },
+  { until: 16, name: "day" },
+  { until: 19, name: "evening" },
+  { until: 24, name: "night" },
+];
+const landscapeAt = (date) => landscapes.find(({ until }) => date.getHours() < until);
 
 const pageScene = { history: "historyChart", data: "data", settings: "settings" };
 const keys = ["library", ...Object.values(courses).map((c) => c.key)];
@@ -178,7 +189,12 @@ export function createWorkspace(app, notify, versionCard) {
     clearTimeout(timer);
     const now = new Date(),
       next = new Date(now);
-    next.setHours(24, 0, 0, 0);
+    const landscape = landscapeAt(now);
+    next.setHours(landscape.until, 0, 0, 0);
+    const goal = app.querySelector(".ws-home .ws-today");
+    if (goal && goal.dataset.light !== landscape.name) {
+      goal.dataset.light = landscape.name;
+    }
     if (
       day(now) !== lastDay &&
       root() &&
@@ -341,7 +357,8 @@ export function createWorkspace(app, notify, versionCard) {
         ).join("");
         html(`
           <div class="ws-heading"><h1>ホーム</h1><time datetime="${todayDate}">${dateLabel}</time></div>
-          <section class="ws-today">
+          <section class="ws-today" data-light="${landscapeAt(new Date()).name}">
+            ${ridge}
             <h2>今日の目標</h2>
             <div class="ws-total">${today}<small> / ${meta.goal} 問</small></div>
             <div class="daily-meter"><progress aria-label="今日の目標達成率" value="${progress}" max="100"></progress>${progress}%</div>

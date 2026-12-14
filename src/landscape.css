@@ -1,0 +1,173 @@
+[data-light="morning"] {
+  --veil: #fff1dd;
+  --sky: #ffcaa2;
+  --horizon: #fff8dc;
+  --peak: #bdacd2;
+  --snow: #fffaf2;
+  --hills: #828dc2;
+  --ridge: #536998;
+  --lake: #ffd6ae;
+  --bank: #415887;
+  --trees: #203e6b;
+  --birds: #523d68;
+  --glint: #fffef2;
+}
+[data-light="day"] {
+  --veil: #e3f4ff;
+  --sky: #68c6fa;
+  --horizon: #ddf9ff;
+  --peak: #80b8df;
+  --snow: #fff;
+  --hills: #46ab9a;
+  --ridge: #218286;
+  --lake: #68d5e9;
+  --bank: #206b7f;
+  --trees: #124964;
+  --birds: #19538d;
+  --glint: #eaffff;
+}
+[data-light="evening"] {
+  --veil: #ffe4ce;
+  --sky: #a387cc;
+  --horizon: #ff915a;
+  --peak: #b46284;
+  --snow: #ffcbac;
+  --hills: #894e7e;
+  --ridge: #663d72;
+  --lake: #ff9664;
+  --bank: #543461;
+  --trees: #342754;
+  --birds: #452151;
+  --glint: #ffe590;
+}
+[data-light="night"] {
+  --veil: #152750;
+  --caption-ink: #fff;
+  --sky: #0c1947;
+  --horizon: #5064b2;
+  --peak: #334981;
+  --snow: #9ebff5;
+  --hills: #213464;
+  --ridge: #192751;
+  --lake: #425fb0;
+  --bank: #121f46;
+  --trees: #09152f;
+  --birds: transparent;
+  --glint: #cce4ff;
+  --accent: #ffbb59;
+}
+[data-light="night"] progress {
+  background: #4e6692;
+}
+[data-light="night"] progress::-webkit-progress-bar {
+  background: #4e6692;
+}
+.landscape {
+  mask-image: linear-gradient(90deg, transparent, black 35%);
+}
+.landscape :is(.dawn, .noon, .dusk, .moonlight) {
+  display: none;
+}
+[data-light="morning"] .dawn,
+[data-light="day"] .noon,
+[data-light="evening"] .dusk,
+[data-light="night"] .moonlight {
+  display: inline;
+}
+.meteor {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .landscape {
+    --flight: 4.5s cubic-bezier(0.22, 0.55, 0.32, 1);
+  }
+  [data-light="morning"] .sunrise {
+    animation: var(--flight) sunrise;
+  }
+  [data-light="evening"] .sunset {
+    animation: var(--flight) sunset;
+  }
+  [data-light]:not([data-light="night"]) .birds {
+    animation: var(--flight) flock;
+  }
+  [data-light="day"] .sailboat {
+    animation: var(--flight) sail;
+  }
+  [data-light="morning"] .dawn .clouds,
+  [data-light="day"] .noon .clouds,
+  [data-light="evening"] .dusk .clouds {
+    animation: var(--flight) drift;
+  }
+  .landscape .ripples {
+    animation: var(--flight) ripple;
+  }
+  [data-light="night"] .meteor {
+    animation: var(--flight) shooting-star;
+  }
+  [data-light="night"] .stars {
+    animation: var(--flight) twinkle;
+  }
+}
+@keyframes sunrise {
+  from {
+    transform: translateY(40px);
+  }
+}
+@keyframes sunset {
+  from {
+    transform: translateY(-34px);
+  }
+}
+@keyframes flock {
+  from {
+    transform: translate(-74px, 18px);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateX(-40px);
+  }
+}
+@keyframes sail {
+  from {
+    transform: translateX(-48px);
+  }
+}
+@keyframes ripple {
+  0%,
+  55% {
+    transform: translateX(-10px);
+    opacity: 0.4;
+  }
+  27%,
+  78% {
+    transform: translateX(9px);
+    opacity: 1;
+  }
+}
+@keyframes shooting-star {
+  0%,
+  30% {
+    opacity: 0;
+    transform: translate(56px, -30px);
+  }
+  40% {
+    opacity: 1;
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translate(-100px, 58px);
+  }
+}
+@keyframes twinkle {
+  0%,
+  60% {
+    opacity: 0.35;
+  }
+  30%,
+  100% {
+    opacity: 1;
+  }
+}
