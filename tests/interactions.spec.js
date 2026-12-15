@@ -113,7 +113,18 @@ test("メニューは閉じている間項目を隠し、Escと選択で閉じ�
     page.getByRole("dialog", { name: "メニュー", exact: true }),
   ).toBeHidden();
 });
-test("カードは時間切れで答えに切り替わり、単語タップは対応する訳だけ、左右スワイプを一度ずつ記録", async ({
+test("単語カードをめくっても元の単語が訳と一緒に残る", async ({ page }) => {
+  await seed(page, data);
+  await navigate(page, "学習");
+  await setKind(page, "word");
+  await setMode(page, "card");
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  await page.locator("#flip-card").click();
+  await expect(page.locator(".prompt")).toHaveText("paint");
+  await expect(page.locator(".card-answer")).toContainText("描く");
+});
+
+test("カードは時間切れで答えも表示し、単語タップは対応する訳だけ、左右スワイプを一度ずつ記録", async ({
   page,
 }) => {
   await seed(page, data);
@@ -125,17 +136,18 @@ test("カードは時間切れで答えに切り替わり、単語タップは�
   await page.getByLabel("ヒントを使う").uncheck();
   await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
-  await expect(page.locator(".card-answer")).toHaveCount(0);
+  await expect(page.locator(".card-answer")).toBeHidden();
   await page.getByRole("button", { name: "painted", exact: true }).click();
   await expect(page.locator("#card-word-meaning")).toHaveText("描いた");
-  await expect(page.locator(".card-answer")).toHaveCount(0);
+  await expect(page.locator(".card-answer")).toBeHidden();
   await page.getByRole("button", { name: "一時停止", exact: true }).click();
   await page.waitForTimeout(2100);
-  await expect(page.locator(".card-answer")).toHaveCount(0);
+  await expect(page.locator(".card-answer")).toBeHidden();
   await page.getByRole("button", { name: "再開", exact: true }).click();
   await expect(page.locator(".card-answer")).toContainText(
     "ロボットが月を描いた。",
   );
+  await expect(page.locator(".prompt")).toHaveText("The robot painted a moon.");
   await swipe(page, "right");
   await expect(page.locator(".prompt")).toHaveText("A star shines.");
   await expect(page.locator(".card-answer")).toContainText("星が光る。");
@@ -274,7 +286,8 @@ test("長い学習カードは縦操作で動かず、ページ送りで最後�
   const card = page.locator(".swipe-card");
   const bounds = await card.boundingBox();
   await card.click();
-  await expect(page.locator(".card-question")).toHaveCount(0);
+  await expect(page.locator(".card-question")).toBeVisible();
+  await expect(page.locator(".card-answer")).toBeVisible();
   expect(await card.boundingBox()).toEqual(bounds);
   const pager = page.getByRole("group", { name: "本文のページ送り" });
   const next = pager.getByRole("button", { name: "本文の次のページ" });

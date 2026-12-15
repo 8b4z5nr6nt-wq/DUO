@@ -949,11 +949,12 @@ export function createStudyApp(
       revealed = study.phase !== "question",
       disabled = study.paused || busy;
     const parts =
-      !revealed && !geography && study.direction === "en-ja" && item.kind === "sentence"
+      !geography && study.direction === "en-ja" && item.kind === "sentence"
         ? cardWordSegments(item, state.items)
         : [{ text: study.direction === "en-ja" ? item.en : item.ja }];
     const ratingButtons = `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>`;
-    app.innerHTML = `<div class="learning card-learning">${studyHeader("カード学習")}<div class="card-clock"><span id="timer"></span><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード">${revealed ? `<div class="card-answer"><p>${esc(answerText())}</p></div>` : `<div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>`}</section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? ratingButtons : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
+    app.innerHTML = `<div class="learning card-learning">${studyHeader("カード学習")}<div class="card-clock"><span id="timer"></span><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード"><div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>
+        <div class="card-answer" aria-live="polite" ${revealed ? "" : "hidden"}><p>${revealed ? esc(answerText()) : ""}</p></div></section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? ratingButtons : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
     bindMarks();
     $("#pause").onclick = () => {
       if (!study.paused) advanceClock();
@@ -988,7 +989,7 @@ export function createStudyApp(
           if (study.paused || busy) return;
           $("#card-word-meaning").textContent =
             parts[Number(button.dataset.cardWord)].translation;
-          study.wordHints = (study.wordHints || 0) + 1;
+          if (study.phase === "question") study.wordHints = (study.wordHints || 0) + 1;
         }),
     );
     const rate = async (rating) => {

@@ -120,10 +120,27 @@ const tabGroup = {
 let lastLocation = "";
 const positions = new Map();
 let routeChange = 0;
-let routeAnimation;
+let routeAnimations = [];
+
+function revealItems(screen) {
+  const root = screen.querySelector(":scope > :is(.workspace, .learning, .home-layout, #setup-form)") || screen;
+  const items = Array.from(root.children).flatMap((item) =>
+    item.matches(".home-actions, .home-links, .action-menu, .ws-section, .bookshelf, .home-agenda")
+      ? Array.from(item.children)
+      : [item],
+  );
+  return items.filter((item) => !item.hidden && item.getClientRects().length)
+    .slice(0, 16)
+    .map((item, index) => item.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 200, delay: Math.min(index, 6) * 32, fill: "backwards", easing: "ease-out" },
+    ));
+}
+
 async function render() {
   const change = ++routeChange;
-  routeAnimation?.cancel();
+  for (const animation of routeAnimations) animation.cancel();
+  routeAnimations = [];
   closeMenu();
   document.body.classList.remove("browse-view");
   const [route, ...parts] = (location.hash.slice(1) || "subjects").split("/");
@@ -222,7 +239,6 @@ async function render() {
   tabs.hidden = ["learn", "quick", "resume", "pick-range"].includes(screen);
   const japanese = useSubjectCards && !history;
   const tabRoutes = Object.keys(tabDestinations);
-  const oldTab = tabs.querySelector("[aria-current]")?.dataset.tab;
   const search = document.querySelector("#header-search");
   search.hidden = tabs.hidden || japanese || isWorkspace || !subjectName;
   search.href = isWorkspace
@@ -306,15 +322,7 @@ async function render() {
     }
   }
   if (previous && previous !== location.hash && !reducesMotion()) {
-    const order = Array.from(tabs.querySelectorAll("a"), (tab) => tab.dataset.tab);
-    const from = order.indexOf(oldTab);
-    const to = order.indexOf(currentTab);
-    const direction = from >= 0 && to >= 0 ? Math.sign(to - from) : 0;
-    const offset = direction ? `translateX(${direction * 9}px)` : "translateY(6px)";
-    routeAnimation = main.animate(
-      [{ opacity: 0.7, transform: offset }, { opacity: 1, transform: "none" }],
-      { duration: 185, easing: "cubic-bezier(.2,.75,.25,1)" },
-    );
+    routeAnimations = revealItems(main);
   }
 }
 document.querySelector("#notice-close").onclick = () => notify("");

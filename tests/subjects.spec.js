@@ -181,6 +181,7 @@ test("国語と歴史総合は別々に取り込み、評価を残してオフ�
   );
   await page.locator(".swipe-card").click();
   await expect(page.getByText(classical.answer, { exact: true })).toBeVisible();
+  await expect(page.locator(".prompt")).toHaveText(classical.question);
   await page.getByRole("button", { name: "覚えた →", exact: true }).click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
   await navigate(page, "科目を選ぶ");

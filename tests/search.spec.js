@@ -407,15 +407,17 @@ test("画面のフェード表示は動きを減らす設定に従う", async ({
     const animate = Element.prototype.animate;
     window.routeFades = [];
     Element.prototype.animate = function (...args) {
-      if (this.id === "app") window.routeFades.push(location.hash);
+      if (this.closest("#app") && args[1]?.fill === "backwards")
+        window.routeFades.push({ hash: location.hash, delay: args[1].delay });
       return animate.apply(this, args);
     };
   });
   await demo(page);
   await navigate(page, "ホーム");
-  await expect.poll(() => page.evaluate(() => window.routeFades.at(-1))).toBe("#home");
+  await expect.poll(() => page.evaluate(() => window.routeFades.at(-1)?.hash)).toBe("#home");
+  expect(await page.evaluate(() => window.routeFades.some(f => f.hash === "#home" && f.delay > 0))).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await navigate(page, "検索");
   await expect(page.locator("#browse-mode")).toBeVisible();
-  expect(await page.evaluate(() => window.routeFades.at(-1))).toBe("#home");
+  expect(await page.evaluate(() => window.routeFades.at(-1)?.hash)).toBe("#home");
 });

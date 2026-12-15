@@ -259,11 +259,11 @@ export function bindCardTap(surface, reveal) {
 
 // Keep the card surface and its pagination mounted when turning it over.
 export function showCardAnswer(card, answer) {
-  const face = card.querySelector(".card-question");
-  const text = document.createElement("p");
-  text.textContent = answer;
-  face.className = "card-answer";
-  face.replaceChildren(text);
+  const face = card.querySelector(".card-answer");
+  face.querySelector("p").textContent = answer;
+  face.hidden = false;
+  const hint = card.querySelector("#card-word-meaning");
+  if (hint) hint.textContent = "";
   card.nextElementSibling.turn(0);
 }
 

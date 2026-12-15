@@ -3252,6 +3252,16 @@ body #app :is(button, a).primary {
 }
 #app .swipe-card { transition: transform 160ms cubic-bezier(.2,.8,.2,1); }
 #app .swipe-card.dragging { transition: none; }
+.swipe-card:has(.card-answer:not([hidden])) {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.swipe-card:has(.card-answer:not([hidden])) > div {
+  padding-block: clamp(4px, 1.4dvh, 12px);
+}
+.card-answer {
+  border-top: 1px solid var(--line);
+  background: var(--active);
+}
 .card-answer > p { animation: face-appear 150ms ease-out; }
 @keyframes face-appear { from { opacity: .3; } to { opacity: 1; } }
 @media (max-width: 380px) {

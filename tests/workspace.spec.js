@@ -42,6 +42,7 @@ test("全教科で取り込み、検索、再開、結果と予定をつなぐ",
   await page.getByRole("link", { name: "中断してホームへ" }).click();
   await page.getByRole("link", { name: /英語の続きを再開/ }).click();
   await expect(page.locator(".card-answer")).toBeVisible();
+  await expect(page.locator(".prompt")).toHaveText("A fictional example.");
   await page.locator('[data-card-rating="2"]').click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
   await selectTab(page, "progress");
