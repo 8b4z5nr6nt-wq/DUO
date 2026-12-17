@@ -2003,6 +2003,8 @@ export function createStudyApp(
       ["別解（英語）", item.aliasesEn.join(" / ")],
       [geography ? "別解" : "別解（日本語）", item.aliasesJa.join(" / ")],
       ["品詞", item.partOfSpeech],
+      ["語義", item.duoMeanings],
+      ["語源・語の成り立ち", item.etymology],
       ["その他の意味", item.otherMeanings],
       ["説明", item.notes],
       ["類義語", item.synonyms],

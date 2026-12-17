@@ -35,3 +35,13 @@ CSVと個別編集は既存機能の削除禁止に従って互換用に残し�
 例えば架空の英文「The robot painted a moon.」と訳「ロボットが月を描いた。」のwordsに、見出しen=paint、ja=描く、sentenceForm=painted、sentenceTranslation=描いたを登録すると、カード上のpaintedをタップして「描いた」だけを表示できます。単語は対応例文のwords内に配置します。例文内訳が未登録ならタップ対象にせず、語義から機械的に推測しません。登録された例文にない使用形・訳はインポート時に拒否します。
 
 DUO-Dataの例文専用スキーマはwordsを許可しません。単語も含む教材へ拡張するときは、対象のsentences-*.jsonをmaterials-*.jsonへ変更して共通教材スキーマを使い、同じ例文番号を複数のファイルへ重複保存しないでください。既存番号で追加・更新すれば履歴を保持できます。
+
+## 詳細画面の補足（v0.19.0）
+
+単語に任意の文字列 duoMeanings（教材の語義）、etymology（語源・成り立ち）、etymologyKey（英語版Wiktionaryの項目名）を付けられます。各欄は2,000文字以内です。これらは検索・参照用で、自動採点の正解には追加しません。
+
+登録済み教材に補足だけを加える場合は「データ」→「データの読み込み」で次の形式を使います。番号と見出し語の両方が一致した英単語だけが対象です。例文、元の訳、マーク、学習記録は保持します。
+
+```json
+{"format":"duo-word-notes","version":1,"words":[{"number":1,"en":"example","duoMeanings":"例・見本","etymology":"ラテン語 exemplum に由来。","etymologyKey":"example"}]}
+```

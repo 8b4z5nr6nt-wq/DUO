@@ -215,3 +215,27 @@
     padding-inline: 3px;
   }
 }
+.read-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#app #read-toggle {
+  font-size: 14px;
+  background: var(--active);
+  color: var(--accent);
+  padding: 6px 12px;
+}
+#app .ws-read [data-solution][hidden] {
+  display: none;
+}
+.ws-read .ws-section > p {
+  white-space: pre-line;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.origin-source {
+  font-size: 14px;
+  color: var(--accent);
+}

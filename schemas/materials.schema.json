@@ -85,6 +85,9 @@
                           "required": ["en", "ja"]
                         }
                       },
+                      "duoMeanings": { "type": "string", "maxLength": 2000 },
+                      "etymology": { "type": "string", "maxLength": 2000 },
+                      "etymologyKey": { "type": "string", "maxLength": 2000 },
                       "sentenceForm": {
                         "type": "string",
                         "minLength": 1,

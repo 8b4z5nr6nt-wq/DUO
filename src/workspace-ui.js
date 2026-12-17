@@ -1,6 +1,6 @@
 import ridge from "./assets/ridge.svg?raw";
 import { illustration } from "./illustrations.js";
-import { createCatalog, readingDetail } from "./catalog.js";
+import { createCatalog, readingDetail, readingTitle } from "./catalog.js";
 import { icon } from "./interface-icons.js";
 import { day, identity } from "./core.js";
 import {
@@ -40,7 +40,7 @@ const keys = ["library", ...Object.values(courses).map((c) => c.key)];
 const sections = {
   home: "ホーム",
   catalog: "一覧",
-  read: "教材の詳細",
+  read: "詳細",
   manage: "登録教材の管理",
   backup: "バックアップと復元",
   study: "学習",
@@ -165,7 +165,8 @@ export function createWorkspace(app, notify, versionCard) {
       return;
     event.preventDefault();
     const oldURL = location.href;
-    history.pushState({ workspaceParent: location.hash }, "", link.hash);
+    const hideAnswer = Boolean(app.querySelector("#conceal, #read-toggle")?.getAttribute("aria-pressed") === "true");
+    history.pushState({ workspaceParent: location.hash, hideAnswer }, "", link.hash);
     window.dispatchEvent(
       new HashChangeEvent("hashchange", { oldURL, newURL: location.href }),
     );
@@ -648,12 +649,27 @@ export function createWorkspace(app, notify, versionCard) {
         homeQuery = undefined;
       } else if (page === "read") {
         const [cid, key] = args;
+        const item = Object.hasOwn(courses, cid) && courseItems(stateOf(values, cid)).find(i => itemId(i) === key);
         html(
-          lead("教材の詳細", back(href("catalog"), "一覧")) +
+          lead(readingTitle(cid, item), back(href("catalog"), "一覧")) +
             (Object.hasOwn(courses, cid)
               ? readingDetail(cid, key, stateOf(values, cid), esc)
               : "<p>教材が見つかりません。</p>"),
         );
+        const toggle = get("#read-toggle");
+        if (toggle) {
+          const setHidden = hidden => {
+            for (const part of app.querySelectorAll("[data-solution]")) part.hidden = hidden;
+            toggle.textContent = hidden ? "答えを見る" : "答えを隠す";
+            toggle.setAttribute("aria-pressed", String(hidden));
+          };
+          setHidden(!!history.state?.hideAnswer);
+          toggle.onclick = () => {
+            const hideAnswer = !history.state?.hideAnswer;
+            history.replaceState({ ...history.state, hideAnswer }, "");
+            setHidden(hideAnswer);
+          };
+        }
       } else if (page === "data") {
         html(
           lead() +

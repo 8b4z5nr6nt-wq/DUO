@@ -38,6 +38,9 @@ const extraText = (item) =>
     item.related,
     item.aliasesEn,
     item.aliasesJa,
+    item.duoMeanings,
+    item.otherMeanings,
+    item.etymology,
     item.sentenceForm,
     item.sentenceTranslation,
     ...(item.relatedWords || []).flatMap((w) => [w.en, w.ja]),
@@ -183,6 +186,7 @@ export function createCatalog() {
       const choosing = course === "all" && !q && view.filter === "all";
       if (course === "all") get("#catalog-return").hidden = choosing || !!q;
       get(".catalog-actions").hidden = choosing || !items.length;
+      get("#conceal").setAttribute("aria-pressed", String(view.conceal));
       get("#conceal").textContent = view.conceal
         ? "全ての答えを表示"
         : "答えを隠す";
@@ -344,13 +348,30 @@ export function createCatalog() {
   };
 }
 
+export function readingTitle(cid, item) {
+  if (!item) return "教材";
+  const label =
+    item.kind === "sentence"
+      ? cid === "en"
+        ? "例文"
+        : "問題"
+      : item.kind === "word"
+        ? cid === "en"
+          ? "単語"
+          : "用語"
+        : { modern: "現代文", classical: "古文", general: "歴史カード" }[
+            item.deck
+          ];
+  return label + item.number;
+}
+
 export function readingDetail(cid, id, state, esc) {
   const items = courseItems(state),
     item = items.find((i) => itemId(i) === id);
   if (!item) return "<p>教材が見つかりません。</p>";
-  const section = (title, body) =>
+  const section = (title, body, hide = true) =>
     body
-      ? `<section class="ws-section"><h2>${title}</h2>${body}</section>`
+      ? `<section class="ws-section" ${hide ? "data-solution" : ""}><h2>${title}</h2>${body}</section>`
       : "";
   const siblings =
     item.kind === "sentence"
@@ -358,15 +379,26 @@ export function readingDetail(cid, id, state, esc) {
       : item.kind === "word"
         ? items.filter((i) => i.kind === "sentence" && wordInSentence(item, i))
         : [];
-  const names = {
-    word: "単語・用語",
-    sentence: "例文・問題",
-    modern: "現代文",
-    classical: "古文",
-    general: "歴史カード",
-  };
+  const meanings = [
+    item.duoMeanings,
+    item.otherMeanings,
+    ...(item.aliasesJa || []),
+  ].filter(Boolean);
+  const origin = item.etymologyKey
+    ? `<a class="origin-source" target="_blank" rel="noopener noreferrer" href="https://en.wiktionary.org/wiki/${encodeURIComponent(item.etymologyKey)}#English">Wiktionary · ${esc(item.etymologyKey)} ↗</a>`
+    : "";
   return (
-    `<div class="catalog-focus"><small>${courses[cid].name} · ${names[item.kind || item.deck]} ${item.number}</small><h2>${esc(question(item))}</h2><p>${esc(answer(item))}</p></div>` +
+    `<div class="catalog-focus"><div class="read-tools"><small>${courses[cid].name}${item.section ? " · セクション " + item.section : ""}</small><button id="read-toggle"></button></div><h2>${esc(question(item))}</h2><p data-solution>${esc(answer(item))}</p></div>` +
+    section(
+      "語義",
+      meanings.length
+        ? `<p>${[...new Set(meanings)].map(esc).join("<br>")}</p>`
+        : "",
+    ) +
+    section(
+      "語源・語の成り立ち",
+      item.etymology ? `<p>${esc(item.etymology)}</p>${origin}` : "",
+    ) +
     section(
       "関連語",
       (item.relatedWords || [])
@@ -384,9 +416,10 @@ export function readingDetail(cid, id, state, esc) {
       siblings
         .map(
           (i) =>
-            `<a class="ws-row" href="${itemURL(cid, i)}"><strong>${esc(question(i))}</strong><span>${esc(answer(i))}</span><i>›</i></a>`,
+            `<a class="ws-row" href="${itemURL(cid, i)}"><strong>${esc(question(i))}</strong><span data-solution>${esc(answer(i))}</span><i>›</i></a>`,
         )
         .join(""),
+      false,
     ) +
     (item.kind
       ? `<a class="ws-row" href="${routeFor(cid, "detail/" + item.kind + "/" + item.number)}"><strong>学習記録・マーク</strong><span></span><i>›</i></a>`

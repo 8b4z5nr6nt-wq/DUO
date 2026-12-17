@@ -205,7 +205,7 @@ test("一覧から別解・番号・日本語を検索し、例文と関連語�
   await query.fill("３１");
   await page.locator(".catalog-item").click();
   await page.getByRole("link", { name: /pears 梨/ }).click();
-  await expect(page.locator(".catalog-focus")).toContainText("99");
+  await expect(page.locator(".ws-read h1")).toHaveText("単語99");
   await expect(
     page.getByRole("link", { name: /Fictional pears grow here/ }),
   ).toBeVisible();
@@ -493,4 +493,29 @@ test("一覧でマークと習得状況を絞り込み、答えを一問ずつ�
   await expect(rows).toHaveCount(0);
   await page.locator("#catalog-clear").click();
   await expect(rows).toHaveCount(2);
+});
+
+test("例文と単語の詳細で答えと補足を隠し、語義更新後も元の訳を保つ", async ({page}) => {
+  await importFile(page, [english[0], {kind:"word",number:2,section:1,sentenceNumber:1,en:"example",ja:"例"}]);
+  await importFile(page, {format:"duo-word-notes",version:1,words:[
+    {number:2,en:"example",duoMeanings:"見本／例",etymology:"語の説明",etymologyKey:"example",ja:"上書き禁止"}
+  ]});
+  await selectTab(page, "catalog");
+  await page.locator(".course-tile[data-course=en]").click();
+  await page.locator("#conceal").click();
+  await page.locator(".catalog-item").first().click();
+  await expect(page.locator(".ws-read h1")).toHaveText("例文1");
+  await expect(page.locator(".catalog-focus p")).toBeHidden();
+  await expect(page.locator(".ws-read .ws-section .ws-row span")).toBeHidden();
+  await page.locator("#read-toggle").click();
+  await expect(page.locator(".catalog-focus p")).toHaveText("架空の例。");
+  await page.locator(".ws-read .ws-section .ws-row").click();
+  await expect(page.locator(".ws-read h1")).toHaveText("単語2");
+  await expect(page.locator(".catalog-focus p")).toHaveText("例");
+  await expect(page.getByText("見本／例")).toBeVisible();
+  await expect(page.getByText("語の説明")).toBeVisible();
+  await page.locator("#read-toggle").click();
+  await expect(page.getByText("見本／例")).toBeHidden();
+  await expect(page.getByText("語の説明")).toBeHidden();
+  await expect(page.getByText("example",{exact:true})).toBeVisible();
 });

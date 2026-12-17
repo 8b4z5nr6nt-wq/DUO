@@ -212,7 +212,37 @@ export function importPlan(
       `${name}　追加 ${added}件・更新 ${updated}件・既存を保持 ${skipped}件`,
     );
   }
-  if (raw?.format === "subject-materials-collection") {
+  if (raw?.format === "duo-word-notes") {
+    if (raw.version !== 1 || !Array.isArray(raw.words))
+      throw Error("単語補足の形式を確認してください。");
+    const notes = new Map();
+    for (const row of raw.words) {
+      if (!Number.isSafeInteger(row?.number) || row.number < 1 ||
+          !row.en || typeof row.en !== "string" || notes.has(row.number))
+        throw Error("見出し語と単語番号の重複を確認してください。");
+      const fields = {};
+      for (const key of ["duoMeanings", "etymology", "etymologyKey"]) {
+        if (!Object.hasOwn(row, key)) continue;
+        const text = row[key];
+        if (typeof text !== "string" || !text.trim() || text.length > 2000)
+          throw Error("語義・語源の形式を確認してください。");
+        fields[key] = text.trim();
+      }
+      if (!fields.duoMeanings && !fields.etymology) throw Error("補足が空です。");
+      notes.set(row.number, { en: row.en, fields });
+    }
+    const old = snapshot.current;
+    let count = 0;
+    const items = (old?.items || []).map(item => {
+      const note = notes.get(item.number);
+      if (item.kind !== "word" || note?.en !== item.en) return item;
+      count++;
+      return { ...item, ...note.fields };
+    });
+    if (!count) throw Error("一致する英単語がありません。先に英語教材を登録してください。");
+    changes.current = { ...old, items };
+    lines.push(`英単語の補足を更新 ${count}件・番号または見出しが一致しないため対象外 ${notes.size - count}件。登録済みの訳と学習記録は保持します。`);
+  } else if (raw?.format === "subject-materials-collection") {
     if (raw.version !== 1 || !Array.isArray(raw.materials) || !raw.materials.length)
       throw Error("一括教材の形式とバージョンを確認してください。");
     for (const material of raw.materials) {

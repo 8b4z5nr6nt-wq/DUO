@@ -299,6 +299,11 @@ export function validateItems(raw, existing = [], allowUpdate = false) {
             .filter(Boolean);
         else throw Error(`${f} は文字列配列`);
       }
+      for (const f of ["duoMeanings", "etymology", "etymologyKey"]) {
+        if (r[f] == null) continue;
+        if (typeof r[f] !== "string" || r[f].length > 2000) throw Error(`${f} は2000字以内の文字列`);
+        item[f] = r[f].trim();
+      }
       for (const f of ["partOfSpeech", "otherMeanings", "notes", "synonyms"]) {
         if (r[f] != null && typeof r[f] !== "string")
           throw Error(`${f} は文字列`);
