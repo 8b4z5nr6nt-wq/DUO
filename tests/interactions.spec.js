@@ -202,21 +202,28 @@ test("引用符と通貨記号は入力欄に用意し、文字部分を入力�
   await page.getByLabel("ヒントを使う").uncheck();
   await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
-  await expect(page.locator(".answer-symbol")).toContainText([
-    "“",
-    "”",
-    " ",
-    " ",
-    "$",
-    ".",
-  ]);
-  const slots = page.locator("[data-answer-slot]");
-  await expect(slots).toHaveCount(3);
-  await slots.nth(0).fill("Hello");
-  await slots.nth(0).press("Enter");
-  await expect(slots.nth(1)).toBeFocused();
-  await slots.nth(1).fill("costs");
-  await slots.nth(2).fill("25");
+  await page.locator("#answer-form").waitFor();
+  if (await page.locator(".spelling").count()) {
+    await expect(page.locator("#answer")).toHaveAttribute("inputmode","none");
+    for (const key of "⇧hellocosts25") await page.locator(`[data-letter="${key}"]`).click();
+    await expect(page.locator("#answer")).toHaveValue("“Hello” costs $25.");
+  } else {
+    await expect(page.locator(".answer-symbol")).toContainText([
+      "“",
+      "”",
+      " ",
+      " ",
+      "$",
+      ".",
+    ]);
+    const slots = page.locator("[data-answer-slot]");
+    await expect(slots).toHaveCount(3);
+    await slots.nth(0).fill("Hello");
+    await slots.nth(0).press("Enter");
+    await expect(slots.nth(1)).toBeFocused();
+    await slots.nth(1).fill("costs");
+    await slots.nth(2).fill("25");
+  }
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "一致率 100% · 覚えた" }),
@@ -376,3 +383,24 @@ for (const mode of ["text", "choice", "scribble", "handwriting"]) {
     await expect(page.locator(".word-example")).toContainText("ロボットが月を描いた。");
   });
 }
+test("スマホの英文入力で単語をまたいで入力と削除ができる",async ({page})=>{
+  await page.setViewportSize({width:360,height:640});
+  await seed(page,[{kind:"sentence",number:1,section:1,en:"Take it back. This is a long question to check the layout on a small mobile device.",ja:"取り消して。小さなスマホでも長い問題文が隠れず、入力中に読み返せることを確認します。"}]);
+  await navigate(page,"学習");
+  await setDirection(page,"ja-en");
+  await page.getByRole("button",{name:"学習を開始",exact:true}).click();
+  await expect(page.locator(".spelling")).toBeVisible();
+  for(const size of [[360,640],[320,568],[390,844],[568,320]]){
+    await page.setViewportSize({width:size[0],height:size[1]});
+    await page.waitForTimeout(150);
+    const prompt=await page.locator(".prompt").boundingBox();
+    const keys=await page.locator(".letter-keys").boundingBox();
+    const controls=await page.locator(".answer-controls").boundingBox();
+    expect(prompt.height).toBeGreaterThan(22);
+    expect(keys.y+keys.height).toBeLessThanOrEqual(controls.y+1);
+    expect(controls.y+controls.height).toBeLessThanOrEqual(size[1]);
+  }
+  await page.setViewportSize({width:360,height:640});
+  for(const key of "⇧takei⌫⌫eitb") await page.locator(`[data-letter="${key}"]`).click();
+  await expect(page.locator("#answer")).toHaveValue("Take it b");
+});

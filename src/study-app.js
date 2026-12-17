@@ -1062,9 +1062,13 @@ export function createStudyApp(
   }
   function typedAnswerHTML(disabled) {
     const parts = !study.freeText && answerScaffold(answerText());
-    if (!parts && study.inputMode === "text" && current().kind === "word" &&
-        answerLanguage(study.direction) === "en" && /^[a-zA-Z '-]{1,36}$/.test(answerText()))
-      return spellingHTML(study.answer, disabled, esc);
+    if (
+      study.inputMode === "text" &&
+      answerLanguage(study.direction) === "en" &&
+      (current().kind === "word" || matchMedia("(max-width: 600px), (pointer: coarse) and (max-height: 500px)").matches) &&
+      /[a-z0-9]/i.test(answerText())
+    )
+      return spellingHTML(study.answer, disabled, esc, answerText());
     if (!parts)
       return `<label>あなたの回答<textarea id="answer" lang="${answerLanguage(study.direction)}" autocomplete="off" ${disabled}>${esc(study.answer)}</textarea></label>`;
     const values = study.symbolValues || [];
@@ -1165,7 +1169,7 @@ export function createStudyApp(
     }
     const item = current(),
       prompt = study.direction === "en-ja" ? item.en : item.ja;
-    app.innerHTML = `<div class="learning">${studyHeader(study.dailyDate ? "今日の10問" : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の間違いの記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
+    app.innerHTML = `<div class="learning${study.inputMode === "text" ? " keyboard-study" : ""}">${studyHeader(study.dailyDate ? "今日の10問" : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の間違いの記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
     const bottom = document.createElement("div");
     bottom.className = "answer-controls";
     $("#finish").before(bottom);

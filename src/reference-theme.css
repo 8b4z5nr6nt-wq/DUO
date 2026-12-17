@@ -1073,3 +1073,105 @@ header :focus-visible {
   #app .spelling #answer { min-height: 38px; height: 38px; padding: 4px; }
   #app .spelling .letter-keys button { min-height: 36px; }
 }
+
+#app .keyboard-study.learning > .learning-card:not(.swipe-card) {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  max-width: none;
+}
+#app .spelling .letter-guide {
+  align-content: flex-start;
+  gap: 6px 12px;
+  overflow-y: auto;
+  max-height: 24dvh;
+  touch-action: pan-y;
+}
+.guide-word { display: flex; flex-wrap: wrap; gap: 2px; max-width: 100%; }
+.letter-guide .fixed-letter { width: auto; border: none; }
+.letter-guide b:empty { display: none; }
+.letter-guide b { overflow-wrap: anywhere; color: var(--danger, #b42318); }
+#app .letter-keys :is([data-letter="⇧"],[data-letter="⌫"]) { flex-basis: 14%; }
+@media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+  #app .keyboard-study > .learning-card:has(.spelling) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin: 0;
+  }
+  #app .keyboard-study:has(.spelling) .prompt {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+    font-size: clamp(16px, 2.6dvh, 23px);
+    line-height: 1.45;
+    margin: 0;
+    align-content: center;
+  }
+  #app .keyboard-study:has(.spelling) .hint:empty { display:none; }
+  #app .keyboard-study:has(.spelling) .hint:not(:empty) {
+    max-height: 8dvh; overflow: auto; margin: 2px; touch-action: pan-y;
+  }
+  #app .keyboard-study:has(.spelling) #answer-form {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    gap: 0;
+  }
+  #app .keyboard-study:has(.spelling) .input-method {
+    display:flex; align-items:center; justify-content:center;
+    font-size: 12px; gap: 8px;
+  }
+  #app .keyboard-study:has(.spelling) #input-method {
+    min-height: 32px; height: 32px; padding-block:0; width:auto; margin:0; font-size:14px;
+  }
+  #app .keyboard-study .spelling { width: 100%; max-width: none; }
+  #app .keyboard-study .spelling #answer {
+    position:absolute; width:1px; height:1px; min-height:0; padding:0;
+    clip-path:inset(50%); pointer-events:none;
+  }
+  #app .keyboard-study .spelling .letter-guide { max-height: 20dvh; padding: 3px 0; }
+  .letter-guide span { width: clamp(12px,3.9vw,19px); height: 23px; font: 17px/21px monospace; }
+  #app .keyboard-study .letter-keys button { min-height: clamp(32px,5.7dvh,50px); }
+  #app .keyboard-study #answer-form > .row:empty { display:none; }
+}
+@media (max-height: 680px) {
+  #app .keyboard-study:has(.spelling) { gap: 2px; }
+  #app .keyboard-study:has(.spelling) .study-position,
+  #app .keyboard-study:has(.spelling) #timer { font-size: 12px; line-height: 1.2; }
+  #app .keyboard-study .spelling .letter-guide { max-height: 15dvh; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #app .keyboard-study.learning:has(.spelling) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    gap: 2px 8px;
+  }
+  #app .keyboard-study:has(.spelling) .study-header {grid-column:1/-1}
+  #app .keyboard-study:has(.spelling) #timer {grid-area:2/2}
+  #app .keyboard-study:has(.spelling) #paused:not([hidden]) {position:absolute;inset:40% 0 auto;background:var(--panel);z-index:2}
+  #app .keyboard-study:has(.spelling) > .muted {display:none}
+  #app .keyboard-study.learning > .learning-card:has(.spelling) {
+    grid-area:3/1/4/-1;
+    display:grid;
+    grid-template-columns: 40% minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) auto auto auto;
+    column-gap:10px;
+    align-content:stretch;
+  }
+  #app .keyboard-study:has(.spelling) :is(#answer-form,.spelling) { display:contents; }
+  #app .keyboard-study:has(.spelling) .letter-keys {
+    grid-area:1/2/5/3; align-self:center;
+  }
+  #app .keyboard-study .spelling .letter-keys button { min-height:clamp(28px,10dvh,42px); }
+  #app .keyboard-study:has(.spelling) .prompt {grid-area:1/1;font-size:15px}
+  #app .keyboard-study:has(.spelling) .hint {grid-area:2/1}
+  #app .keyboard-study:has(.spelling) .input-method {grid-area:4/1}
+  #app .keyboard-study:has(.spelling) .letter-guide {grid-area:3/1;max-height:17dvh}
+  #app .keyboard-study:has(.spelling) .answer-controls {grid-area:4/1}
+  #app .keyboard-study:has(.spelling) #finish {grid-area:4/2}
+}
