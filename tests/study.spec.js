@@ -104,7 +104,7 @@ test("4択は4つの登録済み候補で自動採点し、カードは自己評
   await expect(page.locator("[data-choice]")).toHaveCount(4);
   await page.getByRole("button", { name: "moon garden", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "一致率 100% · 覚えた" }),
+    page.getByText("正解！"),
   ).toBeVisible();
   await page.locator("#auto-next").click();
   await expect(page.getByRole("heading", { name: "学習結果", exact: true })).toBeVisible();

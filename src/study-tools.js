@@ -113,3 +113,26 @@ export function cardWordSegments(sentence, items) {
     result.push({ text: sentence.en.slice(cursor) });
   return result;
 }
+
+// Prefer the textbook's explicit link and surface form. For older imports,
+// only infer a link from a whole word or phrase in the same section.
+export function wordExample(word, items) {
+  if (word.kind !== "word") return null;
+  const sentence = items.find(s => s.kind === "sentence" && wordInSentence(word, s));
+  if (!sentence) return null;
+  const parts = [];
+  let cursor = 0;
+  for (const raw of [word.sentenceForm, word.en]) {
+    const form = raw?.replace(/(?:\.{3}|…)+$/u, "").trim();
+    if (!form) continue;
+    for (const match of sentence.en.matchAll(formPattern(form))) {
+      const start = match.index + match[1].length;
+      if (start > cursor) parts.push({ text: sentence.en.slice(cursor, start) });
+      parts.push({ text: match[2], highlight: true });
+      cursor = start + match[2].length;
+    }
+    if (cursor) break;
+  }
+  if (cursor < sentence.en.length) parts.push({ text: sentence.en.slice(cursor) });
+  return { number: sentence.number, parts, ja: sentence.ja };
+}

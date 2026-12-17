@@ -100,23 +100,39 @@ export function createCatalog() {
       <label class="catalog-query"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="catalog-query" aria-label="番号・英語・日本語で検索" type="search" value="${esc(view.query)}" placeholder="${course === "all" ? "全教科を検索" : "番号・語句で検索"}"></label></div>
       <div class="catalog-summary">${course !== "all" ? '<a class="catalog-back" href="#hub/catalog">‹ 教科一覧</a>' : ""}<span role="status"></span><button type="button" id="catalog-type"></button><button type="button" id="catalog-filter" aria-haspopup="dialog">絞り込み</button></div>
       <dialog class="catalog-options" aria-label="教科別検索"><form method="dialog"><h2>検索ツール</h2><button autofocus>閉じる</button></form><h2>教科別検索</h2><nav aria-label="教科別の検索ツール"><a href="#search">英語・セクション検索</a><a href="#subject/geography/search">地理・セクション検索</a><a href="#subject/history/search">歴史・分類検索</a></nav></dialog>
-      <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0"><label class="catalog-group-picker">表示範囲<select id="catalog-group" aria-label="セクション・分類で絞り込み"></select></label><div class="catalog-entries"></div><div class="catalog-pages"><button data-page="-1">前へ</button><span></span><button data-page="1">次へ</button></div></div></div>`;
+      <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0"><label class="catalog-group-picker">表示範囲<select id="catalog-group" aria-label="セクション・分類で絞り込み"></select></label><div class="group-index" role="group" aria-label="表示範囲を選択"></div><div class="catalog-entries"></div><div class="catalog-pages"><button data-page="-1">前へ</button><span></span><button data-page="1">次へ</button></div></div></div>`;
     const get = (s) => app.querySelector(s),
       list = get(".catalog-list"),
       pager = get(".catalog-pages");
     const options = get(".catalog-options");
     get("#catalog-filter").onclick = () => options.showModal();
     const groupSelect = get("#catalog-group");
+    const indexBar = get(".group-index");
+    indexBar.onclick = event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      groupSelect.value = button.value;
+      groupSelect.onchange();
+    };
     function syncGroups() {
       const groups = new Map();
+      const counts = new Map();
+      let total = 0;
       for (const { cid, item, group } of items) {
         if (view.type !== "all" && view.type !== itemType(item)) continue;
+        total++;
+        const key = cid + "/" + group;
+        counts.set(key, (counts.get(key) || 0) + 1);
         groups.set(cid + "/" + group, courses[cid].name + " · " + group);
       }
       if (!groups.has(view.group)) view.group = "";
       groupSelect.replaceChildren(new Option("すべてのセクション・分類", ""));
       for (const [key, label] of groups)
         groupSelect.add(new Option(label, key));
+      indexBar.innerHTML = [...groupSelect.options].map(({value, text}) => {
+        const label = !value ? "すべて" : course === "all" ? text : value.split("/")[1].replace(/^セクション (\d+)$/, "§ $1");
+        return `<button value="${esc(value)}" aria-label="${esc(text)}"><b>${esc(label)}</b><small>${counts.get(value) ?? total}件</small></button>`;
+      }).join("");
       groupSelect.value = view.group;
       groupSelect.parentElement.hidden = groups.size < 2;
     }
@@ -130,6 +146,12 @@ export function createCatalog() {
       const choosing = course === "all" && !q;
       groupSelect.parentElement.hidden =
         choosing || groupSelect.options.length < 3;
+      indexBar.hidden = groupSelect.parentElement.hidden;
+      for (const button of indexBar.children) {
+        button.setAttribute("aria-pressed", String(button.value === view.group));
+        if (button.value === view.group && !indexBar.hidden)
+          indexBar.scrollLeft = button.offsetLeft - (indexBar.clientWidth - button.offsetWidth) / 2;
+      }
       get("#catalog-type").hidden = choosing;
       if (choosing) {
         get("[role=status]").textContent = "教科を選択";

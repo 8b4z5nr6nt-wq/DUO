@@ -349,6 +349,14 @@ document.addEventListener("keydown", (event) => {
     )
   )
     return;
+  if (/^[1-4]$/.test(event.key) && !event.repeat) {
+    const choice = document.querySelector(`#answer-form [data-choice="${Number(event.key) - 1}"]:enabled`);
+    if (choice) {
+      event.preventDefault();
+      choice.click();
+      return;
+    }
+  }
   const action =
     event.key === "ArrowLeft"
       ? "previous"

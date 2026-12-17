@@ -122,6 +122,7 @@ test("単語カードをめくっても元の単語が訳と一緒に残る", as
   await page.locator("#flip-card").click();
   await expect(page.locator(".prompt")).toHaveText("paint");
   await expect(page.locator(".card-answer")).toContainText("描く");
+  await expect(page.locator(".word-example mark")).toHaveText("painted");
 });
 
 test("カードは時間切れで答えも表示し、単語タップは対応する訳だけ、左右スワイプを一度ずつ記録", async ({
@@ -346,3 +347,32 @@ test("長い学習カードは縦操作で動かず、ページ送りで最後�
   ).toBe(true);
   expect((await offsets()).slice(0, 2)).toEqual(before.slice(0, 2));
 });
+
+for (const mode of ["text", "choice", "scribble", "handwriting"]) {
+  test(`単語の回答後だけ用例と和訳を表示する ${mode}`, async ({ page }) => {
+    await seed(page, [...data, ...["draw", "read", "walk"].map((en, i) => ({
+      kind: "word", number: i+2, section: 1, en, ja: "例" + i,
+    }))]);
+    await navigate(page, "学習");
+    await setKind(page, "word");
+    await setDirection(page, "ja-en");
+    await setMode(page, mode);
+    await closeSheet(page);
+    await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+    await expect(page.locator(".word-example")).toHaveCount(0);
+    if (mode === "text") {
+      for (const key of "pax⌫int") await page.locator(`[data-letter="${key}"]`).click();
+      await expect(page.locator("#answer")).toHaveValue("paint");
+    }
+    if (mode === "choice") {
+      await page.locator("#unknown-choice").click();
+      await expect(page.locator(".choice-correct")).toContainText("paint");
+    } else {
+      if (mode === "scribble") await page.locator("#answer").fill("paint");
+      if (mode === "handwriting") await page.locator("#handwriting-answer").click();
+      await page.getByRole("button", { name: "回答を確認" }).click();
+    }
+    await expect(page.locator(".word-example mark")).toHaveText("painted");
+    await expect(page.locator(".word-example")).toContainText("ロボットが月を描いた。");
+  });
+}

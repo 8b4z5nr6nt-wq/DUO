@@ -5,6 +5,7 @@ import {
   scaffoldAnswer,
   dailyWords,
   cardWordSegments,
+  wordExample,
 } from "../src/study-tools.js";
 import { emptyState, validateBackup } from "../src/core.js";
 import { prepareImport } from "../src/materials.js";
@@ -141,4 +142,16 @@ test("既存の例文リンクを優先し、未対応の旧教材は同じセ�
   function expectNumbers(expected) {
     assert.deepEqual(sentenceWords(sentence,words).map(w=>w.number),expected);
   }
+});
+
+test("例文は登録した文中形を優先し、旧形式では同じセクションの単語境界を使う", () => {
+  const sentence = { kind: "sentence", number: 4, section: 2, en: "Painted, repainted and painted.", ja: "例文" };
+  const word = { kind: "word", section: 2, en: "paint", sentenceNumber: 4, sentenceForm: "painted" };
+  const { parts } = wordExample(word, [sentence]);
+  assert.equal(parts.map(p => p.text).join(""), sentence.en);
+  assert.deepEqual(parts.filter(p => p.highlight).map(p => p.text), ["Painted", "painted"]);
+  assert.equal(wordExample({ ...word, section: 3 }, [sentence]), null);
+  const legacy = { kind: "word", section: 2, en: "paint" };
+  assert.equal(wordExample(legacy, [sentence]), null);
+  assert.equal(wordExample(legacy, [{ ...sentence, en: "We paint." }]).parts[1].highlight, true);
 });

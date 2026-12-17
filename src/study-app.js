@@ -1,3 +1,4 @@
+import { spellingHTML, bindSpelling } from "./spelling.js";
 import { actionRow, ring, weekActivity, weekBars } from "./study-overview.js";
 import { modeIcon, chips, sheet, bindSheets } from "./setup-controls.js";
 import { screenPages } from "./screen-pages.js";
@@ -7,6 +8,7 @@ import {
   dailyWords,
   cardWordSegments,
   sentenceWords,
+  wordExample,
 } from "./study-tools.js";
 import {
   nextQuiz,
@@ -944,6 +946,15 @@ export function createStudyApp(
       };
     }
   }
+  function exampleHTML() {
+    if (geography || current().kind !== "word") return "";
+    const example = wordExample(current(), state.items);
+    if (!example) return "";
+    const english = example.parts.map(({ text, highlight }) =>
+      highlight ? `<mark>${esc(text)}</mark>` : esc(text)
+    ).join("");
+    return `<aside class="word-example" aria-label="例文"><small>例文 ${example.number}</small><div lang="en">${english}</div><div lang="ja">${esc(example.ja)}</div></aside>`;
+  }
   function learnCard() {
     const item = current(),
       revealed = study.phase !== "question",
@@ -954,7 +965,7 @@ export function createStudyApp(
         : [{ text: study.direction === "en-ja" ? item.en : item.ja }];
     const ratingButtons = `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>`;
     app.innerHTML = `<div class="learning card-learning">${studyHeader("カード学習")}<div class="card-clock"><span id="timer"></span><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード"><div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>
-        <div class="card-answer" aria-live="polite" ${revealed ? "" : "hidden"}><p>${revealed ? esc(answerText()) : ""}</p></div></section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? ratingButtons : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
+        <div class="card-answer" aria-live="polite" ${revealed ? "" : "hidden"}><p>${revealed ? esc(answerText()) : ""}</p>${revealed ? exampleHTML() : ""}</div></section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? ratingButtons : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
     bindMarks();
     $("#pause").onclick = () => {
       if (!study.paused) advanceClock();
@@ -970,6 +981,7 @@ export function createStudyApp(
       const reveal = () => {
         if (study.paused || busy || study.phase !== "question") return;
         study.phase = "evaluate";
+        $(".card-answer").insertAdjacentHTML("beforeend", exampleHTML());
         showCardAnswer($(".swipe-card"), answerText());
         const flip = $("#flip-card");
         const focusRating = document.activeElement === flip;
@@ -1050,13 +1062,16 @@ export function createStudyApp(
   }
   function typedAnswerHTML(disabled) {
     const parts = !study.freeText && answerScaffold(answerText());
+    if (!parts && study.inputMode === "text" && current().kind === "word" &&
+        answerLanguage(study.direction) === "en" && /^[a-zA-Z '-]{1,36}$/.test(answerText()))
+      return spellingHTML(study.answer, disabled, esc);
     if (!parts)
       return `<label>あなたの回答<textarea id="answer" lang="${answerLanguage(study.direction)}" autocomplete="off" ${disabled}>${esc(study.answer)}</textarea></label>`;
     const values = study.symbolValues || [];
     return `<fieldset class="symbol-answer"><legend>あなたの回答（記号は入力済み）</legend><div class="symbol-slots">${parts.map((p) => (p.slot === undefined ? `<span class="answer-symbol">${esc(p.text)}</span>` : `<textarea ${p.slot === 0 ? 'id="answer"' : ""} data-answer-slot="${p.slot}" aria-label="${p.slot === 0 ? "あなたの回答" : `続きの回答 ${p.slot + 1}`}" lang="${answerLanguage(study.direction)}" rows="2" ${disabled}>${esc(values[p.slot] || "")}</textarea>`)).join("")}</div><button type="button" id="free-text" class="quiet-action" ${disabled}>記号も含めて全文入力する</button></fieldset>`;
   }
   function choiceGrid(reveal) {
-    return `<p>正しい答えを選択</p><div class="choice-grid">${study.choices
+    return `<div class="choice-grid" role="group" aria-label="正しい答えを選択">${study.choices
       .map((v, i) => {
         const correct = v === answerText(),
           selected = v === study.answer;
@@ -1067,7 +1082,7 @@ export function createStudyApp(
               ? "× 選択"
               : ""
           : "";
-        return `<button type="button" data-choice="${i}" ${reveal || study.paused ? "disabled" : ""} class="${reveal && correct ? "choice-correct" : reveal && selected ? "choice-picked" : ""}">${esc(v)}${mark ? ` <small>${mark}</small>` : ""}</button>`;
+        return `<button type="button" data-choice="${i}" ${reveal || study.paused ? "disabled" : ""} class="${reveal && correct ? "choice-correct" : reveal && selected ? "choice-picked" : ""}"><span aria-hidden="true" class="choice-index">${i+1}</span><span>${esc(v)}</span>${mark ? ` <small>${mark}</small>` : ""}</button>`;
       })
       .join("")}</div>`;
   }
@@ -1081,7 +1096,7 @@ export function createStudyApp(
         study.direction,
         study.config,
       );
-      return `<form id="answer-form">${choiceGrid(false)}<button type="button" id="skip" class="quiet-action" ${disabled}>スキップ</button></form>`;
+      return `<form id="answer-form">${choiceGrid(false)}<button type="button" id="unknown-choice" ${disabled}>わからない</button><button type="button" id="skip" class="quiet-action" ${disabled}>スキップ</button></form>`;
     }
     if (study.inputMode === "card")
       return `<form id="answer-form"><p class="muted">答えを思い出してからカードをめくりましょう。</p><button class="primary" ${disabled}>カードをめくる</button><button type="button" id="skip" class="quiet-action" ${disabled}>スキップ</button></form>`;
@@ -1160,6 +1175,7 @@ export function createStudyApp(
       bottom.append(submitButton);
     }
     if ($("#auto-next")) bottom.append($("#auto-next"));
+    if ($("#unknown-choice")) bottom.append($("#unknown-choice"));
     if ($("#skip")) bottom.append($("#skip"));
     bindMarks();
     $("#pause").onclick = () => {
@@ -1228,6 +1244,7 @@ export function createStudyApp(
           }
         };
       }
+      if ($(".spelling")) bindSpelling($(".spelling"), answerText());
       if (input && !study.paused && matchMedia("(pointer: fine)").matches)
         input.focus({ preventScroll: true });
       if (study.inputMode === "handwriting") bindHandwriting();
@@ -1238,6 +1255,10 @@ export function createStudyApp(
             submit();
           }),
       );
+      if ($("#unknown-choice")) $("#unknown-choice").onclick = () => {
+        study.answer = "";
+        submit();
+      };
       $("#answer-form").onsubmit = (e) => {
         e.preventDefault();
         submit();
@@ -1351,10 +1372,17 @@ export function createStudyApp(
             : "意味の一致は自動判断できません。自己判定してください";
     const grading = `<label>回答の正誤（自己判定で変更できます）<select id="correctness"><option value="correct" ${result.exact && !study.timedOut ? "selected" : ""}>正解</option><option value="incorrect" ${!manual && !result.exact && !study.timedOut ? "selected" : ""}>不正解</option><option value="unknown" ${manual && !result.exact && !study.timedOut ? "selected" : ""}>判断保留</option>${study.timedOut ? '<option value="timeout" selected>時間切れ</option>' : ""}</select></label><p>記憶を評価して次へ</p><div class="row">${ratings.map((r, i) => `<button data-rating="${i}" ${study.paused ? "disabled" : ""}>${r}</button>`).join("")}</div><p><button id="retry" ${study.paused ? "disabled" : ""}>覚えてないとして記録し、その場で再挑戦</button></p>`;
     const suggested = `<button id="auto-next" class="primary" ${study.paused ? "disabled" : ""}>${ratings[autoRating]}として記録して次へ</button>`;
-    return `${study.inputMode === "choice" ? choiceGrid(true) : ""}<h2>${study.timedOut ? "時間切れ" : handwritten ? "手書きの回答を見比べましょう" : manual ? "正解と見比べましょう" : `一致率 ${Math.round(score * 100)}% · ${ratings[autoRating]}`}</h2>
+    if (study.inputMode === "choice") {
+      const verdict = study.timedOut ? "時間切れ" : result.exact ? "正解！" : study.answer ? "不正解" : "答えを確認";
+      return `<p class="choice-verdict" role="status">${verdict}</p>${choiceGrid(true)}
+        ${exampleHTML()}${suggested}
+        <details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`;
+    }
+    return `<h2>${study.timedOut ? "時間切れ" : handwritten ? "手書きの回答を見比べましょう" : manual ? "正解と見比べましょう" : `一致率 ${Math.round(score * 100)}% · ${ratings[autoRating]}`}</h2>
       ${manual ? "" : `<p>${status}</p>`}
       <div class="answer-comparison"><div><h3>あなたの回答</h3>${handwritten ? drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review") : `<pre>${esc(study.answer || "（未回答）")}</pre>`}</div>
       <div><h3>正解候補</h3><pre>${result.answers.map(esc).join("\n")}</pre></div></div>
+      ${exampleHTML()}
       ${manual ? grading : `${suggested}<details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`}
       ${manual ? "" : `<details class="study-disclosure"><summary>判定の詳細</summary><p>表記の一致率が90%以上なら「覚えた」、60%以上なら「微妙」と判定します。</p>${result.status === "correct" ? "" : diffHTML(study.answer, answerText())}</details>`}`;
   }
