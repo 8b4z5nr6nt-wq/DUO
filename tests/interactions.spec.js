@@ -203,27 +203,16 @@ test("引用符と通貨記号は入力欄に用意し、文字部分を入力�
   await closeSheet(page);
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
   await page.locator("#answer-form").waitFor();
-  if (await page.locator(".spelling").count()) {
+  await expect(page.locator(".fixed-letter")).toHaveText(["“", "”", "$", "."]);
+  if (await page.evaluate(() => matchMedia("(pointer: fine)").matches)) {
+    await expect(page.locator(".letter-keys")).toBeHidden();
+    await expect(page.locator("#answer")).toBeFocused();
+    await page.keyboard.type("Hellocosts25");
+  } else {
     await expect(page.locator("#answer")).toHaveAttribute("inputmode","none");
     for (const key of "⇧hellocosts25") await page.locator(`[data-letter="${key}"]`).click();
-    await expect(page.locator("#answer")).toHaveValue("“Hello” costs $25.");
-  } else {
-    await expect(page.locator(".answer-symbol")).toContainText([
-      "“",
-      "”",
-      " ",
-      " ",
-      "$",
-      ".",
-    ]);
-    const slots = page.locator("[data-answer-slot]");
-    await expect(slots).toHaveCount(3);
-    await slots.nth(0).fill("Hello");
-    await slots.nth(0).press("Enter");
-    await expect(slots.nth(1)).toBeFocused();
-    await slots.nth(1).fill("costs");
-    await slots.nth(2).fill("25");
   }
+  await expect(page.locator("#answer")).toHaveValue("“Hello” costs $25.");
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "一致率 100% · 覚えた" }),
@@ -368,7 +357,12 @@ for (const mode of ["text", "choice", "scribble", "handwriting"]) {
     await page.getByRole("button", { name: "学習を開始", exact: true }).click();
     await expect(page.locator(".word-example")).toHaveCount(0);
     if (mode === "text") {
-      for (const key of "pax⌫int") await page.locator(`[data-letter="${key}"]`).click();
+      await page.locator(".spelling").waitFor();
+      if (await page.evaluate(() => matchMedia("(pointer: fine)").matches)) {
+        await page.keyboard.type("pax");
+        await page.keyboard.press("Backspace");
+        await page.keyboard.type("int");
+      } else for (const key of "pax⌫int") await page.locator(`[data-letter="${key}"]`).click();
       await expect(page.locator("#answer")).toHaveValue("paint");
     }
     if (mode === "choice") {
@@ -384,6 +378,7 @@ for (const mode of ["text", "choice", "scribble", "handwriting"]) {
   });
 }
 test("スマホの英文入力で単語をまたいで入力と削除ができる",async ({page})=>{
+  test.skip(!test.info().project.use.hasTouch, "タッチ端末のキー配置");
   await page.setViewportSize({width:360,height:640});
   await seed(page,[{kind:"sentence",number:1,section:1,en:"Take it back. This is a long question to check the layout on a small mobile device.",ja:"取り消して。小さなスマホでも長い問題文が隠れず、入力中に読み返せることを確認します。"}]);
   await navigate(page,"学習");
@@ -432,3 +427,28 @@ for (const kind of ["word", "sentence"]) {
     expect(attempts[1].rating).toBe(attempts[2].rating);
   });
 }
+
+test("PCの文字枠で空白を越えて削除し、クリックした位置を修正してEnterで採点", async ({ page }) => {
+  test.skip(test.info().project.use.hasTouch, "物理キーボードの操作");
+  await seed(page, [{ kind: "sentence", number: 1, section: 1, en: "Go on!", ja: "続けて！" }]);
+  await navigate(page, "学習");
+  await setDirection(page, "ja-en");
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  const field = page.locator("#answer");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("Go");
+  await expect(field).toHaveValue("Go ");
+  await page.keyboard.press("Backspace");
+  await expect(field).toHaveValue("G");
+  await page.keyboard.type("oxn");
+  await expect(field).toHaveValue("Go xn!");
+  await page.locator(".guide-word").nth(1).locator("span").first().click();
+  await page.keyboard.press("Delete");
+  await page.keyboard.type("o");
+  await expect(field).toHaveValue("Go on!");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#retry-now")).toBeVisible();
+  await page.locator("#retry-now").click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+});

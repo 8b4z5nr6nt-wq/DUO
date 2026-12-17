@@ -1144,7 +1144,7 @@ header :focus-visible {
   #app .keyboard-study:has(.spelling) #timer { font-size: 12px; line-height: 1.2; }
   #app .keyboard-study .spelling .letter-guide { max-height: 15dvh; }
 }
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 500px) and (orientation: landscape) and (pointer: coarse) {
   #app .keyboard-study.learning:has(.spelling) {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
@@ -1174,4 +1174,42 @@ header :focus-visible {
   #app .keyboard-study:has(.spelling) .letter-guide {grid-area:3/1;max-height:17dvh}
   #app .keyboard-study:has(.spelling) .answer-controls {grid-area:4/1}
   #app .keyboard-study:has(.spelling) #finish {grid-area:4/2}
+}
+
+.typing-tip { display: none; }
+@media (pointer: fine) {
+  #app .keyboard-study .spelling .letter-keys { display: none; }
+  #app .keyboard-study .spelling {
+    display: block;
+    width: 100%;
+    max-width: 56rem;
+    position: relative;
+  }
+  #app .keyboard-study .spelling #answer {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+  #app .keyboard-study .spelling .letter-guide {
+    max-height: 36dvh;
+    gap: 14px 22px;
+    margin: 14px auto;
+    padding: 8px 0;
+    cursor: text;
+    user-select: none;
+  }
+  .guide-word { gap: 4px; }
+  .letter-guide span {
+    height: 34px;
+    font: 23px/32px monospace;
+  }
+  .letter-guide .next-letter { background: var(--active); }
+  .spelling:focus-within .next-letter { box-shadow: inset 2px 0 var(--accent); }
+  .spelling:focus-within .selected-letter { background: var(--accent); color: white; }
+  .typing-tip { display: block; text-align: center; color: var(--muted); font-size: 13px; }
 }

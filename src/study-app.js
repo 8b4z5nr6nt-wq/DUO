@@ -1065,7 +1065,6 @@ export function createStudyApp(
     if (
       study.inputMode === "text" &&
       answerLanguage(study.direction) === "en" &&
-      (current().kind === "word" || matchMedia("(max-width: 600px), (pointer: coarse) and (max-height: 500px)").matches) &&
       /[a-z0-9]/i.test(answerText())
     )
       return spellingHTML(study.answer, disabled, esc, answerText());
