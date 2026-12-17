@@ -1,3 +1,4 @@
+import { spellingFeedback } from "./spelling-feedback.js";
 import { spellingHTML, bindSpelling } from "./spelling.js";
 import { actionRow, ring, weekActivity, weekBars } from "./study-overview.js";
 import { modeIcon, chips, sheet, bindSheets } from "./setup-controls.js";
@@ -1368,13 +1369,17 @@ export function createStudyApp(
         ${exampleHTML()}${suggested}
         <details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`;
     }
+    const feedback =
+      study.inputMode === "text" && !result.exact && study.answer.trim()
+        ? spellingFeedback(study.answer, result.answers, study.config, esc)
+        : null;
     return `<h2>${study.timedOut ? "時間切れ" : handwritten ? "手書きの回答を見比べましょう" : manual ? "正解と見比べましょう" : `一致率 ${Math.round(score * 100)}% · ${ratings[autoRating]}`}</h2>
       ${manual ? "" : `<p>${status}</p>`}
-      <div class="answer-comparison"><div><h3>あなたの回答</h3>${handwritten ? drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review") : `<pre>${esc(study.answer || "（未回答）")}</pre>`}</div>
-      <div><h3>正解候補</h3><pre>${result.answers.map(esc).join("\n")}</pre></div></div>
+      <div class="answer-comparison"><div><h3>あなたの回答</h3>${handwritten ? drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review") : `<pre>${feedback?.input ?? esc(study.answer || "（未回答）")}</pre>`}</div>
+      <div><h3>正解候補</h3><pre>${(feedback?.answers ?? result.answers.map(esc)).join("\n")}</pre></div></div>
       ${exampleHTML()}
       ${manual ? grading : `${suggested}<details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`}
-      ${manual ? "" : `<details class="study-disclosure"><summary>判定の詳細</summary><p>表記の一致率が90%以上なら「覚えた」、60%以上なら「微妙」と判定します。</p>${result.status === "correct" ? "" : diffHTML(study.answer, answerText())}</details>`}`;
+      ${manual ? "" : `<details class="study-disclosure"><summary>判定の詳細</summary><p>表記の一致率が90%以上なら「覚えた」、60%以上なら「微妙」と判定します。</p>${feedback || result.exact ? "" : diffHTML(study.answer, answerText())}</details>`}`;
   }
   async function recordAttempt(rating, correctness, retry = false) {
     if (study.paused || busy) return false;

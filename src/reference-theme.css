@@ -1213,3 +1213,13 @@ header :focus-visible {
   .spelling:focus-within .selected-letter { background: var(--accent); color: white; }
   .typing-tip { display: block; text-align: center; color: var(--muted); font-size: 13px; }
 }
+
+.answer-comparison pre :is(del, ins) {
+  padding: 0;
+  border-radius: 2px;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.answer-comparison pre del { color: #ab1735; background: #ffe3e9; }
+.answer-comparison pre ins { color: #006444; background: #d0f8e7; }

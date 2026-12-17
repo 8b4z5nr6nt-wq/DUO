@@ -452,3 +452,26 @@ test("PCの文字枠で空白を越えて削除し、クリックした位置を
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("");
 });
+
+test("キーボード採点の直後に誤字と正しい文字を色分けし、解き直すと強調が消える", async ({ page }) => {
+  await seed(page, [{ kind: "sentence", number: 1, section: 1, en: "Cat and dog.", ja: "猫と犬。" }]);
+  await navigate(page, "学習");
+  await setDirection(page, "ja-en");
+  await setMode(page, "text");
+  await closeSheet(page);
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  await page.locator("#answer").fill("Cxtanddig");
+  await page.getByRole("button", { name: "回答を確認" }).click();
+  const errors = page.locator(".answer-comparison del");
+  const correct = page.locator(".answer-comparison ins");
+  await expect(errors).toHaveText(["x", "i"]);
+  await expect(correct).toHaveText(["a", "o"]);
+  await expect(errors.first()).toHaveCSS("color", "rgb(171, 23, 53)");
+  await expect(correct.first()).toHaveCSS("color", "rgb(0, 100, 68)");
+  await page.locator("#retry-now").click();
+  await page.locator("#answer").fill("Catanddog");
+  await page.getByRole("button", { name: "回答を確認" }).click();
+  await expect(page.locator(".answer-comparison")).toBeVisible();
+  await expect(errors).toHaveCount(0);
+  await expect(correct).toHaveCount(0);
+});
