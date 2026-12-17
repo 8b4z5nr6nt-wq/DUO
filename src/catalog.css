@@ -1,0 +1,217 @@
+.ws-catalog .catalog-list {
+  padding: 4px 2px 20px;
+}
+.course-grid,
+.catalog-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 16px);
+}
+#app .course-tile {
+  --tone: #2555be;
+  --wash: #e4edff;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--tone) 15%, white);
+  background: linear-gradient(140deg, var(--wash), var(--surface) 130%);
+  padding: clamp(12px, 3vw, 24px);
+  box-shadow: 0 3px 5px #12244605;
+}
+#app [data-course="geography"].course-tile {
+  --wash: #daf5ed;
+  --tone: #0b7662;
+}
+#app [data-course="history"].course-tile {
+  --wash: #ffeed5;
+  --tone: #a45616;
+}
+#app [data-course="ja"].course-tile {
+  --wash: #f2e6ff;
+  --tone: #8341a7;
+}
+.course-tile > div {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+}
+.course-tile i {
+  color: var(--tone);
+  font-size: 19px;
+}
+#app .course-tile .scene {
+  width: clamp(62px, 10dvh, 108px);
+  height: auto;
+}
+#app .course-tile strong {
+  font-size: clamp(18px, 3vw, 22px);
+  font-weight: 700;
+}
+.course-tile small {
+  color: var(--tone);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#app .course-tile progress {
+  width: 100%;
+  height: 6px;
+  margin: 6px 0 0;
+  accent-color: var(--tone);
+  background: #fff;
+}
+.course-tile progress::-webkit-progress-bar {
+  background: #fff;
+}
+.course-tile progress::-webkit-progress-value {
+  background: var(--tone);
+}
+#app .directory h2 {
+  font-size: 16px;
+  margin: 22px 0 10px;
+}
+#app .catalog-shortcuts button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 58px;
+  padding: 8px 12px;
+  font-size: 15px;
+  background: var(--surface);
+  border-radius: 14px;
+}
+.catalog-shortcuts b {
+  font-size: 21px;
+  color: var(--accent);
+}
+.catalog-shortcuts [data-shortcut="favorite"] b,
+.item-info .fav {
+  color: #b26300;
+}
+.catalog-shortcuts small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.catalog-actions:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+#app .catalog-actions > * {
+  width: auto;
+  min-width: 0;
+  font-size: 14px;
+  padding: 6px 10px;
+}
+#app .catalog-actions select {
+  flex: 1;
+}
+#app #conceal {
+  color: var(--accent);
+  background: var(--active);
+  border-color: transparent;
+}
+#app .catalog-group-title {
+  margin: 8px 0;
+  background: #eaf0fd;
+  align-items: center;
+}
+.catalog-line {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 15px;
+  margin: 7px 0;
+}
+#app .catalog-item {
+  border: 0;
+  gap: 10px;
+  padding: 12px;
+  grid-template-columns: minmax(3ch, auto) minmax(0, 1fr) auto;
+}
+#app .catalog-item small {
+  font:
+    600 12px/22px ui-monospace,
+    monospace;
+  padding-inline: 6px;
+  background: #f1f4fa;
+  border-radius: 6px;
+}
+#app .catalog-item strong {
+  display: block;
+  line-height: 1.45;
+  font-size: 1.05em;
+}
+#app .catalog-item p {
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+.catalog-line .catalog-token {
+  margin-top: 7px;
+}
+.item-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+#app .item-info :is(span, b) {
+  font-size: 12px;
+  font-weight: 550;
+}
+.item-info .review {
+  color: #a12d51;
+}
+#app .item-info [data-grade="2"] {
+  color: #087454;
+}
+#app .item-info :is([data-grade="0"], [data-grade="1"]) {
+  color: #97480c;
+}
+.item-info span::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  margin: 0 5px 2px 0;
+}
+#app .reveal-one {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 0 12px 12px;
+  background: var(--active);
+  border: none;
+  color: var(--accent);
+  min-height: 38px;
+  font-size: 14px;
+}
+#app .reveal-one[aria-expanded="true"] {
+  background: #f2f5fa;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  #app .course-tile:hover,
+  .catalog-line:hover {
+    border-color: var(--accent);
+  }
+}
+@media (min-width: 800px), (orientation: landscape) and (min-width: 620px) {
+  .course-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 370px) {
+  #app .catalog-shortcuts button {
+    flex-wrap: wrap;
+    padding: 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  #app .catalog-summary :is(a, button, [role="status"]) {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+}

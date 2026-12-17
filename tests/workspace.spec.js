@@ -463,3 +463,34 @@ test.describe("ホームの時間帯", () => {
     expect(await animations()).toEqual([]);
   });
 });
+
+test("一覧でマークと習得状況を絞り込み、答えを一問ずつ開く", async ({ page }) => {
+  await importFile(page, [
+    {...english[0], favorite:true},
+    {...english[0], number:2, en:"The stars shine.", ja:"星が輝く。", review:true}
+  ]);
+  await selectTab(page, "catalog");
+  await expect(page.locator(".course-tile")).toHaveCount(4);
+  await page.locator("[data-shortcut=favorite]").click();
+  const rows = page.locator(".catalog-item");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("fictional");
+  await page.locator("#catalog-return").click();
+  await page.locator("[data-shortcut=review]").click();
+  await page.locator("#catalog-state").selectOption("review");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("stars");
+  await page.locator("#catalog-state").selectOption("all");
+  await page.locator(".course-tile[data-course=en]").click();
+  await page.locator("#catalog-state").selectOption("new");
+  await expect(rows).toHaveCount(2);
+  await page.locator("#conceal").click();
+  await expect(rows.locator("p").first()).toBeHidden();
+  await page.locator(".reveal-one").first().click();
+  await expect(rows.locator("p").first()).toBeVisible();
+  await expect(rows.locator("p").last()).toBeHidden();
+  await page.locator("#catalog-state").selectOption("done");
+  await expect(rows).toHaveCount(0);
+  await page.locator("#catalog-clear").click();
+  await expect(rows).toHaveCount(2);
+});
