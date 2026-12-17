@@ -1223,3 +1223,24 @@ header :focus-visible {
 }
 .answer-comparison pre del { color: #ab1735; background: #ffe3e9; }
 .answer-comparison pre ins { color: #006444; background: #d0f8e7; }
+
+.keyboard-study .sentence-vocabulary {
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.keyboard-study .review-word {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.keyboard-study .review-word strong { color: var(--accent); }
+#app .keyboard-study .learning-card:has(.sentence-vocabulary) > :is(p, h2) {
+  margin-block: 4px;
+}
+#app .keyboard-study .learning-card:has(.sentence-vocabulary) .answer-comparison {
+  margin-block: 8px;
+  gap: 8px;
+}

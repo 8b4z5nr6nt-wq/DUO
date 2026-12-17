@@ -9,6 +9,7 @@ import {
   dailyWords,
   cardWordSegments,
   sentenceWords,
+  wordInSentence,
   wordExample,
 } from "./study-tools.js";
 import {
@@ -1378,6 +1379,7 @@ export function createStudyApp(
       <div class="answer-comparison"><div><h3>あなたの回答</h3>${handwritten ? drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review") : `<pre>${feedback?.input ?? esc(study.answer || "（未回答）")}</pre>`}</div>
       <div><h3>正解候補</h3><pre>${(feedback?.answers ?? result.answers.map(esc)).join("\n")}</pre></div></div>
       ${exampleHTML()}
+      ${study.inputMode === "text" && !geography ? answerVocabulary() : ""}
       ${manual ? grading : `${suggested}<details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`}
       ${manual ? "" : `<details class="study-disclosure"><summary>判定の詳細</summary><p>表記の一致率が90%以上なら「覚えた」、60%以上なら「微妙」と判定します。</p>${feedback || result.exact ? "" : diffHTML(study.answer, answerText())}</details>`}`;
   }
@@ -1941,14 +1943,24 @@ export function createStudyApp(
   function section(n) {
     search(n);
   }
-  function vocabularyList(sentence) {
+  function answerVocabulary() {
+    const item = current();
+    const sentence = item.kind === "sentence"
+      ? item
+      : state.items.find(s => s.kind === "sentence" && wordInSentence(item, s));
+    return sentence ? vocabularyList(sentence, true) : "";
+  }
+  function vocabularyList(sentence, inline = false) {
     const words = sentenceWords(sentence, state.items);
+    if (inline && !words.length) return "";
     return `<section class="sentence-vocabulary" aria-labelledby="vocabulary-title"><h2 id="vocabulary-title">この例文の単語・熟語</h2>${
       words.length
         ? `<ul>${words
             .map((word) => {
               const form = word.sentenceForm;
-              return `<li><a href="${href(`detail/word/${word.number}/in/${sentence.number}`)}"><span><strong lang="en">${esc(word.en)}</strong>${form && form.toLowerCase() !== word.en.toLowerCase() ? `<small>文中の形 <span lang="en">${esc(form)}</span></small>` : ""}</span><span>${esc(word.sentenceTranslation || word.ja)}</span><span aria-hidden="true">›</span></a></li>`;
+              const content = `<span><strong lang="en">${esc(word.en)}</strong>${form && form.toLowerCase() !== word.en.toLowerCase() ? `<small>文中の形 <span lang="en">${esc(form)}</span></small>` : ""}</span><span>${esc(word.sentenceTranslation || word.ja)}</span>`;
+              if (inline) return `<li class="review-word">${content}</li>`;
+              return `<li><a href="${href(`detail/word/${word.number}/in/${sentence.number}`)}">${content}<span aria-hidden="true">›</span></a></li>`;
             })
             .join("")}</ul>`
         : '<p class="muted">この例文に対応する単語はまだ登録されていません。</p>'

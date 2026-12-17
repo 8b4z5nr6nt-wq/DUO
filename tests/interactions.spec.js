@@ -475,3 +475,28 @@ test("キーボード採点の直後に誤字と正しい文字を色分けし�
   await expect(errors).toHaveCount(0);
   await expect(correct).toHaveCount(0);
 });
+
+for (const kind of ["sentence", "word"]) {
+  test(`キーボード採点後だけ例文の単語と文中の形を表示する ${kind}`, async ({ page }) => {
+    await seed(page, [
+      data[0], data[2],
+      { kind: "word", number: 2, section: 1, sentenceNumber: 1, en: "moon", ja: "月" },
+      { kind: "word", number: 3, section: 1, en: "sun", ja: "太陽" },
+    ]);
+    await navigate(page, "学習");
+    await setKind(page, kind);
+    await setDirection(page, "ja-en");
+    await setMode(page, "text");
+    await closeSheet(page);
+    await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+    const list = page.locator(".sentence-vocabulary");
+    await expect(list).toHaveCount(0);
+    await page.getByRole("button", { name: "回答を確認" }).click();
+    await expect(list.locator("strong")).toHaveText(["paint", "moon"]);
+    await expect(list).toContainText("文中の形 painted");
+    await expect(list).toContainText("描いた");
+    await expect(list).toContainText("月");
+    await page.locator("#retry-now").click();
+    await expect(list).toHaveCount(0);
+  });
+}
