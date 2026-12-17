@@ -62,7 +62,7 @@ test("オフラインで再読み込み・検索・4方向学習・履歴保存�
     .getByRole("button", { name: "覚えてないとして記録し、その場で再挑戦" })
     .click();
   await expect(
-    page.getByText("再挑戦中：前の間違いの記録は残ります。"),
+    page.getByText("再挑戦中：前の回答の記録は残ります。"),
   ).toBeVisible();
   await page.getByLabel("あなたの回答").fill("MOON  GARDEN");
   await page.getByLabel("あなたの回答").press("Enter");

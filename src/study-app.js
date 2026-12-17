@@ -1169,7 +1169,7 @@ export function createStudyApp(
     }
     const item = current(),
       prompt = study.direction === "en-ja" ? item.en : item.ja;
-    app.innerHTML = `<div class="learning${study.inputMode === "text" ? " keyboard-study" : ""}">${studyHeader(study.dailyDate ? "今日の10問" : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の間違いの記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
+    app.innerHTML = `<div class="learning${study.inputMode === "text" ? " keyboard-study" : ""}">${studyHeader(study.dailyDate ? "今日の10問" : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の回答の記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
     const bottom = document.createElement("div");
     bottom.className = "answer-controls";
     $("#finish").before(bottom);
@@ -1178,7 +1178,17 @@ export function createStudyApp(
       submitButton.setAttribute("form", "answer-form");
       bottom.append(submitButton);
     }
-    if ($("#auto-next")) bottom.append($("#auto-next"));
+    if ($("#auto-next")) {
+      bottom.append($("#auto-next"));
+      if (study.inputMode === "text") {
+        const retry = document.createElement("button");
+        retry.id = "retry-now";
+        retry.type = "button";
+        retry.textContent = "解き直す";
+        retry.disabled = study.paused;
+        bottom.append(retry);
+      }
+    }
     if ($("#unknown-choice")) bottom.append($("#unknown-choice"));
     if ($("#skip")) bottom.append($("#skip"));
     bindMarks();
@@ -1280,42 +1290,19 @@ export function createStudyApp(
               next();
           }),
       );
-      if ($("#auto-next"))
-        $("#auto-next").onclick = async () => {
-          const result = study.judgment || answerJudgment();
-          const score =
-            study.inputMode === "choice"
-              ? Number(result.exact)
-              : matchScore(study.answer, result.answers, study.config);
-          if (
-            await recordAttempt(
-              study.timedOut ? 0 : memoryRating(score),
-              $("#correctness").value,
-            )
-          )
-            next();
-        };
-      $("#retry").onclick = async () => {
-        const correctness = $("#correctness").value;
-        if (await recordAttempt(0, correctness, true)) {
-          study.phase = "question";
-          study.elapsed = 0;
-          study.activeSeconds = 0;
-          study.hints = 0;
-          study.answer = "";
-          study.symbolValues = [];
-          study.freeText = false;
-          study.wordHints = 0;
-          study.choices = null;
-          study.drawing = emptyDrawing();
-          study.retried = true;
-          study.timedOut = false;
-          study.judgment = null;
-          study.paused = false;
-          study.lastTick = performance.now();
-          learn();
+      const recordAndContinue = async (rating, retry) => {
+        if (await recordAttempt(rating, $("#correctness").value, retry)) {
+          if (retry) resetQuestion(true);
+          else next();
         }
       };
+      if ($("#auto-next")) {
+        const suggestedRating = Number($("#auto-next").dataset.suggestedRating);
+        $("#auto-next").onclick = () => recordAndContinue(suggestedRating, false);
+        if ($("#retry-now"))
+          $("#retry-now").onclick = () => recordAndContinue(suggestedRating, true);
+      }
+      $("#retry").onclick = () => recordAndContinue(0, true);
     }
     updateClockUI();
   }
@@ -1375,7 +1362,7 @@ export function createStudyApp(
             ? "スペルミスの可能性"
             : "意味の一致は自動判断できません。自己判定してください";
     const grading = `<label>回答の正誤（自己判定で変更できます）<select id="correctness"><option value="correct" ${result.exact && !study.timedOut ? "selected" : ""}>正解</option><option value="incorrect" ${!manual && !result.exact && !study.timedOut ? "selected" : ""}>不正解</option><option value="unknown" ${manual && !result.exact && !study.timedOut ? "selected" : ""}>判断保留</option>${study.timedOut ? '<option value="timeout" selected>時間切れ</option>' : ""}</select></label><p>記憶を評価して次へ</p><div class="row">${ratings.map((r, i) => `<button data-rating="${i}" ${study.paused ? "disabled" : ""}>${r}</button>`).join("")}</div><p><button id="retry" ${study.paused ? "disabled" : ""}>覚えてないとして記録し、その場で再挑戦</button></p>`;
-    const suggested = `<button id="auto-next" class="primary" ${study.paused ? "disabled" : ""}>${ratings[autoRating]}として記録して次へ</button>`;
+    const suggested = `<button id="auto-next" data-suggested-rating="${autoRating}" class="primary" ${study.paused ? "disabled" : ""}>${ratings[autoRating]}として記録して次へ</button>`;
     if (study.inputMode === "choice") {
       const verdict = study.timedOut ? "時間切れ" : result.exact ? "正解！" : study.answer ? "不正解" : "答えを確認";
       return `<p class="choice-verdict" role="status">${verdict}</p>${choiceGrid(true)}
@@ -1445,6 +1432,9 @@ export function createStudyApp(
       return;
     }
     study.index++;
+    resetQuestion(false);
+  }
+  function resetQuestion(retried) {
     Object.assign(study, {
       phase: "question",
       choices: null,
@@ -1457,7 +1447,8 @@ export function createStudyApp(
       freeText: false,
       wordHints: 0,
       drawing: emptyDrawing(),
-      retried: false,
+      retried,
+      paused: false,
       timedOut: false,
       judgment: null,
     });

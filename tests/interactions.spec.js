@@ -404,3 +404,31 @@ test("スマホの英文入力で単語をまたいで入力と削除ができ�
   for(const key of "⇧takei⌫⌫eitb") await page.locator(`[data-letter="${key}"]`).click();
   await expect(page.locator("#answer")).toHaveValue("Take it b");
 });
+
+for (const kind of ["word", "sentence"]) {
+  test(`キーボードで正誤を保ったまま同じ問題を解き直せる ${kind}`, async ({ page }) => {
+    await seed(page, [{ kind, number: 1, section: 1, en: "go on", ja: "続ける" }]);
+    await navigate(page, "学習");
+    await setKind(page, kind);
+    await setDirection(page, "ja-en");
+    await setMode(page, "text");
+    await closeSheet(page);
+    await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+    const retry = page.getByRole("button", { name: "解き直す", exact: true });
+    for (const answer of ["xxxx", "go on", "go on"]) {
+      await expect(page.locator(".prompt")).toHaveText("続ける");
+      await expect(page.locator("#answer")).toHaveValue("");
+      await page.locator("#answer").fill(answer);
+      await page.getByRole("button", { name: "回答を確認" }).click();
+      await expect(retry).toBeInViewport();
+      if ((await stored(page)).sessions.at(-1).attempts.length === 2) break;
+      await retry.click();
+    }
+    await page.locator("#auto-next").click();
+    await expect(page.getByRole("heading", { name: "学習結果", exact: true })).toBeVisible();
+    const attempts = (await stored(page)).sessions.at(-1).attempts;
+    expect(attempts.map(a => a.correctness)).toEqual(["incorrect", "correct", "correct"]);
+    expect(attempts.map(a => a.retry)).toEqual([false, true, true]);
+    expect(attempts[1].rating).toBe(attempts[2].rating);
+  });
+}
