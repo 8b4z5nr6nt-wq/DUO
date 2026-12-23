@@ -76,7 +76,7 @@ test("番号範囲・部分登録・種類と方向別絞り込み", () => {
   assert.equal(selectItems(s, { ...o, filter: "due" }).length, 1);
   s.items[0].favorite = true;
   assert.equal(selectItems(s, { ...o, filter: "favorite" }).length, 1);
-  assert.equal(selectItems(s, { ...o, filter: "review" }).length, 0);
+  assert.deepEqual(selectItems(s, { ...o, filter: "review" }), selectItems(s, { ...o, filter: "all" }));
   assert.equal(shuffle(s.items, () => 0).length, 4);
   assert.notDeepEqual(
     shuffle(s.items, () => 0),

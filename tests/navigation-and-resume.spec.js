@@ -159,14 +159,18 @@ test("ホームから復習と予定を開き、カードをめくっても位�
 
 test("ホームの要復習件数が教材と一致し、選んだ向きでその問題だけを復習する", async ({ page }) => {
   await seed(page);
-  await page.goto("/#detail/sentence/1");
-  await page.locator("#review").click();
-  await expect(page.locator("#review")).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/#home");
+  await page.locator("#quick-start").click();
+  const prompt = await page.locator(".prompt").innerText();
+  await page.locator("#skip").click();
+  await expect(page.locator(".study-position")).toContainText("2 / 2");
+  await page.locator("#pause").click();
+  await page.locator("#finish").click();
   await page.locator("#subject-tabs [data-tab=home]").click();
   const review = page.locator(".ws-home a[href='#review']");
   await expect(review).toContainText("1問");
   await review.click();
-  await page.locator("[data-review-direction=ja-en]").click();
+  await page.locator("[data-review-direction]").click();
   await expect(page.locator(".study-position")).toContainText("1 / 1 問");
-  await expect(page.locator(".prompt")).toContainText("私のロボット");
+  await expect(page.locator(".prompt")).toHaveText(prompt);
 });

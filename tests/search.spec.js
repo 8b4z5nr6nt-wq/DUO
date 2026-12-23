@@ -320,19 +320,16 @@ test("詳細の前後移動は登録済みの同じ種類だけにし、マー�
   await expectSection(page, 1, ["単語001"]);
   await stage(page).locator("a.list-item").click();
   await page.getByRole("button", { name: "☆ お気に入り", exact: true }).click();
-  await page.getByRole("button", { name: "要復習にする", exact: true }).click();
+  await expect(page.locator("#review")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "★ お気に入り解除", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "要復習を解除", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "一覧へ", exact: true }).click();
   await expect(toggle(page)).toHaveText("単語 ⇄");
   await expect(page.getByLabel("番号・英語・日本語")).toHaveValue("001");
   await expectSection(page, 1, ["単語001"]);
   await expect(stage(page).locator(".item-meta")).toContainText("お気に入り");
-  await expect(stage(page).locator(".item-meta")).toContainText("要復習");
+  await expect(stage(page).locator(".item-meta")).not.toContainText("要復習");
   await page.reload();
   await toggle(page).click();
   await expect(stage(page).locator(".item-meta")).toContainText("お気に入り");

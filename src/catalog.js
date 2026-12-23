@@ -26,7 +26,6 @@ const types = [
 const filters = [
   ["all", "すべて", () => true],
   ["favorite", "お気に入り", ({ item }) => item.favorite],
-  ["review", "要復習", ({ item }) => item.review],
   ["weak", "苦手", ({ grade }) => grade === 0 || grade === 1],
   ["new", "未評価", ({ grade }) => grade == null],
   ["done", "覚えた", ({ grade }) => grade === 2],
@@ -106,10 +105,10 @@ export function createCatalog() {
             .join("")
         : "";
     const shortcuts = filters
-      .slice(1, 3)
+      .filter(([id]) => id === "favorite")
       .map(
         ([id, label, test]) =>
-          `<button data-shortcut="${id}"><b aria-hidden="true">${id === "favorite" ? "★" : "↻"}</b>${label}<small>${items.filter(test).length}件</small></button>`,
+          `<button data-shortcut="${id}"><b aria-hidden="true">★</b>${label}<small>${items.filter(test).length}件</small></button>`,
       )
       .join("");
     items.sort(
@@ -267,7 +266,7 @@ export function createCatalog() {
               grade == null
                 ? "未評価"
                 : ["覚えていない", "微妙", "覚えた"][grade];
-            const marks = `${item.favorite ? '<b class="fav" aria-label="お気に入り">★</b>' : ""}${item.review ? '<b class="review">要復習</b>' : ""}`;
+            const marks = `${item.favorite ? '<b class="fav" aria-label="お気に入り">★</b>' : ""}`;
             return (
               heading +
               `<div class="catalog-line">

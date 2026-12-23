@@ -297,11 +297,13 @@ a.ws-test {
   align-items: center;
   gap: 4px;
 }
-#show-marks {
+#app .favorite-star {
   min-width: 44px;
   min-height: 44px;
   font-size: 1.35rem;
 }
-#study-marks button[aria-pressed="true"]::before {
-  content: "✓ ";
+#app .favorite-star[aria-pressed="true"] {
+  background: #fff4cf;
+  color: #945200;
+  border-color: #efc65e;
 }

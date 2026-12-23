@@ -155,7 +155,6 @@ export function selectItems(state, options) {
       if (options.filter === "due" && (!record || record.due > Date.now()))
         return false;
       if (options.filter === "favorite" && !item.favorite) return false;
-      if (options.filter === "review" && !item.review) return false;
       return true;
     })
     .sort(

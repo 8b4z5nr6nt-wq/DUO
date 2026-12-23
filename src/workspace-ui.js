@@ -335,7 +335,6 @@ export function createWorkspace(app, notify, versionCard) {
               cid,
               courseItems(st).filter(
                 (i) =>
-                  i.review ||
                   (i.kind
                     ? ["en-ja", "ja-en"].some((d) => {
                         const r = st.records?.[identity(i) + ":" + d];

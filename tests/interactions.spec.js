@@ -496,6 +496,13 @@ for (const kind of ["sentence", "word"]) {
     await expect(list).toContainText("文中の形 painted");
     await expect(list).toContainText("描いた");
     await expect(list).toContainText("月");
+    if (kind === "sentence") {
+      const star = list.locator(".favorite-star").first();
+      await star.click();
+      await expect(star).toHaveText("★");
+      await expect(page.locator(".study-header .favorite-star")).toHaveText("☆");
+      expect((await stored(page)).items.find(i => i.kind === "word" && i.number === 1).favorite).toBe(true);
+    }
     await page.locator("#retry-now").click();
     await expect(list).toHaveCount(0);
   });

@@ -160,9 +160,7 @@
   font-size: 12px;
   font-weight: 550;
 }
-.item-info .review {
-  color: #a12d51;
-}
+.catalog-shortcuts > button:only-child { grid-column: 1 / -1; }
 #app .item-info [data-grade="2"] {
   color: #087454;
 }

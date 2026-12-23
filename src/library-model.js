@@ -116,7 +116,7 @@ export function readiness(test, state) {
   for (const i of items) {
     const value = rating(state, i);
     if (value != null) counts[value]++;
-    if (value !== 2 || i.review) weak.push(i);
+    if (value !== 2) weak.push(i);
   }
   const assessed = counts.reduce((a, b) => a + b, 0);
   const total = test.to - test.from + 1;

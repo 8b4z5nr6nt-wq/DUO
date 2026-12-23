@@ -1230,7 +1230,7 @@ header :focus-visible {
 }
 .keyboard-study .review-word {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto;
   gap: 12px;
   align-items: center;
   padding: 8px 0;

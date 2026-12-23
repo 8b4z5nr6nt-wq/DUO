@@ -135,13 +135,15 @@ test("全教科バックアップを新しい保存領域に復元してオフ�
   await page.locator(".ws-study a[href='#setup']").click();
   await page.locator("[data-format=card]").click();
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
-  await page.getByRole("button", { name: "問題をマーク" }).click();
-  await page.locator("[data-mark=favorite]").click();
-  await expect(page.locator("[data-mark=favorite]")).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.locator("#study-marks [data-dismiss]").click();
+  const star = page.locator(".study-header .favorite-star");
+  await expect(star).toHaveText("☆");
+  await star.click();
+  await expect(star).toHaveText("★");
+  await expect(page.locator("#study-marks")).toHaveCount(0);
+  await star.click();
+  await expect(star).toHaveText("☆");
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
   await page.locator("#flip-card").click();
   await page.locator('[data-card-rating="2"]').click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
@@ -165,8 +167,7 @@ test("全教科バックアップを新しい保存領域に復元してオフ�
     await expect(fresh.locator(".ws-total")).toContainText("1 / 10 問");
     await fresh.locator(".ws-primary").click();
     await expect(fresh.locator("#flip-card")).toBeVisible();
-    await fresh.getByRole("button", { name: "問題をマーク" }).click();
-    await expect(fresh.locator("[data-mark=favorite]")).toHaveAttribute(
+    await expect(fresh.locator(".study-header .favorite-star")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -476,11 +477,8 @@ test("一覧でマークと習得状況を絞り込み、答えを一問ずつ�
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("fictional");
   await page.locator("#catalog-return").click();
-  await page.locator("[data-shortcut=review]").click();
-  await page.locator("#catalog-state").selectOption("review");
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("stars");
-  await page.locator("#catalog-state").selectOption("all");
+  await expect(page.locator("[data-shortcut=review]")).toHaveCount(0);
+  await expect(page.locator("#catalog-state option[value=review]")).toHaveCount(0);
   await page.locator(".course-tile[data-course=en]").click();
   await page.locator("#catalog-state").selectOption("new");
   await expect(rows).toHaveCount(2);

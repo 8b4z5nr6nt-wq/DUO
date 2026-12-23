@@ -217,7 +217,7 @@ export function createStudyApp(
   function reviewItems(direction) {
     return state.items.filter((item) => {
       const record = state.records[key(item, direction)];
-      return item.review || (record && (record.rating < 2 || record.due <= Date.now()));
+      return record && (record.rating < 2 || record.due <= Date.now());
     });
   }
   function review() {
@@ -227,7 +227,7 @@ export function createStudyApp(
     const initial = available.find((choice) => choice.value === direction) || available[0];
     app.innerHTML = `<div class="subheading"><a class="detail-back" href="${href("home")}">‹ 戻る</a><h1>復習</h1></div>
       <section class="card review-overview"><h2>復習する問題</h2>
-      <p class="muted">苦手・復習期限を迎えた問題と、要復習にした問題が対象です。</p>
+      <p class="muted">苦手な問題と復習期限を迎えた問題が対象です。</p>
       ${!initial ? "<p>今の復習対象はありません。</p>" : study ? `<p>途中の学習を終了すると復習を始められます。</p>${resumeLink()}` :
       `<div class="review-directions">${available.map(({value, items}) => `<button data-review-direction="${value}" class="${value === initial.value ? "primary" : ""}">${geography ? "復習を開始" : directionLabel(value) + "で復習"}（${items.length}問）</button>`).join("")}</div>`}</section>`;
     bindResume();
@@ -434,7 +434,7 @@ export function createStudyApp(
             ],
             "問題数",
           )}<label id="custom-count" hidden>問題数（空欄は全問）<input type="number" name="count" min="1" max="10000" placeholder="全問"></label></div>
-          <div class="setup-pair"><label>絞り込み<select name="filter"><option value="all">登録済みすべて</option><option value="weak">苦手</option><option value="due">復習期限</option><option value="favorite">お気に入り</option><option value="review">要復習マーク</option></select></label><div><strong>出題順</strong><input type="hidden" name="order">${chips(
+          <div class="setup-pair"><label>絞り込み<select name="filter"><option value="all">登録済みすべて</option><option value="weak">苦手</option><option value="due">復習期限</option><option value="favorite">お気に入り</option></select></label><div><strong>出題順</strong><input type="hidden" name="order">${chips(
             "order",
             [
               ["number", "番号順"],
@@ -922,29 +922,31 @@ export function createStudyApp(
     go("learn");
   }
   function studyHeader(name) {
-    return `<div class="study-header"><a class="detail-back" href="#hub/home" aria-label="中断してホームへ">‹ 戻る</a><h1>${name}</h1><div class="study-tools"><button id="show-marks" aria-label="問題をマーク" aria-haspopup="dialog">☆</button><button id="pause">${study.paused ? "再開" : "一時停止"}</button></div></div><dialog class="settings-sheet" id="study-marks" aria-label="問題のマーク"><div class="sheet-head"><h2>問題のマーク</h2><button data-dismiss>完了</button></div><div class="sheet-body ws-chips"><button data-mark="favorite">お気に入り</button><button data-mark="review">要復習</button></div></dialog><p class="study-position" style="--completed:${(100 * study.index) / study.queue.length}%">${study.index + 1} / ${study.queue.length} 問 · 残り ${study.queue.length - study.index - 1} 問 · ${type(current())} ${current().number}</p>`;
+    return `<div class="study-header"><a class="detail-back" href="#hub/home" aria-label="中断してホームへ">‹ 戻る</a><h1>${name}</h1><div class="study-tools">${favoriteStar(current())}<button id="pause">${study.paused ? "再開" : "一時停止"}</button></div></div><p class="study-position" style="--completed:${(100 * study.index) / study.queue.length}%">${study.index + 1} / ${study.queue.length} 問 · 残り ${study.queue.length - study.index - 1} 問 · ${type(current())} ${current().number}</p>`;
   }
-  function bindMarks() {
-    const item = current();
-    const saved = () => state.items.find((i) => identity(i) === identity(item));
-    const dialog = $("#study-marks");
-    $("#show-marks").onclick = () => dialog.showModal();
-    dialog.querySelector("[data-dismiss]").onclick = () => dialog.close();
-    for (const button of dialog.querySelectorAll("[data-mark]")) {
-      const flag = button.dataset.mark;
-      button.setAttribute("aria-pressed", String(Boolean(saved()?.[flag])));
+  function favoriteStar(item, label = "お気に入り") {
+    return `<button type="button" class="favorite-star" data-favorite-id="${esc(identity(item))}" aria-label="${esc(label)}"></button>`;
+  }
+  async function toggleFavorite(id) {
+    return commit((s) => {
+      const target = s.items.find((i) => identity(i) === id);
+      if (target) target.favorite = !target.favorite;
+    });
+  }
+  function bindFavorites() {
+    const buttons = app.querySelectorAll("[data-favorite-id]");
+    const refresh = () => {
+      const favorites = new Set(state.items.filter(i => i.favorite).map(identity));
+      for (const button of buttons) {
+        const selected = favorites.has(button.dataset.favoriteId);
+        button.setAttribute("aria-pressed", String(selected));
+        button.textContent = selected ? "★" : "☆";
+      }
+    };
+    refresh();
+    for (const button of buttons) {
       button.onclick = async () => {
-        const selected = !saved()?.[flag];
-        if (
-          await commit((state) => {
-            const target = state.items.find(
-              (i) => identity(i) === identity(item),
-            );
-            if (target) target[flag] = selected;
-          })
-        ) {
-          button.setAttribute("aria-pressed", String(selected));
-        }
+        if (await toggleFavorite(button.dataset.favoriteId)) refresh();
       };
     }
   }
@@ -968,7 +970,7 @@ export function createStudyApp(
     const ratingButtons = `<div class="row card-ratings"><button data-card-rating="0" ${disabled ? "disabled" : ""}>覚えていない</button><button data-card-rating="1" ${disabled ? "disabled" : ""}>微妙</button><button class="primary" data-card-rating="2" ${disabled ? "disabled" : ""}>覚えた</button></div>`;
     app.innerHTML = `<div class="learning card-learning">${studyHeader("カード学習")}<div class="card-clock"><span id="timer"></span><progress id="card-timer" aria-label="残り時間" max="${study.config.limit}" value="${Math.max(0, study.config.limit - study.elapsed)}" ${study.config.timer ? "" : "hidden"}></progress></div><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。</p><section class="swipe-card learning-card" aria-label="学習カード"><div class="card-question"><p class="prompt">${parts.map((part, i) => (part.translation ? `<button type="button" class="card-word" data-card-word="${i}" ${disabled ? "disabled" : ""}>${esc(part.text)}</button>` : esc(part.text))).join("")}</p><p id="card-word-meaning" role="status"></p></div>
         <div class="card-answer" aria-live="polite" ${revealed ? "" : "hidden"}><p>${revealed ? esc(answerText()) : ""}</p>${revealed ? exampleHTML() : ""}</div></section><reading-pages hidden></reading-pages><p id="hint" hidden></p>${revealed ? ratingButtons : `<button id="flip-card" class="primary" ${disabled ? "disabled" : ""}>カードをめくる</button>`}<div class="row"><button id="skip" class="quiet-action" ${disabled ? "disabled" : ""}>スキップ</button><button id="finish" class="quiet-action">ここで終了して結果を見る</button></div></div>`;
-    bindMarks();
+    bindFavorites();
     $("#pause").onclick = () => {
       if (!study.paused) advanceClock();
       study.paused = !study.paused;
@@ -1192,7 +1194,7 @@ export function createStudyApp(
     }
     if ($("#unknown-choice")) bottom.append($("#unknown-choice"));
     if ($("#skip")) bottom.append($("#skip"));
-    bindMarks();
+    bindFavorites();
     $("#pause").onclick = () => {
       captureAnswer();
       if (!study.paused) advanceClock();
@@ -1563,9 +1565,8 @@ export function createStudyApp(
     );
     const graded = attempts.filter((a) => a.correctness !== "unknown");
     const latest = new Map(attempts.map((a) => [identity(a), a]));
-    const marked = new Set(state.items.filter((i) => i.review).map(identity));
     const weak = [...latest]
-      .filter(([id, a]) => a.rating < 2 || marked.has(id))
+      .filter(([, a]) => a.rating < 2)
       .map(([id]) => id);
     const missed = new Set(wrong.map(identity));
     const percent = (n, total) =>
@@ -1936,7 +1937,6 @@ export function createStudyApp(
     const metadata = [
       i.kind === "word" ? i.partOfSpeech : "",
       i.favorite ? "★ お気に入り" : "",
-      i.review ? "要復習" : "",
     ].filter(Boolean);
     return `<a class="list-item" href="${href(`detail/${i.kind}/${i.number}`)}"><span class="item-number">${type(i)}${String(i.number).padStart(3, "0")}</span><span class="item-body"><span class="item-en">${esc(i.en)}</span><span class="item-ja">${esc(i.ja)}</span>${metadata.length ? `<span class="item-meta">${esc(metadata.join(" · "))}</span>` : ""}</span><span class="item-chevron" aria-hidden="true">›</span></a>`;
   }
@@ -1959,7 +1959,7 @@ export function createStudyApp(
             .map((word) => {
               const form = word.sentenceForm;
               const content = `<span><strong lang="en">${esc(word.en)}</strong>${form && form.toLowerCase() !== word.en.toLowerCase() ? `<small>文中の形 <span lang="en">${esc(form)}</span></small>` : ""}</span><span>${esc(word.sentenceTranslation || word.ja)}</span>`;
-              if (inline) return `<li class="review-word">${content}</li>`;
+              if (inline) return `<li class="review-word">${content}${favoriteStar(word, word.en + "をお気に入り")}</li>`;
               return `<li><a href="${href(`detail/word/${word.number}/in/${sentence.number}`)}">${content}<span aria-hidden="true">›</span></a></li>`;
             })
             .join("")}</ul>`
@@ -2030,7 +2030,7 @@ export function createStudyApp(
       .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`)
       .join(
         "",
-      )}</dl>${!geography && item.sentenceNumber && !fromSentence && state.items.some((i) => i.kind === "sentence" && i.number === item.sentenceNumber) ? `<a class="source-sentence" href="${href(`detail/sentence/${item.sentenceNumber}`)}">対応する例文 ${item.sentenceNumber}を見る</a>` : ""}<div class="detail-actions"><button id="favorite" aria-pressed="${item.favorite}">${item.favorite ? "★ お気に入り解除" : "☆ お気に入り"}</button><button id="review" aria-pressed="${item.review}">${item.review ? "要復習を解除" : "要復習にする"}</button>${link(`edit/${kind}/${number}${fromSentence ? `/in/${source.number}` : ""}`, "編集")}</div></section>${
+      )}</dl>${!geography && item.sentenceNumber && !fromSentence && state.items.some((i) => i.kind === "sentence" && i.number === item.sentenceNumber) ? `<a class="source-sentence" href="${href(`detail/sentence/${item.sentenceNumber}`)}">対応する例文 ${item.sentenceNumber}を見る</a>` : ""}<div class="detail-actions"><button id="favorite" aria-pressed="${item.favorite}">${item.favorite ? "★ お気に入り解除" : "☆ お気に入り"}</button>${link(`edit/${kind}/${number}${fromSentence ? `/in/${source.number}` : ""}`, "編集")}</div></section>${
       item.kind === "sentence" && !geography
         ? ""
         : `<div class="grid">${directions
@@ -2051,18 +2051,12 @@ export function createStudyApp(
       }
       detailNavigationFocus = null;
     }
-    for (const f of ["favorite", "review"])
-      $("#" + f).onclick = async () => {
-        if (
-          await commit((s) => {
-            const i = s.items.find((x) => identity(x) === identity(item));
-            i[f] = !i[f];
-          })
-        ) {
-          detail(kind, number, origin, sentenceId);
-          $("#" + f)?.focus({ preventScroll: true });
-        }
-      };
+    $("#favorite").onclick = async () => {
+      if (await toggleFavorite(identity(item))) {
+        detail(kind, number, origin, sentenceId);
+        $("#favorite")?.focus({ preventScroll: true });
+      }
+    };
   }
   function edit(kind, number, origin, sentenceId) {
     const existing = state.items.find(
@@ -2424,6 +2418,7 @@ export function createStudyApp(
           options = {
             ...defaultOptions,
             ...state.settings.studyOptions,
+            ...(state.settings.studyOptions?.filter === "review" ? { filter: "all" } : {}),
             ...(geography ? { direction: "en-ja" } : {}),
             answerMode: state.settings.answerMode,
           };
@@ -2529,6 +2524,7 @@ export function createStudyApp(
           options = {
             ...defaultOptions,
             ...state.settings.studyOptions,
+            ...(state.settings.studyOptions?.filter === "review" ? { filter: "all" } : {}),
             ...(geography ? { direction: "en-ja" } : {}),
             answerMode: state.settings.answerMode,
           };
