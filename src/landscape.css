@@ -56,10 +56,10 @@
   --glint: #cce4ff;
   --accent: #ffbb59;
 }
-[data-light="night"] progress {
+.ws-today[data-light="night"] progress {
   background: #4e6692;
 }
-[data-light="night"] progress::-webkit-progress-bar {
+.ws-today[data-light="night"] progress::-webkit-progress-bar {
   background: #4e6692;
 }
 .landscape {
@@ -170,4 +170,111 @@
   100% {
     opacity: 1;
   }
+}
+
+/* The same sky and shoreline run behind the header, page and navigation. */
+:root[data-light="morning"] {
+  --page: #fff8ef;
+  --surface: #fffdf9;
+  --accent: #964626;
+  --active: #ffe5cb;
+  --line: #e5d6cb;
+  --orb: #ff9950;
+}
+:root[data-light="day"] {
+  --page: #f1fbff;
+  --surface: #fcfeff;
+  --accent: #1463ab;
+  --active: #d9efff;
+  --line: #cedfe9;
+  --orb: #ffda55;
+}
+:root[data-light="evening"] {
+  --page: #fff5f1;
+  --surface: #fffcfb;
+  --accent: #88385e;
+  --active: #f7dce5;
+  --line: #e6cfd9;
+  --orb: #ffedab;
+}
+:root[data-light="night"] {
+  --page: #eef1fc;
+  --surface: #f8f9ff;
+  --accent: #414eaa;
+  --active: #e0e5fc;
+  --line: #cdd4eb;
+  --orb: #fff6cd;
+}
+body { isolation: isolate; }
+.panorama {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(var(--sky), var(--horizon) 69%, var(--lake));
+}
+.panorama > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sun-moon {
+  position: absolute;
+  border-radius: 50%;
+  width: clamp(62px, 7vw, 130px);
+  aspect-ratio: 1;
+  right: 5%;
+  top: 12%;
+  background: var(--orb);
+  box-shadow: 0 0 0 12px #ffffff21, 0 0 64px 24px #fff8d659;
+}
+[data-light="evening"] .sun-moon { top: 27%; }
+[data-light="morning"] .sun-moon { top: 25%; }
+[data-light="night"] .sun-moon {
+  mask-image: radial-gradient(circle at 72% 29%, transparent 44%, black 45%);
+}
+[data-light="night"] .sky-lights {
+  position: absolute;
+  inset: 0 0 55%;
+  background: radial-gradient(circle at 22px 41px, #fff 1px, transparent 2px) 0 0 / 179px 96px,
+    radial-gradient(circle at 45px 12px, #ffedc2 1px, transparent 2px) 0 0 / 123px 149px,
+    radial-gradient(circle at 82px 54px, #fff9 1px, transparent 1.5px) 0 0 / 106px 78px;
+}
+.panorama::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--page) 50%, transparent);
+}
+body:has(.ws-home) .sun-moon { display: none; }
+body > #app:has(.workspace), body:has(.workspace) > header { max-width: 1024px; }
+body > #app:has(.learning) { max-width: 980px; }
+#app .ws-home .ws-today { box-shadow: 0 5px 20px #19366112; }
+#subject-tabs { border-radius: 18px 18px 0 0; box-shadow: 0 -2px 18px #12255612; }
+/* Keep the reading column clear without squeezing small screens. */
+@media (min-width: 1025px) {
+  .panorama::after {
+    background: linear-gradient(90deg, transparent max(0px, 50% - 600px), var(--page) calc(50% - 408px) calc(50% + 408px), transparent min(100%, 50% + 600px));
+  }
+  body > main, body > header { background: transparent; }
+  body > main:not(:has(.workspace)), body:not(:has(.workspace)) > header {
+    background: linear-gradient(90deg, transparent, var(--page) 10% 90%, transparent);
+  }
+}
+@media (max-width: 1024px) {
+  .panorama > svg { top: auto; height: min(95dvh, 105vw); }
+  .panorama::after {
+    background: linear-gradient(to bottom,
+      color-mix(in srgb, var(--page) 78%, transparent),
+      var(--page) 28%, var(--page) 46%,
+      color-mix(in srgb, var(--page) 71%, transparent) 82%,
+      color-mix(in srgb, var(--page) 63%, transparent)),
+      linear-gradient(90deg, transparent, color-mix(in srgb, var(--page) 76%, transparent) 36% 64%, transparent);
+  }
+  body > main, body > header { background: transparent; }
+  [data-light] .sun-moon { top: 4%; right: 4%; }
+  #app .learning .quiet-action:not(.primary) { color: var(--ink); }
+  #app .learning .quiet-action:not(.primary):focus-visible { background: var(--surface); }
 }

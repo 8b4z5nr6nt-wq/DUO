@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 850" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="lake-light" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="var(--horizon)"/><stop offset=".75" stop-color="var(--lake)"/>
+    </linearGradient>
+    <path id="pine" d="M0 0 -12 35 -6 33 -19 60 -11 57 -27 89 -17 85 -34 121 -5 116 -5 136 5 136 5 116 34 121 17 85 27 89 11 57 19 60 6 33 12 35Z"/>
+    <g id="pines">
+      <use href="#pine" transform="translate(6 44) scale(.68)"/>
+      <use href="#pine" x="38"/><use href="#pine" transform="translate(70 27) scale(.85)"/>
+      <use href="#pine" transform="translate(101 60) scale(.59)"/>
+    </g>
+    <g id="shore">
+      <path fill="var(--bank)" d="M0 590q75-3 172 62l124 25 125 5 56 11H0Z"/>
+      <g fill="var(--bank)" transform="translate(10 464)"><use href="#pines"/><use href="#pines" transform="translate(113 82) scale(.68)"/><use href="#pines" transform="translate(194 129) scale(.48)"/></g>
+      <path d="M0 698q137 15 261 89l180 42 132 22H0Z"/>
+      <use href="#pines" transform="translate(-45 470) scale(2)"/>
+      <use href="#pines" transform="translate(100 617)"/>
+      <use href="#pines" transform="translate(196 670) scale(.8)"/>
+      <use href="#pines" transform="translate(275 717) scale(.62)"/>
+      <use href="#pines" transform="translate(355 748) scale(.54)"/>
+    </g>
+  </defs>
+  <g opacity=".8" fill="var(--glint)">
+    <path d="M-40 201q42-26 74-20 35-66 101-21 45-10 81 23l86 18Z"/>
+    <path d="M1160 294q31-23 66-19 14-46 73-23 38-87 104-39 41-11 78 35v46Z"/>
+  </g>
+  <path fill="var(--peak)" d="M0 338 66 383 161 291 233 364 289 351 470 470 732 348 935 467 1101 403 1179 408 1289 301 1330 347 1351 333 1440 392V658H0Z"/>
+  <path fill="var(--snow)" d="m104 346 57-55 72 73-43-16-9 14-27-38-15 23-6-10Zm1092 45 93-90 41 46 21-14 30 20-29-5-25 25-31-24-3 15-10-23-24 35-6-14Z"/>
+  <path fill="var(--hills)" d="M0 387 99 442 144 434 335 526 517 474 865 482 1121 493 1199 471 1271 482 1382 411 1440 401V670H0Z"/>
+  <path fill="var(--ridge)" d="M0 464q179 14 310 95l343 33 489-57 99-11 84-35 115-9v160H0Z"/>
+  <path fill="url(#lake-light)" d="M0 606h1440v244H0z"/>
+  <path stroke="var(--glint)" opacity=".83" stroke-width="4" stroke-linecap="round" d="M1195 623h103m-87 12h54m-18 13h32m-38 15h-56m-18 70h98m-1 16h-60m-976-96h71m-98 56h84m-143 10h122m-28 13h40"/>
+  <g fill="var(--trees)">
+    <use href="#shore"/>
+    <use href="#shore" transform="translate(1440 0) scale(-1 1)"/>
+    <path d="M0 790q184-4 350 29t368 14q353-14 419-22l303-63v103H0Z"/>
+  </g>
+</svg>

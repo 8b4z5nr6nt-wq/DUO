@@ -1,3 +1,4 @@
+import { dailyGoal } from "./core.js";
 import { priorityOrder, masteryIndex } from "./mastery.js";
 export const ratingLabels = ["覚えていない", "微妙", "覚えた"];
 export const historyCategories = Object.freeze({
@@ -14,7 +15,7 @@ export const cardCategory = (card) => card.category ?? "uncategorized";
 export const matchesCategory = (card, category) =>
   category === "all" || cardCategory(card) === category;
 const defaults = {
-  goal: 10,
+  goal: dailyGoal,
   order: "number",
   filter: "all",
   category: "all",

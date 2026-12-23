@@ -1,4 +1,4 @@
-import { emptyState } from "./core.js";
+import { dailyGoal, emptyState } from "./core.js";
 export function createStorage(key, initialState) {
   let db,
     revision = 0;
@@ -140,5 +140,34 @@ export async function commitLibrary(before, changes) {
       resolve();
     };
     tx.onabort = () => reject(reason || tx.error);
+  });
+}
+
+// Upgrade once in the same transaction as the marker. Later edits, including
+// a deliberate return to 10, must survive reloads and backup restores.
+export async function upgradeDailyGoal() {
+  const db = await getLibraryDB();
+  const marker = "upgrade:goal100";
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("state", "readwrite");
+    const store = tx.objectStore("state");
+    const check = store.get(marker);
+    check.onsuccess = () => {
+      if (check.result) return;
+      for (const key of ["library", "current", "subject:geography", "subject:history"]) {
+        const request = store.get(key);
+        request.onsuccess = () => {
+          const state = request.result;
+          const settings = key === "library" ? state : state?.settings;
+          if (!settings || (key !== "library" && settings.goal !== 10)) return;
+          settings.goal = dailyGoal;
+          state._revision = (state._revision || 0) + 1;
+          store.put(state, key);
+        };
+      }
+      store.put(true, marker);
+    };
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
   });
 }

@@ -87,6 +87,33 @@ test("複数教科バックアップで後半に不正データがあっても�
   await expect(page.locator("#lib-list a")).toHaveCount(0);
 });
 
+test("旧目標を一度だけ100問に更新し、その後の設定を保持する", async ({page}) => {
+  await page.goto("/#hub/home");
+  await expect(page.locator(".ws-total")).toContainText("/ 100 問");
+  await page.evaluate(() => new Promise((resolve,reject) => {
+    const req = indexedDB.open("duo-personal", 1);
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction("state", "readwrite");
+      const store = tx.objectStore("state");
+      store.delete("upgrade:goal100");
+      const get = store.get("library");
+      get.onsuccess = () => store.put({...get.result,goal:10}, "library");
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onabort = () => reject(tx.error);
+    };
+  }));
+  await page.reload();
+  await expect(page.locator(".ws-total")).toContainText("/ 100 問");
+  await page.goto("/#hub/settings");
+  await page.getByRole("link", { name: /学習の既定値/ }).click();
+  await page.locator("#goal input").fill("10");
+  await page.locator("#goal button").click();
+  await expect(page.locator("#notice")).toContainText("保存しました");
+  await page.reload();
+  await expect(page.locator("#goal input")).toHaveValue("10");
+});
+
 test("編集・削除が履歴の当日テストへ反映され、表示設定と目標を復元する", async ({
   page,
 }) => {
@@ -164,7 +191,7 @@ test("全教科バックアップを新しい保存領域に復元してオフ�
     await restored.setOffline(true);
     await fresh.reload();
     await selectTab(fresh, "home");
-    await expect(fresh.locator(".ws-total")).toContainText("1 / 10 問");
+    await expect(fresh.locator(".ws-total")).toContainText("1 / 100 問");
     await fresh.locator(".ws-primary").click();
     await expect(fresh.locator("#flip-card")).toBeVisible();
     await expect(fresh.locator(".study-header .favorite-star")).toHaveAttribute(
@@ -442,6 +469,7 @@ test.describe("ホームの時間帯", () => {
           (await page.evaluate(() => Date.now())),
       );
       await expect(goal).toHaveAttribute("data-light", name);
+      await expect(page.locator("html")).toHaveAttribute("data-light", name);
       await expect(query).toHaveValue("保存");
     }
     const animations = () =>
@@ -453,6 +481,8 @@ test.describe("ホームの時間帯", () => {
             .map((a) => a.effect.getTiming().duration),
         );
     await selectTab(page, "setup");
+    await expect(page.locator(".panorama svg")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-light", "night");
     await selectTab(page, "home");
     expect(await animations()).toContain(4500);
     await query.fill("入力中");

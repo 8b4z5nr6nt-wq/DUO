@@ -5,6 +5,8 @@ import { createSubjectScreens, subjectPicker } from "./subject-cards.js";
 import { createStudyApp } from "./study-app.js";
 import {
   createStorage,
+  upgradeDailyGoal,
+  storageMessage,
   openStorage,
   saveStorage,
   librarySnapshot,
@@ -406,6 +408,11 @@ function connection() {
 window.addEventListener("online", connection);
 window.addEventListener("offline", connection);
 async function init() {
+  try {
+    await upgradeDailyGoal();
+  } catch (error) {
+    notify(storageMessage(error));
+  }
   if (!location.hash.startsWith("#hub/"))
     librarySnapshot(["library"])
       .then(({ library }) => applyDisplay(library))

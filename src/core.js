@@ -1,8 +1,9 @@
 import { choiceRanker } from "./choice-ranking.js";
 import { normalizeDrawing } from "./handwriting.js";
 
+export const dailyGoal = 100;
 export const defaults = {
-  goal: 10,
+  goal: dailyGoal,
   intervals: [1, 3, 7],
   ignoreCase: true,
   ignoreSpaces: true,
@@ -599,7 +600,7 @@ export function canOfferChoices(queue, items, direction, settings) {
   });
 }
 
-export function choiceAnswers(item, items, direction, settings) {
+export function choiceItems(item, items, direction, settings) {
   const field = direction === "en-ja" ? "ja" : "en";
   const candidates = choicePool(items, field, settings);
   const rank = choiceRanker(item, field);
@@ -607,9 +608,14 @@ export function choiceAnswers(item, items, direction, settings) {
   for (const other of candidates(item)) {
     const score = rank(other) + Math.random() * 6;
     if (best.length === 3 && score <= best[2].score) continue;
-    best.push({ score, text: other[field] });
+    best.push({ score, item: other });
     best.sort((a, b) => b.score - a.score);
     if (best.length > 3) best.pop();
   }
-  return best.length < 3 ? [] : shuffle([item[field], ...best.map(x => x.text)]);
+  return best.length < 3 ? [] : shuffle([item, ...best.map(x => x.item)]);
+}
+
+export function choiceAnswers(item, items, direction, settings) {
+  const field = direction === "en-ja" ? "ja" : "en";
+  return choiceItems(item, items, direction, settings).map(x => x[field]);
 }

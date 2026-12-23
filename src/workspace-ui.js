@@ -1,8 +1,9 @@
+import panorama from "./assets/panorama.svg?raw";
 import ridge from "./assets/ridge.svg?raw";
 import { illustration } from "./illustrations.js";
 import { createCatalog, readingDetail, readingTitle } from "./catalog.js";
 import { icon } from "./interface-icons.js";
-import { day, identity } from "./core.js";
+import { dailyGoal, day, identity } from "./core.js";
 import {
   courses,
   routeFor,
@@ -25,7 +26,7 @@ import { baseState, importPlan, exportLibrary } from "./library-transfer.js";
 import { prepareImport } from "./materials.js";
 import { ring, weekActivity, weekBars } from "./study-overview.js";
 
-// Local clock boundaries also drive the next refresh while Home stays open.
+// The local clock updates every screen, even during a study session.
 const landscapes = [
   { until: 5, name: "night" },
   { until: 11, name: "morning" },
@@ -183,6 +184,8 @@ export function createWorkspace(app, notify, versionCard) {
   };
   let meta,
     pending = false;
+  document.body.insertAdjacentHTML("afterbegin",
+    `<div class="panorama" aria-hidden="true"><div class="sky-lights"></div><div class="sun-moon"></div>${panorama}</div>`);
   let lastDay = day(),
     timer;
   const root = () => location.hash.startsWith("#hub/") || !location.hash;
@@ -191,6 +194,12 @@ export function createWorkspace(app, notify, versionCard) {
     const now = new Date(),
       next = new Date(now);
     const landscape = landscapeAt(now);
+    const rootElement = document.documentElement;
+    if (rootElement.dataset.light !== landscape.name) {
+      rootElement.dataset.light = landscape.name;
+      document.querySelector('meta[name="theme-color"]').content =
+        getComputedStyle(rootElement).getPropertyValue("--page").trim();
+    }
     next.setHours(landscape.until, 0, 0, 0);
     const goal = app.querySelector(".ws-home .ws-today");
     if (goal && goal.dataset.light !== landscape.name) {
@@ -238,7 +247,7 @@ export function createWorkspace(app, notify, versionCard) {
       const values = await librarySnapshot(requested);
       if (!current()) return;
       meta = values.library || {
-        goal: 10,
+        goal: dailyGoal,
         tests: seedCalendar(),
         seeded: true,
       };

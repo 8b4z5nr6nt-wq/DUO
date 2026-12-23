@@ -122,6 +122,7 @@ test("単語カードをめくっても元の単語が訳と一緒に残る", as
   await page.locator("#flip-card").click();
   await expect(page.locator(".prompt")).toHaveText("paint");
   await expect(page.locator(".card-answer")).toContainText("描く");
+  await expect(page.locator(".word-review")).toContainText("paint");
   await expect(page.locator(".word-example mark")).toHaveText("painted");
 });
 
@@ -346,7 +347,9 @@ test("長い学習カードは縦操作で動かず、ページ送りで最後�
 
 for (const mode of ["text", "choice", "scribble", "handwriting"]) {
   test(`単語の回答後だけ用例と和訳を表示する ${mode}`, async ({ page }) => {
-    await seed(page, [...data, ...["draw", "read", "walk"].map((en, i) => ({
+    await seed(page, [data[0], data[1], {
+      ...data[2], duoMeanings: "描く・塗る", etymology: "pingere（描く）", partOfSpeech: "動詞",
+    }, ...["draw", "read", "walk"].map((en, i) => ({
       kind: "word", number: i+2, section: 1, en, ja: "例" + i,
     }))]);
     await navigate(page, "学習");
@@ -356,6 +359,7 @@ for (const mode of ["text", "choice", "scribble", "handwriting"]) {
     await closeSheet(page);
     await page.getByRole("button", { name: "学習を開始", exact: true }).click();
     await expect(page.locator(".word-example")).toHaveCount(0);
+    await expect(page.locator(".word-review, .choice-pair")).toHaveCount(0);
     if (mode === "text") {
       await page.locator(".spelling").waitFor();
       if (await page.evaluate(() => matchMedia("(pointer: fine)").matches)) {
@@ -368,6 +372,9 @@ for (const mode of ["text", "choice", "scribble", "handwriting"]) {
     if (mode === "choice") {
       await page.locator("#unknown-choice").click();
       await expect(page.locator(".choice-correct")).toContainText("paint");
+      await expect(page.locator(".choice-pair")).toHaveCount(4);
+      await expect(page.locator(".choice-correct .choice-pair")).toHaveText("描く");
+      await expect(page.locator("[data-choice]").filter({hasText:"read"}).locator(".choice-pair")).toHaveText("例1");
     } else {
       if (mode === "scribble") await page.locator("#answer").fill("paint");
       if (mode === "handwriting") await page.locator("#handwriting-answer").click();
@@ -375,8 +382,35 @@ for (const mode of ["text", "choice", "scribble", "handwriting"]) {
     }
     await expect(page.locator(".word-example mark")).toHaveText("painted");
     await expect(page.locator(".word-example")).toContainText("ロボットが月を描いた。");
+    await expect(page.locator(".word-review dd")).toHaveText(["動詞","描く・塗る","pingere（描く）"]);
+    await page.locator(".word-review dd").last().scrollIntoViewIfNeeded();
+    await expect(page.locator(".word-review dd").last()).toBeInViewport();
   });
 }
+test("英日4択で採点後に各訳の右側に英語を示し、次の問題では隠す",async ({page})=>{
+  const extra = ["draw","read","walk"].map((en,i)=>({
+    kind:"word", number:i+2, section:1, en, ja:"例"+i,
+  }));
+  await seed(page,[...data,...extra]);
+  await navigate(page,"学習");
+  await setKind(page,"word");
+  await setDirection(page,"en-ja");
+  await setMode(page,"choice");
+  await closeSheet(page);
+  await page.getByRole("button",{name:"学習を開始",exact:true}).click();
+  await expect(page.locator(".choice-pair")).toHaveCount(0);
+  await page.locator("[data-choice]").filter({hasText:"例0"}).click();
+  for(const {en,ja} of [data[2],...extra]){
+    const row=page.locator("[data-choice]").filter({hasText:ja});
+    await expect(row.locator(".choice-pair")).toHaveText(en);
+    const left=await row.locator(".choice-text").boundingBox();
+    const right=await row.locator(".choice-pair").boundingBox();
+    expect(right.x).toBeGreaterThan(left.x);
+  }
+  await page.locator("#auto-next").click();
+  await expect(page.locator(".prompt")).toHaveText("draw");
+  await expect(page.locator(".choice-pair, .word-review")).toHaveCount(0);
+});
 test("スマホの英文入力で単語をまたいで入力と削除ができる",async ({page})=>{
   test.skip(!test.info().project.use.hasTouch, "タッチ端末のキー配置");
   await page.setViewportSize({width:360,height:640});
