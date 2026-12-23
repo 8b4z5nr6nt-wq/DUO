@@ -636,7 +636,7 @@ export function createStudyApp(
             state.settings,
           );
         if (missingChoices)
-          $("#target-count").textContent += " · 4択には異なる答えが4件必要です";
+          $("#target-count").textContent += " · 4択には別解や重複を除いて誤答候補が3件必要です";
         form.querySelector('[type="submit"]').disabled = !n || missingChoices;
         $("#range-feedback").textContent = $("#target-count").textContent;
         syncChoices();
@@ -806,7 +806,7 @@ export function createStudyApp(
       !canOfferChoices(queue, state.items, runOptions.direction, config)
     )
       throw Error(
-        "4択には同じ種類の異なる正解が4件以上必要です。問題を追加するか、別の回答方法を選んでください。",
+        "4択には同じ種類で別解や重複を除いて誤答候補が3件必要です。問題を追加するか、別の回答方法を選んでください。",
       );
     if (runOptions.order === "random") queue = shuffle(queue);
     if (runOptions.count) queue = queue.slice(0, Number(runOptions.count));

@@ -1,3 +1,4 @@
+import { choiceRanker } from "./choice-ranking.js";
 import { normalizeDrawing } from "./handwriting.js";
 
 export const defaults = {
@@ -546,39 +547,69 @@ export function hintWords(text, language) {
     .filter((x) => x.isWordLike)
     .map((x) => x.segment);
 }
+// Both setup and playback must exclude the same ambiguous answers.
+function choicePool(items, field, settings) {
+  const key = (value) => normalize(value, settings);
+  const entries = { word: [], sentence: [] };
+  for (const item of items) entries[item.kind].push(item);
+
+  function describe(item) {
+    const meanings = [item.ja, ...(item.aliasesJa || [])];
+    if (item.kind === "word") {
+      for (const text of [item.ja, item.duoMeanings, item.otherMeanings]) {
+        if (text) meanings.push(...text.split(/[、,／/・]/));
+      }
+    }
+    return {
+      answer: key(item[field]),
+      en: item.en && key(item.en),
+      ja: item.ja && key(item.ja),
+      english: new Set([item.en, ...(item.aliasesEn || [])].filter(Boolean).map(key)),
+      japanese: new Set(meanings.filter(Boolean).map(key)),
+    };
+  }
+
+  const cache = new Map();
+  return function* candidates(item) {
+    const target = describe(item);
+    const seen = new Set();
+    for (const other of entries[item.kind]) {
+      if (!cache.has(other)) cache.set(other, describe(other));
+      const entry = cache.get(other);
+      if (!entry.answer || seen.has(entry.answer)) continue;
+      // A matching prompt can have multiple valid translations in either direction.
+      if (
+        target.english.has(entry.en) || entry.english.has(target.en) ||
+        target.japanese.has(entry.ja) || entry.japanese.has(target.ja)
+      ) continue;
+      seen.add(entry.answer);
+      yield other;
+    }
+  };
+}
+
 export function canOfferChoices(queue, items, direction, settings) {
-  const field = direction === "en-ja" ? "ja" : "en";
-  const aliases = direction === "en-ja" ? "aliasesJa" : "aliasesEn";
-  const pools = { sentence: new Set(), word: new Set() };
-  for (const item of items)
-    pools[item.kind].add(normalize(item[field], settings));
+  const candidates = choicePool(items, direction === "en-ja" ? "ja" : "en", settings);
   return queue.every((item) => {
-    const pool = pools[item.kind];
-    const accepted = new Set(
-      [item[field], ...item[aliases]].map((v) => normalize(v, settings)),
-    );
-    let others = pool.size;
-    for (const key of accepted) if (pool.has(key)) others--;
-    return others >= 3;
+    let count = 0;
+    for (const candidate of candidates(item)) {
+      if (++count === 3) return true;
+    }
+    return false;
   });
 }
+
 export function choiceAnswers(item, items, direction, settings) {
   const field = direction === "en-ja" ? "ja" : "en";
-  const accepted = [
-    item[field],
-    ...(direction === "en-ja" ? item.aliasesJa : item.aliasesEn),
-  ];
-  const distractors = [
-    ...new Map(
-      items
-        .filter((x) => x.kind === item.kind)
-        .map((x) => [normalize(x[field], settings), x[field]]),
-    ).values(),
-  ].filter(
-    (x) =>
-      !accepted.some((a) => normalize(a, settings) === normalize(x, settings)),
-  );
-  return distractors.length < 3
-    ? []
-    : shuffle([item[field], ...shuffle(distractors).slice(0, 3)]);
+  const candidates = choicePool(items, field, settings);
+  const rank = choiceRanker(item, field);
+  const best = [];
+  for (const other of candidates(item)) {
+    const score = rank(other) + Math.random() * 6;
+    if (best.length === 3 && score <= best[2].score) continue;
+    best.push({ score, text: other[field] });
+    best.sort((a, b) => b.score - a.score);
+    if (best.length > 3) best.pop();
+  }
+  return best.length < 3 ? [] : shuffle([item[field], ...best.map(x => x.text)]);
 }
