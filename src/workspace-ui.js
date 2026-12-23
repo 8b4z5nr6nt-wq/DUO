@@ -1,4 +1,6 @@
+import { scenes, studyBackgrounds, nextBoundary, updateScene } from "./scenery.js";
 import panorama from "./assets/panorama.svg?raw";
+import lakeside from "./assets/lakeside.svg?raw";
 import ridge from "./assets/ridge.svg?raw";
 import { illustration } from "./illustrations.js";
 import { createCatalog, readingDetail, readingTitle } from "./catalog.js";
@@ -26,17 +28,6 @@ import { baseState, importPlan, exportLibrary } from "./library-transfer.js";
 import { prepareImport } from "./materials.js";
 import { ring, weekActivity, weekBars } from "./study-overview.js";
 
-// The local clock updates every screen, even during a study session.
-const landscapes = [
-  { until: 5, name: "night" },
-  { until: 11, name: "morning" },
-  { until: 16, name: "day" },
-  { until: 19, name: "evening" },
-  { until: 24, name: "night" },
-];
-const landscapeAt = (date) => landscapes.find(({ until }) => date.getHours() < until);
-
-const pageScene = { history: "historyChart", data: "data", settings: "settings" };
 const keys = ["library", ...Object.values(courses).map((c) => c.key)];
 const sections = {
   home: "ホーム",
@@ -138,6 +129,9 @@ function metric(t, snapshot, type) {
 export function applyDisplay(settings) {
   document.documentElement.dataset.fontSize = settings?.fontSize || "standard";
   document.documentElement.dataset.motion = settings?.motion || "system";
+  document.documentElement.dataset.scene = settings?.scene || "auto";
+  document.documentElement.dataset.studyBackground = settings?.studyBackground || "scene";
+  updateScene();
 }
 export function createWorkspace(app, notify, versionCard) {
   app.addEventListener("click", (event) => {
@@ -185,7 +179,13 @@ export function createWorkspace(app, notify, versionCard) {
   let meta,
     pending = false;
   document.body.insertAdjacentHTML("afterbegin",
-    `<div class="panorama" aria-hidden="true"><div class="sky-lights"></div><div class="sun-moon"></div>${panorama}</div>`);
+    `<div class="panorama landscape" aria-hidden="true">
+      <div class="sky-lights"></div>${ridge}${panorama}${lakeside}
+      <svg class="noon sailboat" viewBox="0 0 60 60" focusable="false">
+        <path fill="#fffef3" d="M34 1v40H8zM38 10v31h16z"/>
+        <path fill="#e55229" d="M2 44h56l-10 11H12z"/>
+      </svg>
+    </div>`);
   let lastDay = day(),
     timer;
   const root = () => location.hash.startsWith("#hub/") || !location.hash;
@@ -193,18 +193,8 @@ export function createWorkspace(app, notify, versionCard) {
     clearTimeout(timer);
     const now = new Date(),
       next = new Date(now);
-    const landscape = landscapeAt(now);
-    const rootElement = document.documentElement;
-    if (rootElement.dataset.light !== landscape.name) {
-      rootElement.dataset.light = landscape.name;
-      document.querySelector('meta[name="theme-color"]').content =
-        getComputedStyle(rootElement).getPropertyValue("--page").trim();
-    }
-    next.setHours(landscape.until, 0, 0, 0);
-    const goal = app.querySelector(".ws-home .ws-today");
-    if (goal && goal.dataset.light !== landscape.name) {
-      goal.dataset.light = landscape.name;
-    }
+    updateScene(now);
+    next.setHours(nextBoundary(now), 0, 0, 0);
     if (
       day(now) !== lastDay &&
       root() &&
@@ -267,7 +257,7 @@ export function createWorkspace(app, notify, versionCard) {
       applyDisplay(meta);
       app.removeAttribute("aria-busy");
       const lead = (title = sections[page], trail = "") =>
-        `<div class="ws-heading">${trail}<h1 tabindex="-1">${esc(title)}</h1>${illustration(pageScene[page])}</div>`;
+        `<div class="ws-heading">${trail}<h1 tabindex="-1">${esc(title)}</h1></div>`;
       const html = (body) => {
         app.innerHTML = `<div class="workspace ws-${page}">${body}</div>`;
       };
@@ -366,8 +356,7 @@ export function createWorkspace(app, notify, versionCard) {
         ).join("");
         html(`
           <div class="ws-heading"><h1>ホーム</h1><time datetime="${todayDate}">${dateLabel}</time></div>
-          <section class="ws-today" data-light="${landscapeAt(new Date()).name}">
-            ${ridge}
+          <section class="ws-today">
             <h2>今日の目標</h2>
             <div class="ws-total">${today}<small> / ${meta.goal} 問</small></div>
             <div class="daily-meter"><progress aria-label="今日の目標達成率" value="${progress}" max="100"></progress>${progress}%</div>
@@ -958,7 +947,12 @@ export function createWorkspace(app, notify, versionCard) {
         if (part === "display") {
           group(
             "表示と操作",
-            `<div class="ws-form"><label>文字サイズ<select id="ws-font">${opts(
+            `<div class="ws-form">
+            <label>時間帯の風景<select id="ws-scene">${opts(scenes, meta.scene || "auto")}</select></label>
+            <p class="muted">自動では端末の時刻に合わせて、5時に朝、11時に昼、16時に夕方、19時に夜へ切り替わります。</p>
+            <label>学習中の背景<select id="ws-study-background">${opts(studyBackgrounds, meta.studyBackground || "scene")}</select></label>
+            <p class="muted">集中モードでは、解答中と答え合わせ中に風景を隠し、時間帯の配色だけを残します。</p>
+            <label>文字サイズ<select id="ws-font">${opts(
               [
                 ["standard", "標準"],
                 ["large", "大きめ"],
@@ -973,6 +967,8 @@ export function createWorkspace(app, notify, versionCard) {
             )}</select></label></div>`,
           );
           for (const [id, key] of [
+            ["#ws-scene", "scene"],
+            ["#ws-study-background", "studyBackground"],
             ["#ws-font", "fontSize"],
             ["#ws-motion", "motion"],
           ])
@@ -1014,7 +1010,7 @@ export function createWorkspace(app, notify, versionCard) {
         } else {
           html(
             lead("設定", back(href("home"), "ホーム")) +
-              `<div class="action-menu">${link(href("settings", "display"), "表示", "文字サイズ・動きの軽減", "display")}${link(href("settings", "study"), "学習の既定値", "回答方法・目標", "controls")}${link(href("settings", "offline"), "オフライン", "端末の準備状況", "database")}${link(href("backup"), "バックアップと復元", "全教科の保存・読み込み", "backup")}${link(href("settings", "about"), "アプリ情報", "バージョン・更新", "info")}</div>`,
+              `<div class="action-menu">${link(href("settings", "display"), "表示", "風景・集中モード・文字サイズ", "display")}${link(href("settings", "study"), "学習の既定値", "回答方法・目標", "controls")}${link(href("settings", "offline"), "オフライン", "端末の準備状況", "database")}${link(href("backup"), "バックアップと復元", "全教科の保存・読み込み", "backup")}${link(href("settings", "about"), "アプリ情報", "バージョン・更新", "info")}</div>`,
           );
         }
       }

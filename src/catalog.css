@@ -87,7 +87,7 @@
 }
 .catalog-shortcuts [data-shortcut="favorite"] b,
 .item-info .fav {
-  color: #b26300;
+  color: var(--warm);
 }
 .catalog-shortcuts small {
   margin-left: auto;
@@ -114,7 +114,7 @@
 }
 #app .catalog-group-title {
   margin: 8px 0;
-  background: #eaf0fd;
+  background: var(--active);
   align-items: center;
 }
 .catalog-line {
@@ -134,7 +134,7 @@
     600 12px/22px ui-monospace,
     monospace;
   padding-inline: 6px;
-  background: #f1f4fa;
+  background: var(--page);
   border-radius: 6px;
 }
 #app .catalog-item strong {
@@ -162,10 +162,10 @@
 }
 .catalog-shortcuts > button:only-child { grid-column: 1 / -1; }
 #app .item-info [data-grade="5"] {
-  color: #087454;
+  color: var(--good);
 }
 #app .item-info :is([data-grade="0"], [data-grade="1"]) {
-  color: #97480c;
+  color: var(--warm);
 }
 .item-info span::before {
   content: "";
@@ -187,7 +187,7 @@
   font-size: 14px;
 }
 #app .reveal-one[aria-expanded="true"] {
-  background: #f2f5fa;
+  background: var(--page);
   color: var(--muted);
 }
 @media (hover: hover) {

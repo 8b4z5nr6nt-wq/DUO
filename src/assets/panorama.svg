@@ -1,38 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 850" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<svg class="mountains" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 360" preserveAspectRatio="none" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="lake-light" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="var(--horizon)"/><stop offset=".75" stop-color="var(--lake)"/>
+    <linearGradient id="sunlit" x2="0" y2="1">
+      <stop stop-color="var(--peak)"/><stop offset="1" stop-color="var(--hills)"/>
     </linearGradient>
-    <path id="pine" d="M0 0 -12 35 -6 33 -19 60 -11 57 -27 89 -17 85 -34 121 -5 116 -5 136 5 136 5 116 34 121 17 85 27 89 11 57 19 60 6 33 12 35Z"/>
-    <g id="pines">
-      <use href="#pine" transform="translate(6 44) scale(.68)"/>
-      <use href="#pine" x="38"/><use href="#pine" transform="translate(70 27) scale(.85)"/>
-      <use href="#pine" transform="translate(101 60) scale(.59)"/>
-    </g>
-    <g id="shore">
-      <path fill="var(--bank)" d="M0 590q75-3 172 62l124 25 125 5 56 11H0Z"/>
-      <g fill="var(--bank)" transform="translate(10 464)"><use href="#pines"/><use href="#pines" transform="translate(113 82) scale(.68)"/><use href="#pines" transform="translate(194 129) scale(.48)"/></g>
-      <path d="M0 698q137 15 261 89l180 42 132 22H0Z"/>
-      <use href="#pines" transform="translate(-45 470) scale(2)"/>
-      <use href="#pines" transform="translate(100 617)"/>
-      <use href="#pines" transform="translate(196 670) scale(.8)"/>
-      <use href="#pines" transform="translate(275 717) scale(.62)"/>
-      <use href="#pines" transform="translate(355 748) scale(.54)"/>
+    <path id="spruce" d="M0 0l-6 17 3-1-6 13 4-1-7 14h10v6h4v-6h10L5 28l4 1-6-13 3 1Z"/>
+    <g id="grove"><use href="#spruce" transform="translate(0 14) scale(.8)"/><use href="#spruce" x="13"/><use href="#spruce" transform="translate(27 18) scale(.7)"/></g>
+    <g id="distant-wood">
+      <use href="#grove" transform="scale(1.6)"/>
+      <use href="#grove" transform="translate(65 34)"/>
+      <use href="#grove" transform="translate(103 54) scale(.72)"/>
+      <use href="#grove" transform="translate(132 68) scale(.5)"/>
+      <use href="#grove" transform="translate(155 76) scale(.4)"/>
     </g>
   </defs>
-  <g opacity=".8" fill="var(--glint)">
-    <path d="M-40 201q42-26 74-20 35-66 101-21 45-10 81 23l86 18Z"/>
-    <path d="M1160 294q31-23 66-19 14-46 73-23 38-87 104-39 41-11 78 35v46Z"/>
+  <path fill="var(--glint)" class="high-cloud" opacity=".68" d="M-30 136q7-23 44-21 30-54 78-12 30-12 46 16 31-3 45 17Z"/>
+  <path fill="var(--peak)" opacity=".53" d="M0 143l92 46 26-9 64 38 36 1 130 83 77-16 100 38 120-40 57 18 107-50 51 12 63-39 43 5 45-33 203 20 86-72 76 23 64-53V360H0Z"/>
+  <path fill="url(#sunlit)" d="M0 222 109 131 166 183 192 177 311 276 352 271 430 321 625 357 740 306 806 309 899 253 951 258 1002 231 1043 229 1172 160 1220 194 1254 191 1300 221 1440 135V360H0Z"/>
+  <path fill="var(--snow)" d="M41 188l68-57 57 52 26-6 36 30-47-10-8 7-39-34 8 16-33-39-9 21-11-4-28 29 5-14Zm977 57 25-16 129-69 48 34 34-3 46 30-68-12-24 11-30-29 12 24-35-33-31 31-6-12-32 22 8-11Z"/>
+  <path fill="var(--hills)" d="M0 228l34 18 72-20 62 19 80 13 124 48 154 43 112-20 74 14 211-58 114 9 69-29 24 1 151-53 20 7 139-54v194H0Z"/>
+  <path fill="var(--ridge)" d="M0 238q112-5 274 66t459 37q141-6 233-33 79-30 199 1 101-61 275-87v138H0Z"/>
+  <path fill="var(--lake)" d="M0 342h1440v18H0Z"/>
+  <g fill="var(--bank)">
+    <path d="M0 272q166 14 289 67l87 12H0ZM1440 269q-166 8-287 62l-143 16h430Z"/>
+    <use href="#distant-wood" transform="translate(4 203) scale(1.18)"/>
+    <use href="#distant-wood" transform="translate(174 286) scale(.56)"/>
+    <use href="#distant-wood" transform="translate(1432 149) scale(-1.68 1.68)"/>
+    <use href="#distant-wood" transform="translate(1200 264) scale(-.84 .84)"/>
   </g>
-  <path fill="var(--peak)" d="M0 338 66 383 161 291 233 364 289 351 470 470 732 348 935 467 1101 403 1179 408 1289 301 1330 347 1351 333 1440 392V658H0Z"/>
-  <path fill="var(--snow)" d="m104 346 57-55 72 73-43-16-9 14-27-38-15 23-6-10Zm1092 45 93-90 41 46 21-14 30 20-29-5-25 25-31-24-3 15-10-23-24 35-6-14Z"/>
-  <path fill="var(--hills)" d="M0 387 99 442 144 434 335 526 517 474 865 482 1121 493 1199 471 1271 482 1382 411 1440 401V670H0Z"/>
-  <path fill="var(--ridge)" d="M0 464q179 14 310 95l343 33 489-57 99-11 84-35 115-9v160H0Z"/>
-  <path fill="url(#lake-light)" d="M0 606h1440v244H0z"/>
-  <path stroke="var(--glint)" opacity=".83" stroke-width="4" stroke-linecap="round" d="M1195 623h103m-87 12h54m-18 13h32m-38 15h-56m-18 70h98m-1 16h-60m-976-96h71m-98 56h84m-143 10h122m-28 13h40"/>
   <g fill="var(--trees)">
-    <use href="#shore"/>
-    <use href="#shore" transform="translate(1440 0) scale(-1 1)"/>
-    <path d="M0 790q184-4 350 29t368 14q353-14 419-22l303-63v103H0Z"/>
+    <path d="M0 318q160 14 203 39H0ZM1440 300q-60 12-98 34l-141 23h239Z"/>
+    <use href="#distant-wood" transform="translate(5 257)"/>
+    <use href="#distant-wood" transform="translate(1435 246) scale(-1.16 1.16)"/>
   </g>
 </svg>

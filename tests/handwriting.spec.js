@@ -374,3 +374,37 @@ test("手書き中の時間切れで筆跡を残し、再挑戦は白紙から�
   expect(attempts[1].drawing.strokes).toHaveLength(1);
   expect(attempts[1].drawing).not.toEqual(attempts[0].drawing);
 });
+
+test.describe("手書き中の時間帯変更", () => {
+  test.use({ timezoneId: "UTC", reducedMotion: "reduce" });
+  test("夕方から夜に切り替えても書いた位置を維持し、線を明るく描き直す", async ({page}) => {
+    await page.clock.install({time: new Date("2026-06-01T18:58:00Z")});
+    await demo(page);
+    await setup(page);
+    const root = page.locator("html");
+    const canvas = answerCanvas(page);
+    await expect(root).toHaveAttribute("data-light", "evening");
+    await penStroke(page);
+    const sample = () => canvas.evaluate(el => {
+      const ctx = el.getContext("2d");
+      const data = ctx.getImageData(0, 0, el.width, el.height).data;
+      let count = 0, sum = 0, brightness = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 160) continue;
+        count++;
+        sum += i;
+        brightness += data[i] + data[i+1] + data[i+2];
+      }
+      return {count, sum, brightness};
+    });
+    await expect.poll(async () => (await sample()).count).toBeGreaterThan(0);
+    const before = await sample();
+    await page.clock.fastForward(122000);
+    await expect(root).toHaveAttribute("data-light", "night");
+    await expect.poll(async () => (await sample()).brightness).toBeGreaterThan(before.brightness);
+    const after = await sample();
+    expect(after.count).toBe(before.count);
+    expect(after.sum).toBe(before.sum);
+    await expect(page.locator("#ink-undo")).toBeEnabled();
+  });
+});

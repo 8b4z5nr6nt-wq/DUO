@@ -1,3 +1,4 @@
+import { scenes, studyBackgrounds } from "./scenery.js";
 import { emptyState, validateBackup, mergeBackup, parseCSV } from "./core.js";
 import { courses, itemId, checkTest } from "./library-model.js";
 import { prepareImport } from "./materials.js";
@@ -30,7 +31,14 @@ export function readMeta(meta) {
     !["system", "reduce"].includes(motion)
   )
     throw Error("表示設定の値を確認してください。");
-  return { tests, goal: meta.goal, fontSize, motion };
+  const preferences = { tests, goal: meta.goal, fontSize, motion };
+  for (const [key, options] of [["scene", scenes], ["studyBackground", studyBackgrounds]]) {
+    if (meta[key] === undefined) continue;
+    if (!options.some(([value]) => value === meta[key]))
+      throw Error("風景の設定を確認してください。");
+    preferences[key] = meta[key];
+  }
+  return preferences;
 }
 function mergeCards(cards, incoming, replace) {
   const map = new Map(cards.map((i) => [itemId(i), i]));

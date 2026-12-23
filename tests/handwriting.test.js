@@ -16,6 +16,7 @@ function surface(options = {}) {
   const frames = new Map();
   let nextFrame = 0;
   win.devicePixelRatio = 2;
+  win.getComputedStyle = () => ({ color: "#183e6a" });
   win.requestAnimationFrame = (callback) => {
     frames.set(++nextFrame, callback);
     return nextFrame;

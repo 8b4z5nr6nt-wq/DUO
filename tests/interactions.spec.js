@@ -500,8 +500,9 @@ test("キーボード採点の直後に誤字と正しい文字を色分けし�
   const correct = page.locator(".answer-comparison ins");
   await expect(errors).toHaveText(["x", "i"]);
   await expect(correct).toHaveText(["a", "o"]);
-  await expect(errors.first()).toHaveCSS("color", "rgb(171, 23, 53)");
-  await expect(correct.first()).toHaveCSS("color", "rgb(0, 100, 68)");
+  const night = (await page.locator("html").getAttribute("data-light")) === "night";
+  await expect(errors.first()).toHaveCSS("color", night ? "rgb(255, 182, 189)" : "rgb(171, 23, 53)");
+  await expect(correct.first()).toHaveCSS("color", night ? "rgb(131, 239, 206)" : "rgb(0, 100, 68)");
   await page.locator("#retry-now").click();
   await page.locator("#answer").fill("Catanddog");
   await page.getByRole("button", { name: "回答を確認" }).click();

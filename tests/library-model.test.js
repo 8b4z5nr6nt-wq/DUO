@@ -104,6 +104,8 @@ test("全教科バックアップは採点・日別履歴・表示・予定を�
     goal: 25,
     fontSize: "large",
     motion: "reduce",
+    scene: "night",
+    studyBackground: "plain",
     tests: [first],
   };
   const backup = exportLibrary(snapshot, meta);
@@ -125,6 +127,14 @@ test("全教科バックアップは採点・日別履歴・表示・予定を�
   assert.equal(merged.current.items.length, 1);
   assert.equal(merged["subject:history"].attempts.length, 1);
   assert.equal(merged["subject:ja"].cardHistory.length, 1);
+});
+
+test("風景設定のない従来のバックアップを読み込み、未知の設定値は拒否する", async () => {
+  const { readMeta } = await import("../src/library-transfer.js");
+  const prior = { tests: [], goal: 100, fontSize: "large", motion: "system" };
+  assert.deepEqual(readMeta(prior), prior);
+  assert.throws(() => readMeta({ ...prior, scene: "plain" }), /風景/);
+  assert.throws(() => readMeta({ ...prior, studyBackground: "night" }), /風景/);
 });
 
 test("教材の一括取り込みは教科ごとに検証し、既存の評価や予定を保つ", async () => {

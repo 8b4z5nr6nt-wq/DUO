@@ -1,0 +1,39 @@
+<svg class="lakeside" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 550" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <defs>
+    <path id="fir" d="M0 0l-16 48 9-3-24 42 14-4-23 42 14-5-29 50 19-7-29 48 54-10v39h22v-39l54 10-29-48 19 7-29-50 14 5-23-42 14 4-24-42 9 3Z"/>
+    <g id="bank-side">
+      <path d="M0 95q160 36 214 93l144 19 115 29H0Z"/>
+      <use href="#fir" transform="translate(84 40) scale(.47)"/>
+      <use href="#fir" transform="translate(133 80) scale(.39)"/>
+      <use href="#fir" transform="translate(178 60) scale(.57)"/>
+      <use href="#fir" transform="translate(225 102) scale(.45)"/>
+      <use href="#fir" transform="translate(269 130) scale(.34)"/>
+      <use href="#fir" transform="translate(303 135) scale(.35)"/>
+      <use href="#fir" transform="translate(340 156) scale(.28)"/>
+      <use href="#fir" transform="translate(370 173) scale(.21)"/>
+    </g>
+    <g id="near-side">
+      <path d="M0 283q77-6 182 45t152 60q64 28 159 53l189 79H0Z"/>
+      <use href="#fir" transform="translate(12 4) scale(1.42)"/>
+      <use href="#fir" transform="translate(90 57) scale(1.21)"/>
+      <use href="#fir" transform="translate(153 151) scale(.91)"/>
+      <use href="#fir" transform="translate(205 142) scale(1.13)"/>
+      <use href="#fir" transform="translate(268 235) scale(.8)"/>
+      <use href="#fir" transform="translate(310 261) scale(.74)"/>
+      <use href="#fir" transform="translate(361 329) scale(.5)"/>
+      <use href="#fir" transform="translate(396 301) scale(.68)"/>
+      <use href="#fir" transform="translate(437 341) scale(.48)"/>
+      <use href="#fir" transform="translate(480 376) scale(.42)"/>
+    </g>
+  </defs>
+  <g stroke="var(--glint)" stroke-linecap="round" stroke-width="3" opacity=".38">
+    <path d="M35 46h110m40-12h57m-33 42h105m-53 37h120m80-64h94m210 44h222m-36 54h172m82-87h102m56-32h83M347 319h234m-252 31h116m197 50h119m43 0h32m63-130h81M30 106h92"/>
+    <path class="ripples" d="M986 1h110m-38 12h104m-81 16h58m-158 9h91m-32 17h129m-104 11h39m-100 18h88m24 8h28m-150 11h112m-40 16h124m-149 16h87m-91 24h76m-5 30h117"/>
+  </g>
+  <g fill="var(--bank)"><use href="#bank-side"/><use href="#bank-side" transform="translate(1440 90) scale(-1 1)"/></g>
+  <g fill="var(--trees)">
+    <use href="#near-side" transform="translate(-63 41)"/>
+    <use href="#near-side" transform="translate(1470 5) scale(-1.04 1.1)"/>
+    <path d="M0 471q471-33 650 33t790-49v96H0Z"/>
+  </g>
+</svg>

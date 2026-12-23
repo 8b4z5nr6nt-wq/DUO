@@ -172,6 +172,7 @@ a.ws-test,
   stroke: var(--accent);
 }
 .ws-test-pair a {
+  grid-template-rows: auto auto 1fr auto;
   justify-items: center;
   text-align: center;
   align-content: start;
@@ -676,43 +677,13 @@ body:has(.workspace) .brand-group {
   color: var(--muted);
   font-size: 0.92rem;
 }
-.ws-home .ws-today {
-  display: block;
-  padding: 24px;
-  border: 0;
-  border-radius: 24px;
-  background: var(--veil);
-  margin-bottom: 12px;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  color: var(--caption-ink, var(--ink));
-}
-.ws-home .landscape {
-  position: absolute;
-  pointer-events: none;
-  top: 0;
-  right: 0;
-  height: 100%;
-  width: auto;
-  max-width: none;
-  z-index: -2;
-}
-.ws-home .ws-today::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(90deg, var(--veil) 40%, transparent 73%);
-}
 .ws-home .ws-total {
   font: 750 clamp(3rem, 7vw, 4.25rem)/1.18 system-ui;
   margin: 5px 0;
 }
 .ws-total small {
   letter-spacing: 0;
-  color: var(--caption-ink, #3a5072);
+  color: var(--ink);
 }
 .ws-home .ws-today p {
   color: inherit;
@@ -762,7 +733,7 @@ body:has(.workspace) .brand-group {
   text-decoration: none;
   border-radius: 14px;
   padding: 2px 5px 2px 14px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
 }
 #app .home-search input {
@@ -818,7 +789,7 @@ body:has(.workspace) .brand-group {
 }
 .subject-books small {
   font-size: 0.76rem;
-  color: #475874;
+  color: var(--muted);
 }
 .workspace .course-symbol {
   color: var(--accent);
@@ -831,7 +802,7 @@ body:has(.workspace) .brand-group {
   grid-column: 1/-1;
 }
 .ws-study > .ws-section:first-of-type .ws-row {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 16px;
@@ -868,12 +839,6 @@ header :focus-visible {
   .bookshelf,
   .home-agenda .ws-section {
     margin-top: 18px;
-  }
-  .ws-home .ws-today {
-    padding: 18px;
-  }
-  .ws-home .landscape {
-    right: clamp(-32px, calc(15vw - 84px), 0px);
   }
   .ws-home .ws-today p {
     max-width: 60%;
@@ -918,16 +883,6 @@ header :focus-visible {
   gap: 12px;
 }
 .catalog-entries .scene { width: 50px; }
-.ws-heading:has(> .scene) {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-}
-.ws-heading > .scene {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  width: 76px;
-}
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) #subject-tabs a {
     transition: background-color 145ms, color 145ms;
@@ -1028,7 +983,7 @@ header :focus-visible {
   font-size: 15px;
 }
 #app .group-index small { font-size: 11px; font-weight: 500; }
-#app .group-index [aria-pressed=true] { background: var(--accent); color: white; }
+#app .group-index [aria-pressed=true] { background: var(--accent); color: var(--primary-ink); }
 #app .catalog-group-title {
   position: sticky;
   top: 0;
@@ -1038,7 +993,7 @@ header :focus-visible {
   border-radius: 10px;
 }
 #app .catalog-group-title small { margin-right: auto; }
-#app .letter-keys [aria-pressed=true] { color: white; background: var(--accent); }
+#app .letter-keys [aria-pressed=true] { color: var(--primary-ink); background: var(--accent); }
 #app .learning .learning-card:not(.swipe-card):has(.spelling,.word-example,.choice-grid) {
   padding: 10px 14px;
 }
@@ -1204,7 +1159,7 @@ header :focus-visible {
   }
   .letter-guide .next-letter { background: var(--active); }
   .spelling:focus-within .next-letter { box-shadow: inset 2px 0 var(--accent); }
-  .spelling:focus-within .selected-letter { background: var(--accent); color: white; }
+  .spelling:focus-within .selected-letter { background: var(--accent); color: var(--primary-ink); }
   .typing-tip { display: block; text-align: center; color: var(--muted); font-size: 13px; }
 }
 

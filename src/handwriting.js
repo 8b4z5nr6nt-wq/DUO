@@ -163,8 +163,7 @@ export function mountHandwriting(
         context.stroke();
       }
     }
-    context.strokeStyle = "#183e6a";
-    context.fillStyle = "#183e6a";
+    context.strokeStyle = context.fillStyle = win.getComputedStyle(canvas).color;
     context.lineCap = "round";
     context.lineJoin = "round";
     const position = (p) => ({
@@ -313,6 +312,8 @@ export function mountHandwriting(
   }
   const observer = win.ResizeObserver ? new win.ResizeObserver(repaint) : null;
   if (observer) observer.observe(canvas);
+  // A time change repaints the ink without changing stored strokes or ending input.
+  listen(win, "duo-scene-change", repaint);
   listen(win, "resize", repaint);
   repaint();
 

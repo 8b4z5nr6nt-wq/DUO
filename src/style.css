@@ -179,8 +179,6 @@ fieldset,
 .section-card,
 #setup-form,
 #edit-form {
-  --muted: #586780;
-  --accent: #2355ce;
   color: var(--ink);
 }
 .card,
@@ -208,7 +206,7 @@ fieldset,
   margin: 24px 0;
 }
 #setup-form fieldset {
-  background: #ffffff;
+  background: var(--surface);
 }
 #target-count {
   padding-top: 8px;
@@ -238,8 +236,8 @@ fieldset,
 button,
 .button {
   font: inherit;
-  border: 1px solid #cbd3df;
-  background: #ffffff;
+  border: 1px solid var(--line);
+  background: var(--surface);
   color: var(--ink);
   padding: 11px 18px;
   border-radius: 13px;
@@ -267,7 +265,7 @@ button.primary,
   box-shadow: none;
 }
 button.danger {
-  color: #a52c39;
+  color: var(--danger);
   border-color: var(--line);
 }
 button:disabled {
@@ -279,9 +277,9 @@ select,
 textarea {
   font: inherit;
   font-size: 16px;
-  background: #ffffff;
+  background: var(--surface);
   color: var(--ink);
-  border: 1px solid #cbd3df;
+  border: 1px solid var(--line);
   border-radius: 13px;
   padding: 12px 14px;
   width: 100%;
@@ -327,7 +325,7 @@ label input[type="checkbox"] {
 }
 fieldset {
   border: 1px solid var(--line);
-  background: #ffffff;
+  background: var(--surface);
   border-radius: 18px;
   min-width: 0;
   margin: 24px 0;
@@ -336,7 +334,7 @@ fieldset {
 legend {
   padding: 2px 10px;
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--surface);
   color: var(--muted);
   font-size: 14px;
 }
@@ -383,8 +381,8 @@ a {
   z-index: 20;
   margin: 0 auto;
   max-width: min(1040px, calc(100% - 32px));
-  color: #a52c39;
-  background: #ffeded;
+  color: var(--danger);
+  background: var(--bad-bg);
   border: 1px solid var(--line);
   padding: 16px;
   border-radius: 14px;
@@ -411,7 +409,7 @@ a {
 }
 #notice[data-tone="success"] {
   color: var(--ink);
-  background: #ffeded;
+  background: var(--good-bg);
   border-color: var(--line);
 }
 .big {
@@ -491,7 +489,8 @@ a {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background-color: #edece5;
+  background-color: var(--surface);
+  color: var(--ink);
   box-shadow: none;
 }
 .handwriting-canvas {
@@ -771,7 +770,7 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--ink);
-  background: #ffffff;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 16px;
   border-radius: 12px;
@@ -789,7 +788,7 @@ th {
 }
 th {
   color: var(--ink);
-  background: #ffffff;
+  background: var(--surface);
 }
 .scroll {
   overflow: auto;
@@ -804,7 +803,7 @@ progress {
 }
 progress::-webkit-progress-bar {
   border-radius: 20px;
-  background: #eff3fc;
+  background: var(--line);
 }
 progress::-webkit-progress-value {
   border-radius: 20px;
@@ -816,7 +815,7 @@ progress::-moz-progress-bar {
 }
 .bar {
   height: 15px;
-  background: #eff3fc;
+  background: var(--line);
   border-radius: 8px;
   overflow: hidden;
   display: flex;
@@ -834,10 +833,10 @@ progress::-moz-progress-bar {
   font-size: 13px;
 }
 .correct {
-  color: #116846;
+  color: var(--good);
 }
 .wrong {
-  color: #a52c39;
+  color: var(--danger);
 }
 .empty {
   padding: 30px 0;
@@ -876,13 +875,13 @@ dd {
   overflow-wrap: anywhere;
 }
 del {
-  color: #a52c39;
-  background: #ffeded;
+  color: var(--danger);
+  background: var(--bad-bg);
   text-decoration: none;
 }
 ins {
-  color: #116846;
-  background: #def6eb;
+  color: var(--good);
+  background: var(--good-bg);
   text-decoration: none;
 }
 del,
@@ -1006,27 +1005,27 @@ ins {
 @media (hover: hover) {
   button:not(:disabled):hover,
   .button:hover {
-    background: #e4edff;
+    background: var(--active);
     border-color: var(--line);
     box-shadow: none;
   }
   button.primary:not(:disabled):hover,
   .button.primary:hover {
-    background: #e4edff;
+    background: var(--active);
   }
   .list-item:hover {
-    background: #e4edff;
+    background: var(--active);
   }
   nav a:not(.active):hover {
     color: var(--ink);
-    background: #e4edff;
+    background: var(--active);
   }
   .browse-mode:not([aria-pressed="true"]):hover {
     color: var(--ink);
-    background: #e4edff;
+    background: var(--active);
   }
   .section-tabs button[aria-current="true"]:hover {
-    background: #e4edff;
+    background: var(--active);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1407,7 +1406,7 @@ button {
   flex-basis: 100%;
   height: 14px;
   margin: 0 0 10px;
-  accent-color: #2355ce;
+  accent-color: var(--accent);
 }
 .swipe-card {
   width: min(100%, 480px);
@@ -1485,7 +1484,7 @@ button {
   min-height: 24px;
   padding: 0;
   margin: 0;
-  accent-color: #2355ce;
+  accent-color: var(--accent);
   touch-action: none;
 }
 .browse-meter output {
@@ -1757,10 +1756,7 @@ button {
 [data-subject-theme="geography"] {
   --subject-accent: var(--active);
 }
-.subject-tile[data-subject-theme] {
-  background: var(--surface);
-  color: var(--subject-accent-ink);
-}
+.subject-tile[data-subject-theme],
 .subject-tile-english {
   background: var(--surface);
   color: var(--ink);
@@ -1895,7 +1891,6 @@ body[data-subject-theme] {
   background-attachment: fixed;
 }
 body[data-subject-theme] #app :is(.card, .swipe-card) {
-  --muted: #586780;
   background: var(--surface);
   color: var(--ink);
 }
@@ -3164,7 +3159,7 @@ body:has(.learning) > main {
 /* Primary actions, subject selection and study summaries. */
 body #app :is(button, a).primary {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--primary-ink);
   border-color: transparent;
 }
 #header-search {
@@ -3197,7 +3192,7 @@ body #app :is(button, a).primary {
 #app .subject-tile strong {
   display: grid; place-items: center;
   width: 36px; height: 36px; border-radius: 10px;
-  background: #e4edff; color: var(--accent); font-size: 20px;
+  background: var(--active); color: var(--accent); font-size: 20px;
 }
 #app .subject-tile span { font-size: 16px; font-weight: 600; }
 .home-layout, .subject-picker, .schedule-list { width: min(100%, 44rem); margin-inline: auto; }

@@ -448,6 +448,35 @@ test("教科別一覧を切り替え、全教科検索と詳細からの戻り�
 
 test.describe("ホームの時間帯", () => {
   test.use({ timezoneId: "UTC" });
+  test("風景を固定し、集中モードでは学習中だけ背景を隠す", async ({page}) => {
+    await page.clock.setFixedTime(new Date("2026-06-01T12:00:00Z"));
+    await importFile(page, english);
+    await page.goto("/#hub/settings/display");
+    const root = page.locator("html");
+    await expect(root).toHaveAttribute("data-light", "day");
+    await page.locator("#ws-scene").selectOption("night");
+    await expect(root).toHaveAttribute("data-light", "night");
+    await expect(root).toHaveCSS("color-scheme", "dark");
+    await page.locator("#ws-study-background").selectOption("plain");
+    await expect(root).toHaveAttribute("data-study-background", "plain");
+    await page.reload();
+    await expect(root).toHaveAttribute("data-light", "night");
+    await expect(page.locator(".panorama")).toBeVisible();
+    await page.goto("/#setup");
+    await page.locator("[data-format=card]").click();
+    await page.getByRole("button", {name:"学習を開始",exact:true}).click();
+    await expect(page.locator("#flip-card")).toBeVisible();
+    await expect(page.locator(".panorama")).toBeHidden();
+    await page.locator("#flip-card").click();
+    await expect(page.locator(".card-answer")).toContainText(english[0].ja);
+    await expect(page.locator(".panorama")).toBeHidden();
+    await page.getByRole("link", { name:"中断してホームへ" }).click();
+    await expect(page.locator(".panorama")).toBeVisible();
+    await page.goto("/#hub/settings/display");
+    await page.locator("#ws-scene").selectOption("auto");
+    await expect(root).toHaveAttribute("data-light", "day");
+  });
+
   test("ホームの風景は現地時刻で切り替わり、再訪時に一度だけ動く", async ({
     page,
   }) => {
@@ -456,7 +485,9 @@ test.describe("ホームの時間帯", () => {
     await page.goto("/#hub/home");
     const goal = page.locator(".ws-home .ws-today");
     const query = page.locator(".home-search input");
-    await expect(goal).toHaveAttribute("data-light", "night");
+    await expect(page.locator("html")).toHaveAttribute("data-light", "night");
+    await expect(goal).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(page.locator("body > .landscape")).toHaveCount(1);
     await query.fill("保存");
     for (const [hours, name] of [
       [5, "morning"],
@@ -468,12 +499,12 @@ test.describe("ホームの時間帯", () => {
         Date.UTC(2026, 5, 1, hours, 0, 1) -
           (await page.evaluate(() => Date.now())),
       );
-      await expect(goal).toHaveAttribute("data-light", name);
+      await expect(page.locator(".sky-motif ." + ({ morning: "dawn", day: "noon", evening: "dusk", night: "moonlight" })[name])).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("data-light", name);
       await expect(query).toHaveValue("保存");
     }
     const animations = () =>
-      goal
+      page
         .locator(".landscape")
         .evaluate((svg) =>
           svg
@@ -481,7 +512,7 @@ test.describe("ホームの時間帯", () => {
             .map((a) => a.effect.getTiming().duration),
         );
     await selectTab(page, "setup");
-    await expect(page.locator(".panorama svg")).toBeVisible();
+    await expect(page.locator(".panorama .mountains")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-light", "night");
     await selectTab(page, "home");
     expect(await animations()).toContain(4500);
