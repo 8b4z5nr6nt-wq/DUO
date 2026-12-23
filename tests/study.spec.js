@@ -50,7 +50,7 @@ test("スクリブル変換文字の自動評価と再読み込み後の設定�
   await page.getByLabel("あなたの回答").fill("moon garden");
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "一致率 100% · 覚えた" }),
+    page.getByRole("heading", { name: "一致率 100% · 正解" }),
   ).toBeVisible();
   await page.locator("#auto-next").click();
   await expect(page.getByRole("heading", { name: "学習結果" })).toBeVisible();
@@ -122,4 +122,38 @@ test("4択は4つの登録済み候補で自動採点し、カードは自己評
   expect(s.sessions.flatMap((x) => x.attempts).map((x) => x.rating)).toEqual([
     2, 1,
   ]);
+});
+
+test("4択の正解ごとにレベルが上がり、5で止まり、再読込後の一覧にも残る", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await seed(page);
+  await setMode(page, "choice");
+  await closeSheet(page);
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  for (let i = 1; i <= 6; i++) {
+    await expect(page.locator(".study-position")).toContainText(
+      i === 1 ? "未学習" : "Lv." + (i - 1),
+    );
+    await page
+      .getByRole("button", { name: "moon garden", exact: true })
+      .click();
+    const next = page.locator("#auto-next");
+    await expect(next).toHaveText(
+      i <= 5 ? "Lv." + i + " に上げて次へ" : "記録して次へ",
+    );
+    await next.click();
+    await expect(page.locator(".result-recall")).toContainText(
+      "Lv." + Math.min(5, i),
+    );
+    if (i < 6) await page.locator("#repeat-session").click();
+  }
+  await page.goto("/#hub/catalog/en");
+  await page.reload();
+  await page.locator("#catalog-state").selectOption("done");
+  await expect(page.locator(".catalog-item")).toHaveCount(1);
+  await page.locator(".catalog-item").click();
+  await expect(page.locator(".mastery-detail")).toContainText("Lv.5");
+  await expect(page.locator(".mastery-detail")).toContainText("100%（6/6）");
 });

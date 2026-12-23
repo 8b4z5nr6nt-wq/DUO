@@ -307,3 +307,26 @@ a.ws-test {
   color: #945200;
   border-color: #efc65e;
 }
+
+.mastery-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 12px;
+  font-size: .9rem;
+}
+.mastery-detail > div {
+  display: flex;
+  flex-basis: 100%;
+  gap: 5px;
+}
+.mastery-detail i {
+  flex: 1;
+  height: 6px;
+  border-radius: 4px;
+  background: #dfe8e6;
+}
+.mastery-detail .filled { background: #168679; }
+.mastery-detail small { color: var(--muted); }

@@ -412,14 +412,8 @@ a.ws-test,
   font-weight: var(--medium);
 }
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
-  #app[data-screen="hub-transfer"] ~ #subject-tabs,
-  #app[data-screen="data"]:has(
-      textarea:focus,
-      input[type="file"]:focus,
-      #preview-import:focus,
-      #preview-backup:focus
-    )
-    ~ #subject-tabs {
+  /* Keep the data screen height stable when a preview button receives focus. */
+  #app[data-screen="hub-transfer"] ~ #subject-tabs {
     display: none;
   }
   body > #app[data-screen="hub-transfer"] {

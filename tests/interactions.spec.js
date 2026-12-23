@@ -215,7 +215,7 @@ test("引用符と通貨記号は入力欄に用意し、文字部分を入力�
   await expect(page.locator("#answer")).toHaveValue("“Hello” costs $25.");
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "一致率 100% · 覚えた" }),
+    page.getByRole("heading", { name: "一致率 100% · 正解" }),
   ).toBeVisible();
   await page.locator("#auto-next").click();
   await expect(

@@ -565,7 +565,7 @@ export function createWorkspace(app, notify, versionCard) {
             lead(t.title, back(href("calendar"), "予定表")) +
               `<div class="ws-today"><div><h2>${courses[t.course].name} · ${testKinds[t.type]}</h2><p>${t.date || "日付未登録"} · 番号 ${t.from}〜${t.to}</p><strong>習得率 ${r.percent == null ? "未計測" : r.percent + "%"}</strong></div>${ring(r.percent || 0, r.percent === null ? "—" : r.percent + "%", "範囲の習得率")}</div>
           ${primary(testRoute(t), "この範囲を学習")}${link(href("testedit", t.id), "予定を編集")}
-          ${rows("範囲の内訳", `<p>覚えた ${r.counts[2]}問 · 微妙 ${r.counts[1]}問 · 覚えていない ${r.counts[0]}問</p><p>未評価 ${r.items.length - r.assessed}問 · 教材未登録 ${r.missing}問</p><details><summary>習得率の計算方法</summary><p>範囲の全番号 ${r.total}問のうち、直近の評価が「覚えた」の割合です。未登録・未評価も分母に含めます。評価が1件もなければ未計測です。</p></details>`)}
+          ${rows("範囲の内訳", `<p>${r.counts.slice(1).map((n, i) => `Lv.${i+1}　${n}問`).join(" · ")}</p><p>未学習 ${r.items.length - r.assessed}問 · 正解なし ${r.assessed - r.items.length + r.counts[0]}問 · 教材未登録 ${r.missing}問</p><details><summary>習得率の計算方法</summary><p>1回正解するごとに1段階上がり、5回で習得です。全${r.total}問の合計レベルを満点（問題数×5）で割ります。未登録・未学習の問題は0点で、回答がなければ未計測です。</p></details>`)}
           ${rows(
             "次に確認する問題",
             r.weak
@@ -871,6 +871,10 @@ export function createWorkspace(app, notify, versionCard) {
               next.cards = st.cards.filter((i) => i !== item);
               next.ratings = { ...st.ratings };
               delete next.ratings[itemId(item)];
+              if (st.cardCounts) {
+                next.cardCounts = { ...st.cardCounts };
+                delete next.cardCounts[itemId(item)];
+              }
             }
             save({ [key]: next }, () => location.replace(href("manage")));
           };

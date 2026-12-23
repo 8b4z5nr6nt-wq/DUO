@@ -1,3 +1,4 @@
+import { priorityOrder, masteryIndex } from "./mastery.js";
 const special = /[“”"「」『』＄$€£¥￥!?！？:;。、,.…（）()]/u;
 export function answerScaffold(expected) {
   if (!special.test(expected)) return null;
@@ -43,15 +44,19 @@ export function dailyWords(state, date, kind = "word") {
     let h = 2166136261;
     for (const c of `${date}:${number}`)
       h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-    return h >>> 0;
+    // Mix adjacent numbers before applying the accuracy weights.
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+    h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+    return (h ^ (h >>> 16)) >>> 0;
   };
-  return state.items
-    .filter((i) => {
-      const id = `${i.kind}:${i.number}`;
-      return typed.get(id)?.rating === 2 && latest.get(id)?.rating === 2;
-    })
-    .sort((a, b) => hash(a.number) - hash(b.number) || a.number - b.number)
-    .slice(0, 10);
+  const available = state.items.filter((i) => {
+    const id = `${i.kind}:${i.number}`;
+    return typed.get(id)?.rating === 2 && latest.get(id)?.rating === 2;
+  });
+  const id = (i) => `${i.kind}:${i.number}`;
+  return priorityOrder(
+    available, masteryIndex(state), id, (i) => hash(id(i)) / 2 ** 32,
+  ).slice(0, 10);
 }
 function formPattern(form) {
   const escaped = form

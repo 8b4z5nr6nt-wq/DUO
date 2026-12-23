@@ -161,7 +161,7 @@
   font-weight: 550;
 }
 .catalog-shortcuts > button:only-child { grid-column: 1 / -1; }
-#app .item-info [data-grade="2"] {
+#app .item-info [data-grade="5"] {
   color: #087454;
 }
 #app .item-info :is([data-grade="0"], [data-grade="1"]) {

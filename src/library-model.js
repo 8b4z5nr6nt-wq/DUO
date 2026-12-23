@@ -1,3 +1,4 @@
+import { level, levelCounts, masteryIndex, maxLevel, outcome } from "./mastery.js";
 import { day, key, identity } from "./core.js";
 import { quizSchedule, examSchedule } from "./schedule.js";
 
@@ -111,14 +112,11 @@ export function readiness(test, state) {
       i.number >= test.from &&
       i.number <= test.to,
   );
-  const counts = [0, 0, 0];
-  const weak = [];
-  for (const i of items) {
-    const value = rating(state, i);
-    if (value != null) counts[value]++;
-    if (value !== 2) weak.push(i);
-  }
-  const assessed = counts.reduce((a, b) => a + b, 0);
+  const index = masteryIndex(state);
+  const counts = levelCounts(items, index, itemId);
+  const weak = items.filter(i => level(index.get(itemId(i))) < maxLevel);
+  const assessed = items.filter(i => index.has(itemId(i))).length;
+  const points = counts.reduce((sum, count, i) => sum + count * i, 0);
   const total = test.to - test.from + 1;
   return {
     items,
@@ -127,7 +125,7 @@ export function readiness(test, state) {
     counts,
     assessed,
     missing: total - items.length,
-    percent: assessed ? Math.round((100 * counts[2]) / total) : null,
+    percent: assessed ? Math.round((100 * points) / (total * maxLevel)) : null,
   };
 }
 export function historyRows(states) {
@@ -135,7 +133,7 @@ export function historyRows(states) {
   for (const [course, subject] of Object.entries(courses)) {
     const state = states[subject.key] || {};
     for (const s of state.sessions || []) {
-      const graded = s.attempts.filter((a) => a.correctness !== "unknown");
+      const graded = s.attempts.filter((a) => outcome(a) !== "unknown");
       rows.push({
         course,
         id: s.id,
@@ -145,7 +143,7 @@ export function historyRows(states) {
         mode: s.practice?.config?.answerMode,
         correct: graded.length
           ? Math.round(
-              (100 * graded.filter((a) => a.correctness === "correct").length) /
+              (100 * graded.filter((a) => outcome(a) === "correct").length) /
                 graded.length,
             )
           : null,
@@ -166,7 +164,7 @@ export function historyRows(states) {
         totals: s.totals,
         seconds: s.ended ? (s.ended - s.started) / 1000 : null,
         mode: "card",
-        correct: null,
+        correct: s.index ? Math.round(100 * s.totals[2] / s.index) : null,
         running: !s.ended,
       });
     if (course === "history") {
@@ -204,6 +202,7 @@ export function historyRows(states) {
         };
         r.count++;
         r.totals[a.rating]++;
+        r.correct = Math.round(100 * r.totals[2] / r.count);
         days.set(date, r);
       }
       rows.push(...days.values());

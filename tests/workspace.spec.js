@@ -54,7 +54,7 @@ test("全教科で取り込み、検索、再開、結果と予定をつなぐ",
     .selectOption("proficiency");
   await page.getByLabel("終了番号").fill("2");
   await page.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.locator(".ws-today")).toContainText("50%");
+  await expect(page.locator(".ws-today")).toContainText("10%");
   await selectTab(page, "progress");
   await expect(page.locator(".ws-test").nth(1)).toContainText("架空の実力試験");
   await page.locator(".ws-test").nth(1).click();

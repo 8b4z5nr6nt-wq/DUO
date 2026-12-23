@@ -1,3 +1,4 @@
+import { level, levelLabel, masteryDetail, masteryIndex, maxLevel } from "./mastery.js";
 import { illustration } from "./illustrations.js";
 import {
   courses,
@@ -26,9 +27,14 @@ const types = [
 const filters = [
   ["all", "すべて", () => true],
   ["favorite", "お気に入り", ({ item }) => item.favorite],
-  ["weak", "苦手", ({ grade }) => grade === 0 || grade === 1],
-  ["new", "未評価", ({ grade }) => grade == null],
-  ["done", "覚えた", ({ grade }) => grade === 2],
+  ["weak", "苦手", ({ latest }) => latest === 0 || latest === 1],
+  ["new", "未学習", ({ stats }) => !stats],
+  ["zero", "正解なし", ({ stats }) => stats && !stats.correct],
+  ...Array.from({length: maxLevel}, (_, i) => [
+    i === maxLevel - 1 ? "done" : "level" + (i + 1),
+    "Lv." + (i + 1) + (i === maxLevel - 1 ? " 習得" : ""),
+    ({ stats }) => level(stats) === i + 1,
+  ]),
 ];
 const itemType = (item) =>
   item.kind || (item.deck === "general" ? "sentence" : "word");
@@ -76,29 +82,31 @@ export function createCatalog() {
     const entries = Object.entries(courses);
     const items = entries
       .filter(([id]) => course === "all" || id === course)
-      .flatMap(([cid, course]) =>
-        courseItems(snapshot[course.key]).map((item) => ({
+      .flatMap(([cid, course]) => {
+        const index = masteryIndex(snapshot[course.key]);
+        return courseItems(snapshot[course.key]).map((item) => ({
           cid,
           item,
           group: groupName(cid, item),
-          grade: rating(snapshot[course.key], item),
+          latest: rating(snapshot[course.key], item),
+          stats: index.get(itemId(item)),
           terms: normalize(
             [item.number, question(item), answer(item), extraText(item)].join(
               " ",
             ),
           ),
-        })),
-      );
+        }));
+      });
     const directory =
       course === "all"
         ? entries
             .map(([id, subject]) => {
               const rows = items.filter((row) => row.cid === id);
-              const done = rows.filter((row) => row.grade === 2).length;
+              const done = rows.filter((row) => level(row.stats) === maxLevel).length;
               return `<a class="ws-row course-tile" data-course="${id}" href="#hub/catalog/${id}">
         <div>${illustration(id)}<i aria-hidden="true">↗</i></div>
         <strong>${subject.name}</strong>
-        <small>${rows.length ? `覚えた ${done} / ${rows.length}件` : "教材を追加"}</small>
+        <small>${rows.length ? `Lv.5 ${done} / ${rows.length}件` : "教材を追加"}</small>
         <progress aria-label="${subject.name}の習得状況" value="${done}" max="${rows.length || 1}"></progress>
       </a>`;
             })
@@ -248,7 +256,7 @@ export function createCatalog() {
       const pageItems = matches.slice(view.page * 50, (view.page + 1) * 50);
       get(".catalog-entries").innerHTML =
         pageItems
-          .map(({ cid, item, group, grade }, index) => {
+          .map(({ cid, item, group, stats }, index) => {
             const previous = pageItems[index - 1];
             const heading =
               !previous || previous.cid !== cid || previous.group !== group
@@ -262,10 +270,8 @@ export function createCatalog() {
                     )
                     .join("")
                 : "";
-            const status =
-              grade == null
-                ? "未評価"
-                : ["覚えていない", "微妙", "覚えた"][grade];
+            const status = levelLabel(stats);
+            const grade = stats ? level(stats) : "new";
             const marks = `${item.favorite ? '<b class="fav" aria-label="お気に入り">★</b>' : ""}`;
             return (
               heading +
@@ -388,6 +394,7 @@ export function readingDetail(cid, id, state, esc) {
     : "";
   return (
     `<div class="catalog-focus"><div class="read-tools"><small>${courses[cid].name}${item.section ? " · セクション " + item.section : ""}</small><button id="read-toggle"></button></div><h2>${esc(question(item))}</h2><p data-solution>${esc(answer(item))}</p></div>` +
+    masteryDetail(masteryIndex(state).get(id)) +
     section(
       "語義",
       meanings.length

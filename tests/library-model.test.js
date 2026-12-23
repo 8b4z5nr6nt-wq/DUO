@@ -21,7 +21,7 @@ test("直近のテストを種類別・当日を含めて選び、日付のな�
   assert.equal(remainingDays("2026-12-06", "2026-12-05"), 1);
   assert.throws(() => checkTest({ ...first, date: "2026-02-30" }));
 });
-test("未登録番号と未評価を含み、評価がない場合は未計測、直近の方向別評価を使用", () => {
+test("未登録番号と未評価を含み、評価がない場合は未計測、正解数を方向別に合算", () => {
   const t = { ...first, from: 1, to: 4 },
     s = {
       items: [1, 2, 3].map((number) => ({ kind: "sentence", number })),
@@ -36,7 +36,7 @@ test("未登録番号と未評価を含み、評価がない場合は未計測�
   const r = readiness(t, s);
   assert.deepEqual(
     [r.percent, r.missing, r.assessed, r.weak.length],
-    [25, 1, 2, 2],
+    [5, 1, 2, 3],
   );
 });
 test("履歴は種別間をまとめ、同じ完了セッションを重複表示しない", () => {

@@ -1,3 +1,4 @@
+import { levelColors, levelCounts, levelLabels, masteryDetail, masteryIndex } from "./mastery.js";
 import { chips } from "./setup-controls.js";
 import { screenPages } from "./screen-pages.js";
 import { day } from "./core.js";
@@ -24,7 +25,7 @@ const categoryOptions = (current, includeAll = true) =>
         `<option value="${value}"${value === current ? " selected" : ""}>${label}</option>`,
     )
     .join("");
-const tone = ["#889296", "#698b81", "#b2d4c8"];
+
 const normalize = (value) => value.normalize("NFKC").trim().toLowerCase();
 const control = (name, label, value, max = "", placeholder = "", min = 1) =>
   `<label>${label}<input name="${name}" type="number" inputmode="numeric" min="${min}" ${max ? `max="${max}"` : ""} value="${value || ""}" placeholder="${placeholder}"></label>`;
@@ -151,7 +152,7 @@ export function renderHistoryScreen(
     app.innerHTML = card
       ? `${back}<h1>カード ${card.number}</h1><section class="card">
       <p class="prompt">${esc(card.question)}</p><p class="history-answer">${esc(card.answer)}</p>
-      <p class="muted">${ratingLabels[state.ratings[cardKey(card.number)]] ?? "未学習"}</p>
+      ${masteryDetail(masteryIndex(state).get(cardKey(card.number)))}
       <form id="history-card-category"><label>分類<select name="category">${categoryOptions(cardCategory(card), false)}</select></label><button type="submit">分類を保存</button></form>
       </section>`
       : `<h1>カードが見つかりません</h1><a class="button" href="${base}/search">検索へ戻る</a>`;
@@ -185,14 +186,12 @@ export function renderHistoryScreen(
       return { label, count: days.get(label) ?? 0 };
     });
     const max = Math.max(settings.goal, ...week.map(({ count }) => count));
-    const counts = [0, 0, 0, 0];
-    for (const { number } of list)
-      counts[state.ratings[cardKey(number)] ?? 3]++;
+    const counts = levelCounts(list, masteryIndex(state), card => cardKey(card.number));
     const byNumber = new Map(list.map((card) => [card.number, card]));
     app.innerHTML = `<h1>履歴・進捗</h1>
       <section class="card"><h2>直近7日の学習量</h2>${week.map(({ label, count }) => `<div class="chart-row"><span>${label.slice(5)}</span><div class="bar" aria-hidden="true"><span style="width:${(count / max) * 100}%;background:var(--accent)"></span></div><span>${count} 問</span></div>`).join("")}</section>
-      <section class="card"><h2>習得状況</h2><div class="bar" aria-hidden="true">${counts.map((count, i) => `<span style="width:${(count / (list.length || 1)) * 100}%;background:${tone[i] ?? "#a59b8b"}"></span>`).join("")}</div>
-      <ul class="chart-legend">${[...ratingLabels, "未学習"].map((label, i) => `<li>${label}<strong>${counts[i]}</strong></li>`).join("")}</ul></section>
+      <section class="card"><h2>習得状況</h2><div class="bar" aria-hidden="true">${counts.map((count, i) => `<span style="width:${(count / (list.length || 1)) * 100}%;background:${levelColors[i]}"></span>`).join("")}</div>
+      <ul class="chart-legend">${levelLabels.map((label, i) => `<li>${label}<strong>${counts[i]}</strong></li>`).join("")}</ul></section>
       <section class="card"><h2>最近の学習履歴</h2>${
         [...attempts]
           .sort((a, b) => b.at - a.at)

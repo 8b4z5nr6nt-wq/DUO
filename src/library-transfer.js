@@ -170,6 +170,16 @@ export function importPlan(
         )
           throw Error("カード評価の形式を確認してください。");
         next.ratings = { ...r, ...old.ratings };
+        if (id === "ja" && input.cardCounts !== undefined) {
+          const counts = input.cardCounts;
+          if (!counts || typeof counts !== "object" || Array.isArray(counts) ||
+              Object.entries(counts).some(([key, value]) =>
+                !Object.hasOwn(r, key) || !Number.isSafeInteger(value?.correct) ||
+                !Number.isSafeInteger(value?.total) || value.total < 1 ||
+                value.correct < 0 || value.correct > value.total))
+            throw Error("国語の正解数・回答数を確認してください。");
+          next.cardCounts = { ...counts, ...old.cardCounts };
+        }
         if (id === "ja" && input.selectedDeck !== undefined) {
           if (!["all", "modern", "classical"].includes(input.selectedDeck))
             throw Error("国語の教材設定を確認してください。");

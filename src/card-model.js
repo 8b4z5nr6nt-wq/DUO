@@ -1,4 +1,4 @@
-import { shuffle } from "./core.js";
+import { priorityOrder, masteryIndex } from "./mastery.js";
 export const ratingLabels = ["覚えていない", "微妙", "覚えた"];
 export const historyCategories = Object.freeze({
   era: "年代",
@@ -38,7 +38,7 @@ export function historyQueue(state) {
   });
   const ordered =
     order === "random"
-      ? shuffle(cards)
+      ? priorityOrder(cards, masteryIndex(state), keyOf)
       : cards.sort((a, b) => a.number - b.number);
   return count ? ordered.slice(0, count) : ordered;
 }

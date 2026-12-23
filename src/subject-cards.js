@@ -1,3 +1,4 @@
+import { level, levelCounts, levelLabel, levelLabels, masteryIndex, maxLevel, tally } from "./mastery.js";
 import { screenPages } from "./screen-pages.js";
 import { createStorage, storageMessage } from "./storage.js";
 import { bindCardSwipe, bindCardTap, showCardAnswer } from "./swipe.js";
@@ -98,6 +99,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       return;
     }
     const isHistory = id === "history";
+    const mastery = masteryIndex(state);
     const queue = state.cards.filter(
       (card) => context.deck === "all" || card.deck === context.deck,
     );
@@ -350,12 +352,13 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
 
     if (screen === "result" && state.lastSession) {
       const session = state.lastSession;
+      const counts = levelCounts(session.queue.slice(0, session.index), mastery, keyOf);
       const weak = session.queue
         .slice(0, session.index)
         .filter((answered) => context.state.ratings[keyOf(answered)] < 2);
       app.innerHTML =
         heading +
-        `<section class="card"><h2>学習結果</h2><p>${session.index}問 · セッション時間 ${Math.max(0, Math.round(((session.ended || Date.now()) - session.started) / 60000))}分</p><p>覚えた ${session.totals[2]} · 微妙 ${session.totals[1]} · 覚えていない ${session.totals[0]}</p><div class="row">${weak.length ? `<button id="subject-retry" class="primary" type="button">苦手な${weak.length}枚をもう一度</button>` : ""}<button id="subject-repeat">同じ範囲でもう一度</button>${back}</div></section>`;
+        `<section class="card"><h2>学習結果</h2><p>${session.index}問 · セッション時間 ${Math.max(0, Math.round(((session.ended || Date.now()) - session.started) / 60000))}分</p><h3>今回の問題の習得度</h3><p>${counts.map((n,i) => n ? `${i ? levelLabels[i] : "正解なし"}　${n}枚` : "").filter(Boolean).join(" · ")}</p><h3>今回の自己評価</h3><p>覚えた ${session.totals[2]} · 微妙 ${session.totals[1]} · 覚えていない ${session.totals[0]}</p><div class="row">${weak.length ? `<button id="subject-retry" class="primary" type="button">苦手な${weak.length}枚をもう一度</button>` : ""}<button id="subject-repeat">同じ範囲でもう一度</button>${back}</div></section>`;
       find("#subject-repeat").onclick = () => beginSession(session.queue);
       const retry = find("#subject-retry");
       if (retry) retry.onclick = () => beginSession(weak);
@@ -392,7 +395,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       const { revealed } = session;
       const ratingButtons = '<div class="row card-ratings"><button data-subject-rating="0">← 覚えていない</button><button data-subject-rating="1">微妙</button><button class="primary" data-subject-rating="2">覚えた →</button></div>';
       app.innerHTML = `<div class="learning card-learning"><div class="study-header"><a class="detail-back" href="#hub/home" aria-label="中断してホームへ">‹ 戻る</a><h1>カード学習</h1><button type="button" id="subject-pause">${session.paused ? "再開" : "一時停止"}</button></div>
-        <p class="study-position" style="--completed:${(100 * session.index) / session.queue.length}%">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問 · 残り ${session.queue.length - session.index - 1} 問</p>
+        <p class="study-position" style="--completed:${(100 * session.index) / session.queue.length}%">${subject.decks[card.deck]} · ${session.index + 1} / ${session.queue.length} 問 · 残り ${session.queue.length - session.index - 1} 問 · ${levelLabel(mastery.get(keyOf(card)))}</p>
         <section class="swipe-card learning-card" aria-label="学習カード">
           <div class="card-question"><p class="prompt">${esc(card.question)}</p></div>
         <div class="card-answer" aria-live="polite" ${revealed ? "" : "hidden"}><p>${revealed ? esc(card.answer) : ""}</p></div>
@@ -444,6 +447,10 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
         });
         const ratings = { ...context.state.ratings, [keyOf(card)]: rating };
         const next = { ...context.state, ratings };
+        if (!isHistory) {
+          const id = keyOf(card);
+          next.cardCounts = { ...next.cardCounts, [id]: tally(mastery.get(id), rating === 2) };
+        }
         if (isHistory)
           next.attempts = [
             ...(next.attempts ?? []),
@@ -489,6 +496,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
     const learned = queue.filter(
       (card) => state.ratings[keyOf(card)] === 2,
     ).length;
+    const mastered = queue.filter(card => level(mastery.get(keyOf(card))) === maxLevel).length;
     const goal = isHistory ? historySettings(state).goal : 0;
     const today = isHistory
       ? (state.attempts ?? []).filter((entry) => day(entry.at) === day()).length
@@ -510,7 +518,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
               .join("")}</select></label>`
           : ""
       }
-      <p>${queue.length}枚 · 覚えた ${learned}枚</p>
+      <p>習得済み（Lv.5） ${mastered} / ${queue.length}枚</p><small>前回の自己評価</small><p>${queue.length}枚 · 覚えた ${learned}枚</p>
       <div class="subject-home-actions">
       ${
         context.session
