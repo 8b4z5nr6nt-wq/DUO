@@ -635,19 +635,6 @@ body:has(.workspace) header :is(.version-badge, #connection) {
   .subject-books a:nth-child(4) {
     background: #3b356b;
   }
-  #app .course-tile {
-    --wash: var(--active);
-    --tone: var(--muted);
-    color: var(--ink);
-    border-color: var(--line);
-  }
-  #app .course-tile progress,
-  .course-tile progress::-webkit-progress-bar {
-    background: var(--line);
-  }
-  #app .course-tile progress::-webkit-progress-value {
-    background: var(--accent);
-  }
   .word-example mark,
   .answer-comparison pre ins {
     background: var(--good-bg);

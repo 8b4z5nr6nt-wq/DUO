@@ -1,358 +1,533 @@
-import { level, levelLabel, masteryDetail, masteryIndex, maxLevel } from "./mastery.js";
+import {
+  level,
+  levelLabel,
+  masteryDetail,
+  masteryIndex,
+  maxLevel,
+} from "./mastery.js";
 import { illustration } from "./illustrations.js";
+import { icon } from "./interface-icons.js";
 import {
   courses,
   courseItems,
-  rating,
   itemId,
   question,
   answer,
   routeFor,
 } from "./library-model.js";
-import { cardCategory, historyCategories, subjects } from "./card-model.js";
-import { sentenceWords, wordInSentence } from "./study-tools.js";
+import { sentenceWords, wordInSentence, wordExample } from "./study-tools.js";
+import { buildCatalog, filters, findRows, rowKey } from "./catalog-model.js";
+import { commitLibrary } from "./storage.js";
 
-const normalize = (value) =>
-  String(value ?? "")
-    .normalize("NFKC")
-    .toLocaleLowerCase("ja")
-    .trim();
 const itemURL = (cid, item) =>
   "#hub/read/" + cid + "/" + encodeURIComponent(itemId(item));
-const types = [
-  ["all", "すべて"],
-  ["sentence", "例文・問題"],
-  ["word", "単語・用語"],
-];
-const filters = [
-  ["all", "すべて", () => true],
-  ["favorite", "お気に入り", ({ item }) => item.favorite],
-  ["weak", "苦手", ({ latest }) => latest === 0 || latest === 1],
-  ["new", "未学習", ({ stats }) => !stats],
-  ["zero", "正解なし", ({ stats }) => stats && !stats.correct],
-  ...Array.from({length: maxLevel}, (_, i) => [
-    i === maxLevel - 1 ? "done" : "level" + (i + 1),
-    "Lv." + (i + 1) + (i === maxLevel - 1 ? " 習得" : ""),
-    ({ stats }) => level(stats) === i + 1,
-  ]),
-];
-const itemType = (item) =>
-  item.kind || (item.deck === "general" ? "sentence" : "word");
-const extraText = (item) =>
-  [
-    item.related,
-    item.aliasesEn,
-    item.aliasesJa,
-    item.duoMeanings,
-    item.otherMeanings,
-    item.etymology,
-    item.sentenceForm,
-    item.sentenceTranslation,
-    ...(item.relatedWords || []).flatMap((w) => [w.en, w.ja]),
+const pageSize = 50;
+const count = (n) => n.toLocaleString("ja-JP");
+const magnifier =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>';
+const sliders =
+  '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m5 0h7M4 17h9m5 0h2"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>';
+const star = (row) =>
+  `<button type="button" class="catalog-star" data-star="${row.key}" aria-label="${readingTitle(row.cid, row.item)}のお気に入り" aria-pressed="${!!row.item.favorite}">${row.item.favorite ? "★" : "☆"}</button>`;
+const initial = () => ({
+  query: "",
+  filter: "all",
+  group: "",
+  type: "all",
+  page: 0,
+  scroll: 0,
+  conceal: false,
+  revealed: new Set(),
+});
+
+function directory(rows, recent, esc, byKey) {
+  const shelves = Object.entries(courses)
+    .map(([cid, { name }]) => {
+      const items = rows.filter((row) => row.cid === cid);
+      const done = items.filter((row) => level(row.stats) === maxLevel).length;
+      const started = items.filter((row) => row.stats).length;
+      return `<a class="ws-row course-tile" href="#hub/catalog/${cid}" data-course="${cid}">
+    ${illustration(cid)}<div><div class="shelf-title"><strong>${name}</strong><small>${count(items.length)}件</small></div>
+    ${
+      items.length
+        ? `<div class="shelf-meter" aria-hidden="true"><span style="width:${(100 * started) / items.length}%"></span><b style="width:${(100 * done) / items.length}%"></b></div>
+    <small>学習済み ${count(started)}　習得 ${count(done)}</small>`
+        : "<small>教材を追加</small>"
+    }</div><i aria-hidden="true">›</i></a>`;
+    })
+    .join("");
+  const shortcuts = [
+    ["favorite", "お気に入り", "★"],
+    ["weak", "苦手", icon("review")],
+    ["new", "未学習", icon("book")],
+    ["done", "習得済み", icon("list")],
   ]
-    .flat()
+    .map(([id, label, glyph]) => {
+      const n = rows.filter(filters.find(([key]) => key === id)[2]).length;
+      return `<button data-shortcut="${id}"><b aria-hidden="true">${glyph}</b>${label}<small>${count(n)}</small></button>`;
+    })
+    .join("");
+  const history = recent
+    .map((key) => byKey.get(key))
     .filter(Boolean)
-    .join(" ");
-
-function groupName(cid, item) {
-  if (cid === "history") return historyCategories[cardCategory(item)];
-  if (cid === "ja") return subjects.ja.decks[item.deck];
-  return item.section ? "セクション " + item.section : "セクション未指定";
+    .map(
+      ({ cid, item }) =>
+        `<a class="recent-item" href="${itemURL(cid, item)}"><small>${courses[cid].name} · ${readingTitle(cid, item)}</small><strong>${esc(question(item))}</strong><i aria-hidden="true">›</i></a>`,
+    )
+    .join("");
+  return `<div class="library-shelves"><section><h2>教科から探す</h2><div class="course-grid">${shelves}</div></section><div><section><h2>学習状況から探す</h2><div class="catalog-shortcuts">${shortcuts}</div></section>
+ ${history ? `<section><h2>最近見た教材</h2><div class="recent-items">${history}</div></section>` : ""}</div></div>`;
 }
-const courseOrder = Object.keys(courses);
-const groupOrder = new Intl.Collator("ja", { numeric: true });
+function navigate(url, state, replace = false) {
+  const oldURL = location.href;
+  if (replace) history.replaceState(state, "", url);
+  else history.pushState(state, "", url);
+  window.dispatchEvent(
+    new HashChangeEvent("hashchange", { oldURL, newURL: location.href }),
+  );
+}
+function studyRange(matches, cid) {
+  const selection = matches
+    .filter((row) => row.cid === cid)
+    .map((row) => itemId(row.item));
+  if (!selection.length || selection.length > 10000) return;
+  navigate(
+    routeFor(
+      cid,
+      ["en", "geography"].includes(cid) ? "setup" : "catalog-range",
+    ),
+    {
+      catalogRange: selection,
+      returnTo: "catalog",
+      catalogSource: location.hash,
+    },
+  );
+}
 
-export function createCatalog() {
+// Use the same revision check as imports. Do not lose a newer attempt from a second tab.
+function bindStars(root, snapshot, byKey, notify, refresh) {
+  let queue = Promise.resolve();
+  root.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-star]");
+    if (!button || button.disabled) return;
+    const row = byKey.get(button.dataset.star);
+    if (!row) return;
+    const { cid, item } = row;
+    const key = courses[cid].key;
+    button.disabled = true;
+    queue = queue
+      .then(async () => {
+        const state = snapshot[key];
+        const field = item.kind ? "items" : "cards";
+        const favorite = !item.favorite;
+        const changed = state[field].map((i) =>
+          i === item ? { ...i, favorite } : i,
+        );
+        await commitLibrary(snapshot, {
+          [key]: { ...state, [field]: changed },
+        });
+        state._revision = (state._revision || 0) + 1;
+        item.favorite = favorite;
+        if (root.isConnected)
+          refresh(row, root.querySelector(`[data-star="${row.key}"]`));
+      })
+      .catch((err) => {
+        if (root.isConnected) notify(err.message);
+      })
+      .finally(() => {
+        button.disabled = false;
+      });
+  });
+}
+
+export function createCatalog(notify) {
   const views = new Map();
-  return function catalog(app, snapshot, esc, requestedCourse, homeQuery) {
-    const course = Object.hasOwn(courses, requestedCourse)
-      ? requestedCourse
-      : "all";
+  let recent = [];
+  let context = null;
+  function render(app, snapshot, esc, requested, homeQuery) {
+    const course = Object.hasOwn(courses, requested) ? requested : "all";
     if (!views.has(course) || (course === "all" && homeQuery !== undefined))
-      views.set(course, {
-        query: homeQuery ?? "",
-        type: "all",
-        filter: "all",
-        conceal: false,
-        group: "",
-        page: 0,
-        scroll: 0,
-      });
+      views.set(course, { ...initial(), query: homeQuery ?? "" });
     const view = views.get(course);
-    const entries = Object.entries(courses);
-    const items = entries
-      .filter(([id]) => course === "all" || id === course)
-      .flatMap(([cid, course]) => {
-        const index = masteryIndex(snapshot[course.key]);
-        return courseItems(snapshot[course.key]).map((item) => ({
-          cid,
-          item,
-          group: groupName(cid, item),
-          latest: rating(snapshot[course.key], item),
-          stats: index.get(itemId(item)),
-          terms: normalize(
-            [item.number, question(item), answer(item), extraText(item)].join(
-              " ",
-            ),
-          ),
-        }));
-      });
-    const directory =
-      course === "all"
-        ? entries
-            .map(([id, subject]) => {
-              const rows = items.filter((row) => row.cid === id);
-              const done = rows.filter((row) => level(row.stats) === maxLevel).length;
-              return `<a class="ws-row course-tile" data-course="${id}" href="#hub/catalog/${id}">
-        <div>${illustration(id)}<i aria-hidden="true">↗</i></div>
-        <strong>${subject.name}</strong>
-        <small>${rows.length ? `Lv.5 ${done} / ${rows.length}件` : "教材を追加"}</small>
-        <progress aria-label="${subject.name}の習得状況" value="${done}" max="${rows.length || 1}"></progress>
-      </a>`;
-            })
-            .join("")
-        : "";
-    const shortcuts = filters
-      .filter(([id]) => id === "favorite")
-      .map(
-        ([id, label, test]) =>
-          `<button data-shortcut="${id}"><b aria-hidden="true">★</b>${label}<small>${items.filter(test).length}件</small></button>`,
-      )
-      .join("");
-    items.sort(
-      (a, b) =>
-        courseOrder.indexOf(a.cid) - courseOrder.indexOf(b.cid) ||
-        groupOrder.compare(a.group, b.group) ||
-        itemType(a.item).localeCompare(itemType(b.item)) ||
-        a.item.number - b.item.number,
-    );
-    const wordsBySentence = new Map();
-    for (const { cid, item } of items) {
-      if (item.kind !== "word" || !item.sentenceNumber) continue;
-      const parent = cid + ":" + item.sentenceNumber;
-      const words = wordsBySentence.get(parent) || [];
-      if (words.length < 3) words.push(item.en);
-      wordsBySentence.set(parent, words);
-    }
-    app.innerHTML = `<div class="workspace ws-catalog"><div class="catalog-heading"><h1>${courses[course]?.name || "一覧"}</h1>
-      <label class="catalog-query"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input id="catalog-query" aria-label="番号・英語・日本語で検索" type="search" value="${esc(view.query)}" placeholder="${course === "all" ? "全教科を検索" : "番号・語句で検索"}"></label></div>
-      <div class="catalog-summary">${course !== "all" ? '<a class="catalog-back" href="#hub/catalog">‹ 教科一覧</a>' : '<button id="catalog-return" hidden>‹ 教科一覧</button>'}<span role="status"></span><button type="button" id="catalog-type"></button><button type="button" id="catalog-filter" aria-haspopup="dialog">絞り込み</button></div>
-      <dialog class="catalog-options" aria-label="教科別検索"><form method="dialog"><h2>検索ツール</h2><button autofocus>閉じる</button></form><h2>教科別検索</h2><nav aria-label="教科別の検索ツール"><a href="#search">英語・セクション検索</a><a href="#subject/geography/search">地理・セクション検索</a><a href="#subject/history/search">歴史・分類検索</a></nav></dialog>
-      <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0"><div class="catalog-actions">
-        <select id="catalog-state" aria-label="マーク・習得状況で絞り込み"></select>
-        <button id="conceal" type="button"></button>
-      </div><label class="catalog-group-picker">表示範囲<select id="catalog-group" aria-label="セクション・分類で絞り込み"></select></label><div class="group-index" role="group" aria-label="表示範囲を選択"></div><div class="catalog-entries"></div><div class="catalog-pages"><button data-page="-1">前へ</button><span></span><button data-page="1">次へ</button></div></div></div>`;
-    const get = (s) => app.querySelector(s),
+    const rows = buildCatalog(snapshot, course);
+    const byKey = new Map(rows.map((row) => [row.key, row]));
+    if (!rows.some((row) => row.groupId === view.group)) view.group = "";
+    const types =
+      course === "ja" || course === "history"
+        ? []
+        : [
+            ["all", "すべて"],
+            [
+              "sentence",
+              course === "en"
+                ? "例文"
+                : course === "geography"
+                  ? "問題"
+                  : "例文・問題",
+            ],
+            [
+              "word",
+              course === "en"
+                ? "単語"
+                : course === "geography"
+                  ? "用語"
+                  : "単語・用語",
+            ],
+          ];
+    app.innerHTML = `<div class="workspace ws-catalog">
+ <div class="catalog-heading">
+ <h1>${course === "all" ? "教材一覧" : `<a class="catalog-back" href="#hub/catalog" aria-label="教科一覧へ戻る">‹</a>${courses[course].name}`}</h1>
+ <label class="catalog-query">${magnifier}<input type="search" id="catalog-query" aria-label="番号・英語・日本語で検索" placeholder="${course === "all" ? "全教科を検索" : "語句・番号で検索"}" value="${esc(view.query)}" enterkeyhint="search"></label>
+ <button id="catalog-filter" aria-haspopup="dialog" aria-label="検索ツール">${sliders}</button>
+ </div>
+ <dialog class="catalog-options" aria-label="検索ツール"><form method="dialog"><h2>検索ツール</h2><button autofocus>閉じる</button></form>
+ <p>スペースで区切ると、すべての語句を含む教材を探せます。語義や語源も検索できます。</p>
+ <p><b>#25</b> で番号を指定、<b>#10-30</b> で範囲を指定できます。</p>
+ <nav aria-label="教科別の検索ツール"><a href="#search">英語・セクション検索</a><a href="#subject/geography/search">地理・セクション検索</a><a href="#subject/history/search">歴史・分類検索</a></nav></dialog>
+ <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0">
+ <div class="catalog-summary"><button id="catalog-return">‹ 教科一覧</button><span role="status"></span><button id="catalog-clear">クリア</button><button id="catalog-study" class="primary">この範囲を学習</button></div>
+ <div class="catalog-layout">
+ <aside class="catalog-index"><label class="toc-jump">${icon("list")}目次<select id="catalog-group" aria-label="セクション・分類で絞り込み"></select></label><div class="group-index" data-no-swipe role="group" aria-label="表示範囲を選択"></div></aside>
+ <div class="catalog-main"><div class="catalog-actions">
+ <div id="catalog-type" role="group" aria-label="教材の種類">${types.map(([id, label]) => `<button data-type="${id}">${label}</button>`).join("")}</div>
+ <select id="catalog-state" aria-label="マーク・習得状況で絞り込み"></select>
+ <button id="conceal"></button></div>
+ <div class="catalog-entries"></div>
+ <div class="catalog-pages"><button data-page="-1">前へ</button><select aria-label="ページを選択"></select><button data-page="1">次へ</button></div>
+ </div></div></div>
+ <dialog class="catalog-options" id="catalog-courses"><form method="dialog"><h2>学習する教科</h2><button>閉じる</button></form><div></div></dialog>
+ </div>`;
+    const root = app.querySelector(".ws-catalog");
+    const get = (s) => root.querySelector(s),
       list = get(".catalog-list"),
-      pager = get(".catalog-pages");
-    const options = get(".catalog-options");
-    get("#catalog-filter").onclick = () => options.showModal();
-    const groupSelect = get("#catalog-group");
-    const indexBar = get(".group-index");
-    indexBar.onclick = (event) => {
-      const button = event.target.closest("button");
-      if (!button) return;
-      groupSelect.value = button.value;
-      groupSelect.onchange();
-    };
-    function syncGroups() {
-      const groups = new Map();
-      const counts = new Map();
-      let total = 0;
-      for (const { cid, item, group } of items) {
-        if (view.type !== "all" && view.type !== itemType(item)) continue;
-        total++;
-        const key = cid + "/" + group;
-        counts.set(key, (counts.get(key) || 0) + 1);
-        groups.set(cid + "/" + group, courses[cid].name + " · " + group);
-      }
-      if (!groups.has(view.group)) view.group = "";
-      groupSelect.replaceChildren(new Option("すべてのセクション・分類", ""));
-      for (const [key, label] of groups)
-        groupSelect.add(new Option(label, key));
-      indexBar.innerHTML = [...groupSelect.options]
-        .map(({ value, text }) => {
-          const label = !value
-            ? "すべて"
-            : course === "all"
-              ? text
-              : value.split("/")[1].replace(/^セクション (\d+)$/, "§ $1");
-          return `<button value="${esc(value)}" aria-label="${esc(text)}"><b>${esc(label)}</b><small>${counts.get(value) ?? total}件</small></button>`;
-        })
-        .join("");
-      groupSelect.value = view.group;
-      groupSelect.parentElement.hidden = groups.size < 2;
-    }
-    syncGroups();
+      entries = get(".catalog-entries"),
+      query = get("#catalog-query"),
+      pager = get(".catalog-pages"),
+      groups = get("#catalog-group"),
+      rail = get(".group-index"),
+      state = get("#catalog-state"),
+      study = get("#catalog-study"),
+      picker = get("#catalog-courses");
+    const hide = (selector, hidden) => (get(selector).hidden = hidden);
+    let matches = [];
     function show(reset = false) {
       if (reset) {
+        view.anchor = null;
         view.page = 0;
         view.scroll = 0;
+        view.revealed.clear();
       }
-      const q = normalize(view.query);
-      const choosing = course === "all" && !q && view.filter === "all";
-      if (course === "all") get("#catalog-return").hidden = choosing || !!q;
-      get(".catalog-actions").hidden = choosing || !items.length;
-      get("#conceal").setAttribute("aria-pressed", String(view.conceal));
-      get("#conceal").textContent = view.conceal
-        ? "全ての答えを表示"
-        : "答えを隠す";
-      get(".catalog-entries").classList.toggle("directory", choosing);
-      groupSelect.parentElement.hidden =
-        choosing || groupSelect.options.length < 3;
-      indexBar.hidden = groupSelect.parentElement.hidden;
-      for (const button of indexBar.children) {
-        button.setAttribute(
-          "aria-pressed",
-          String(button.value === view.group),
-        );
-        if (button.value === view.group && !indexBar.hidden)
-          indexBar.scrollLeft =
-            button.offsetLeft - (indexBar.clientWidth - button.offsetWidth) / 2;
-      }
-      get("#catalog-type").hidden = choosing;
+      const choosing =
+        course === "all" &&
+        !view.query.trim() &&
+        view.filter === "all" &&
+        view.type === "all" &&
+        !view.group;
+      root.classList.toggle("directory", choosing);
+      hide(".catalog-summary", choosing);
+      hide(".catalog-index", true);
+      hide(".catalog-actions", true);
+      pager.hidden = true;
       if (choosing) {
-        get("[role=status]").textContent = "教科を選択";
-        get("#catalog-filter").textContent = "検索ツール";
-        get(".catalog-entries").innerHTML =
-          `<div class="course-grid">${directory}</div>
-          <h2>マークした問題</h2><div class="catalog-shortcuts">${shortcuts}</div>`;
-        pager.hidden = true;
+        entries.innerHTML = directory(rows, recent, esc, byKey);
+        context = null;
         list.scrollTop = view.scroll;
         return;
       }
-      const scope = items.filter(
-        ({ cid, item, group, terms }) =>
-          (view.type === "all" || itemType(item) === view.type) &&
-          (!view.group || view.group === cid + "/" + group) &&
-          terms.includes(q),
-      );
-      const stateSelect = get("#catalog-state");
-      stateSelect.replaceChildren(
-        ...filters.map(
-          ([id, label, test]) =>
-            new Option(label + " · " + scope.filter(test).length + "件", id),
+      const result = findRows(rows, view);
+      matches = result.matches;
+      const pages = Math.max(1, Math.ceil(matches.length / pageSize));
+      view.page = Math.min(view.page, pages - 1);
+      context = { source: location.hash, view, matches };
+      hide("#catalog-return", course !== "all");
+      hide(
+        "#catalog-clear",
+        !(
+          view.query ||
+          view.filter !== "all" ||
+          view.group ||
+          view.type !== "all"
         ),
       );
-      stateSelect.value = view.filter;
-      const matches = scope.filter(
-        filters.find(([id]) => id === view.filter)[2],
+      hide(".catalog-actions", !rows.length);
+      hide("#catalog-type", !types.length);
+      for (const button of root.querySelectorAll("[data-type]"))
+        button.setAttribute("aria-pressed", button.dataset.type === view.type);
+      state.replaceChildren(
+        ...result.counts.map(
+          ([id, label, n]) =>
+            new Option(
+              id === "all" ? "習得度・お気に入り" : label + " · " + count(n),
+              id,
+            ),
+        ),
       );
-      const pages = Math.max(1, Math.ceil(matches.length / 50));
-      view.page = Math.min(view.page, pages - 1);
-      get("[role=status]").textContent =
-        (q ? "検索結果 " : "登録教材 ") + matches.length + "件";
-      const typeButton = get("#catalog-type");
-      const typeIndex = types.findIndex(([id]) => id === view.type);
-      typeButton.textContent = types[typeIndex][1] + " ⇄";
-      typeButton.setAttribute(
-        "aria-label",
-        "教材の種類：" +
-          types[typeIndex][1] +
-          "。次は" +
-          types[(typeIndex + 1) % types.length][1],
+      state.value = view.filter;
+      get("#conceal").setAttribute("aria-pressed", view.conceal);
+      get("#conceal").textContent = view.conceal ? "答えを表示" : "答えを隠す";
+      get("[role=status]").textContent = count(matches.length) + "件";
+      study.hidden = !matches.length;
+      study.disabled = course !== "all" && matches.length > 10000;
+      study.textContent = study.disabled
+        ? "1万件以下に絞り込み"
+        : "この範囲を学習";
+      const options = [
+        { id: "", label: "全範囲", count: result.total },
+        ...result.groups,
+      ];
+      if (view.group && !options.some((g) => g.id === view.group)) {
+        const row = rows.find((row) => row.groupId === view.group);
+        options.push({
+          id: view.group,
+          label: row.group,
+          cid: row.cid,
+          count: 0,
+          done: 0,
+        });
+      }
+      const withIndex = options.length > 2 || !!view.group;
+      root.classList.toggle("has-index", withIndex);
+      hide(".catalog-index", !withIndex);
+      if (withIndex) {
+        const fullName = (g) =>
+          g.id
+            ? courses[g.cid].name + " · " + g.label
+            : "すべてのセクション・分類";
+        groups.replaceChildren(
+          ...options.map(
+            (g) => new Option(g.id ? fullName(g) : "全範囲", g.id),
+          ),
+        );
+        groups.value = view.group;
+        rail.innerHTML = options
+          .map((g) => {
+            const label =
+              course === "all" && g.id
+                ? fullName(g)
+                : g.label.replace(/^セクション (\d+)$/, "§ $1");
+            return `<button value="${esc(g.id)}" aria-label="${esc(fullName(g))} ${g.count}件${g.id ? " 習得" + g.done + "件" : ""}" aria-pressed="${g.id === view.group}"><b>${esc(label)}</b><small>${count(g.count)}件</small>${g.id ? `<i aria-hidden="true" style="--done:${(100 * g.done) / (g.count || 1)}%"></i>` : ""}</button>`;
+          })
+          .join("");
+        const current = rail.querySelector("[aria-pressed=true]");
+        rail.scrollLeft =
+          current.offsetLeft - (rail.clientWidth - current.offsetWidth) / 2;
+        rail.scrollTop =
+          current.offsetTop - (rail.clientHeight - current.offsetHeight) / 2;
+      }
+      const pageRows = matches.slice(
+        view.page * pageSize,
+        (view.page + 1) * pageSize,
       );
-      get("#catalog-filter").textContent = "検索ツール";
-      const pageItems = matches.slice(view.page * 50, (view.page + 1) * 50);
-      get(".catalog-entries").innerHTML =
-        pageItems
-          .map(({ cid, item, group, stats }, index) => {
-            const previous = pageItems[index - 1];
+      entries.innerHTML =
+        pageRows
+          .map((row, i) => {
+            const { item, cid, group, stats, key } = row;
             const heading =
-              !previous || previous.cid !== cid || previous.group !== group
-                ? `<h2 class="catalog-group-title"><small>${courses[cid].name}</small>${esc(group)}</h2>`
-                : "";
-            const tokens =
-              item.kind === "sentence"
-                ? (wordsBySentence.get(cid + ":" + item.number) || [])
-                    .map(
-                      (word) => `<em class="catalog-token">${esc(word)}</em>`,
-                    )
-                    .join("")
-                : "";
-            const status = levelLabel(stats);
-            const grade = stats ? level(stats) : "new";
-            const marks = `${item.favorite ? '<b class="fav" aria-label="お気に入り">★</b>' : ""}`;
+              pageRows[i - 1]?.groupId === row.groupId
+                ? ""
+                : `<h2 class="catalog-group-title"><small>${courses[cid].name}</small>${esc(group)}<button class="index-top" aria-label="絞り込みに戻る"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M6 14l6-6 6 6M12 8v12"/></svg></button></h2>`;
+            const open = !view.conceal || view.revealed.has(key);
+            const title = readingTitle(cid, item).replace(/\d+$/, "");
             return (
               heading +
               `<div class="catalog-line">
-              <a class="catalog-item" href="${itemURL(cid, item)}">
-                <small>${String(item.number).padStart(3, "0")}</small>
-                <div><div class="item-info">${marks}<span data-grade="${grade}">${status}</span></div>
-                  <strong>${esc(question(item))}</strong>
-                  <div id="solution-${index}" ${view.conceal ? "hidden" : ""}><p>${esc(answer(item))}</p>${tokens}</div>
-                </div><i aria-hidden="true">›</i>
-              </a>
-              ${view.conceal ? `<button class="reveal-one" aria-expanded="false" aria-controls="solution-${index}">答えを見る</button>` : ""}
-            </div>`
+    <a class="catalog-item" href="${itemURL(cid, item)}" data-row="${key}">
+     <div class="row-meta"><small>${title} ${String(item.number).padStart(3, "0")}</small><span data-grade="${level(stats)}">${levelLabel(stats)}</span></div>
+     <strong>${esc(question(item))}</strong><p id="solution-${i}" ${open ? "" : "hidden"}>${esc(answer(item))}</p>
+    </a>${star(row)}
+    ${view.conceal ? `<button class="reveal-one" data-key="${key}" aria-controls="solution-${i}" aria-expanded="${open}">${open ? "答えを隠す" : "答えを見る"}</button>` : ""}
+   </div>`
             );
           })
           .join("") ||
-        (items.length
-          ? "<p>一致する教材がありません。検索語か絞り込みを変更してください。</p><button id=catalog-clear>検索条件をクリア</button>"
-          : '<p>登録教材はまだありません。</p><a class="button" href="#hub/transfer">教材を読み込む</a>');
+        `<div class="catalog-empty">${icon("book")}<p>${rows.length ? "条件に合う教材がありません。" : "教材はまだ登録されていません。"}</p>${rows.length ? "<button data-reset>すべて表示</button>" : '<a class="button" href="#hub/transfer">教材を読み込む</a>'}</div>`;
       pager.hidden = pages === 1;
-      pager.querySelector("span").textContent = view.page + 1 + " / " + pages;
+      const selector = pager.querySelector("select");
+      selector.replaceChildren(
+        ...Array.from(
+          { length: pages },
+          (_, i) => new Option(i + 1 + " / " + pages, String(i)),
+        ),
+      );
+      selector.value = String(view.page);
       pager.firstElementChild.disabled = view.page === 0;
-      pager.lastElementChild.disabled = view.page + 1 >= pages;
+      pager.lastElementChild.disabled = view.page === pages - 1;
       list.scrollTop = view.scroll;
     }
-    get("#catalog-state").onchange = (event) => {
-      view.filter = event.target.value;
-      show(true);
-    };
-    get("#conceal").onclick = () => {
-      view.conceal = !view.conceal;
-      show();
-    };
-    function resetSearch(filter = "all") {
-      view.query = get("#catalog-query").value = "";
-      view.group = "";
-      view.type = "all";
-      view.filter = filter;
-      syncGroups();
+    function reset(filter = "all") {
+      Object.assign(view, initial(), { filter, conceal: view.conceal });
+      query.value = "";
       show(true);
     }
-    if (course === "all") get("#catalog-return").onclick = () => resetSearch();
-    get(".catalog-entries").onclick = (event) => {
-      const button = event.target.closest("button");
-      if (!button) return;
-      if (button.matches(".reveal-one")) {
-        const solution = get("#" + button.getAttribute("aria-controls"));
-        solution.hidden = !solution.hidden;
-        button.setAttribute("aria-expanded", String(!solution.hidden));
-        button.textContent = solution.hidden ? "答えを見る" : "答えを隠す";
+    function jump(page) {
+      view.page = page;
+      view.scroll = 0;
+      view.revealed.clear();
+      show();
+      list.focus({ preventScroll: true });
+    }
+    get("#catalog-filter").onclick = () => get(".catalog-options").showModal();
+    get("#catalog-return").onclick = () => reset();
+    get("#catalog-clear").onclick = () => reset();
+    get("#conceal").onclick = () => {
+      view.conceal = !view.conceal;
+      view.revealed.clear();
+      show();
+    };
+    state.onchange = () => {
+      view.filter = state.value;
+      show(true);
+    };
+    groups.onchange = () => {
+      view.group = groups.value;
+      show(true);
+    };
+    rail.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      view.group = b.value;
+      show(true);
+      rail.querySelector("[aria-pressed=true]").focus({ preventScroll: true });
+    };
+    get("#catalog-type").onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      view.type = b.dataset.type;
+      show(true);
+    };
+    query.oninput = () => {
+      view.query = query.value;
+      show(true);
+    };
+    query.onkeydown = (e) => {
+      if (e.key === "Enter" && !e.isComposing) query.blur();
+    };
+    function rememberPosition() {
+      if (!root.isConnected) return;
+      view.scroll = list.scrollTop;
+      root.classList.toggle(
+        "below-tools",
+        list.scrollTop >
+          get(".catalog-summary").offsetHeight +
+            get(".catalog-actions").offsetHeight,
+      );
+    }
+    list.onscroll = rememberPosition;
+    pager.querySelector("select").onchange = (e) =>
+      jump(Number(e.target.value));
+    pager.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (b) jump(view.page + Number(b.dataset.page));
+    };
+    entries.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-reset") || b.dataset.shortcut)
+        return reset(b.dataset.shortcut);
+      if (b.matches(".index-top")) {
+        list.scrollTop = 0;
+        list.focus({ preventScroll: true });
         return;
       }
-      if (button.id === "catalog-clear" || button.dataset.shortcut) {
-        resetSearch(button.dataset.shortcut);
+      if (!b.matches(".reveal-one")) return;
+      const solution = get("#" + b.getAttribute("aria-controls"));
+      solution.hidden = !solution.hidden;
+      if (solution.hidden) view.revealed.delete(b.dataset.key);
+      else view.revealed.add(b.dataset.key);
+      b.setAttribute("aria-expanded", !solution.hidden);
+      b.textContent = solution.hidden ? "答えを見る" : "答えを隠す";
+    };
+    study.onclick = () => {
+      const ids = [...new Set(matches.map((r) => r.cid))];
+      if (ids.length === 1 && matches.length <= 10000)
+        return studyRange(matches, ids[0]);
+      picker.querySelector("div").innerHTML = ids
+        .map((id) => {
+          const n = matches.filter((r) => r.cid === id).length;
+          return `<button data-start="${id}" ${n > 10000 ? "disabled" : ""}>${courses[id].name} · ${count(n)}件${n > 10000 ? "（1万件まで）" : ""}</button>`;
+        })
+        .join("");
+      picker.showModal();
+    };
+    picker.onclick = (e) => {
+      const id = e.target.dataset.start;
+      if (id) {
+        picker.close();
+        studyRange(matches, id);
       }
     };
-    show();
-    list.onscroll = () => (view.scroll = list.scrollTop);
-    get("input").oninput = (e) => {
-      view.query = e.target.value;
-      show(true);
-    };
-    get("#catalog-type").onclick = () => {
-      const current = types.findIndex(([id]) => id === view.type);
-      view.type = types[(current + 1) % types.length][0];
-      syncGroups();
-      show(true);
-    };
-    groupSelect.onchange = () => {
-      view.group = groupSelect.value;
-      show(true);
-    };
-    for (const b of pager.querySelectorAll("button"))
-      b.onclick = () => {
-        view.page += Number(b.dataset.page);
-        view.scroll = 0;
+    bindStars(root, snapshot, byKey, notify, (row, b) => {
+      if (view.filter === "favorite") {
         show();
-      };
-  };
+        return;
+      }
+      if (b) b.textContent = row.item.favorite ? "★" : "☆";
+      b?.setAttribute("aria-pressed", row.item.favorite);
+      const option = state.querySelector('[value="favorite"]');
+      if (option)
+        option.textContent =
+          "お気に入り · " +
+          count(
+            findRows(rows, view).counts.find(([id]) => id === "favorite")[2],
+          );
+    });
+    show();
+    if (view.anchor) {
+      const target = [...entries.querySelectorAll("[data-row]")].find(
+        (a) => a.dataset.row === view.anchor,
+      );
+      if (target)
+        target.scrollIntoView({ block: "center", behavior: "instant" });
+      view.anchor = null;
+    }
+  }
+  function detail(app, snapshot, cid, item) {
+    const key = rowKey(cid, item);
+    recent = [key, ...recent.filter((id) => id !== key)].slice(0, 4);
+    const root = app.querySelector(".ws-read");
+    const tools = root.querySelector(".read-tools");
+    tools.insertAdjacentHTML("beforeend", star({ cid, item, key }));
+    bindStars(
+      root,
+      snapshot,
+      new Map([[key, { cid, item }]]),
+      notify,
+      (row, b) => {
+        b.setAttribute("aria-pressed", row.item.favorite);
+        b.textContent = row.item.favorite ? "★" : "☆";
+      },
+    );
+    if (!context || history.state?.workspaceParent !== context.source) return;
+    const { matches, view } = context;
+    const index = matches.findIndex((row) => row.key === key);
+    if (index < 0) return;
+    root
+      .querySelector(".ws-heading")
+      .insertAdjacentHTML(
+        "beforeend",
+        `<div class="read-pager"><button aria-label="前の教材" ${index === 0 ? "disabled" : ""}>‹</button><small>${index + 1} / ${count(matches.length)}</small><button aria-label="次の教材" ${index === matches.length - 1 ? "disabled" : ""}>›</button></div>`,
+      );
+    const nav = root.querySelector(".read-pager");
+    nav.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const position = index + (b === nav.firstElementChild ? -1 : 1);
+      const next = matches[position];
+      if (!next) return;
+      view.page = Math.floor(position / pageSize);
+      view.anchor = next.key;
+      navigate(
+        itemURL(next.cid, next.item),
+        {
+          ...history.state,
+          hideAnswer: view.conceal || history.state.hideAnswer,
+        },
+        true,
+      );
+    };
+  }
+  return { render, detail };
 }
-
 export function readingTitle(cid, item) {
   if (!item) return "教材";
   const label =
@@ -384,6 +559,15 @@ export function readingDetail(cid, id, state, esc) {
       : item.kind === "word"
         ? items.filter((i) => i.kind === "sentence" && wordInSentence(item, i))
         : [];
+  function linkedQuestion(other) {
+    const example = item.kind === "word" ? wordExample(item, [other]) : null;
+    if (!example) return esc(question(other));
+    return example.parts
+      .map((part) =>
+        part.highlight ? `<mark>${esc(part.text)}</mark>` : esc(part.text),
+      )
+      .join("");
+  }
   const meanings = [
     item.duoMeanings,
     item.otherMeanings,
@@ -393,7 +577,7 @@ export function readingDetail(cid, id, state, esc) {
     ? `<a class="origin-source" target="_blank" rel="noopener noreferrer" href="https://en.wiktionary.org/wiki/${encodeURIComponent(item.etymologyKey)}#English">Wiktionary · ${esc(item.etymologyKey)} ↗</a>`
     : "";
   return (
-    `<div class="catalog-focus"><div class="read-tools"><small>${courses[cid].name}${item.section ? " · セクション " + item.section : ""}</small><button id="read-toggle"></button></div><h2>${esc(question(item))}</h2><p data-solution>${esc(answer(item))}</p></div>` +
+    `<div class="catalog-focus"><div class="read-tools"><small>${courses[cid].name}${item.section ? " · § " + item.section : ""}</small><button id="read-toggle"></button></div><h2>${esc(question(item))}</h2><p data-solution>${esc(answer(item))}</p></div>` +
     masteryDetail(masteryIndex(state).get(id)) +
     section(
       "語義",
@@ -422,7 +606,7 @@ export function readingDetail(cid, id, state, esc) {
       siblings
         .map(
           (i) =>
-            `<a class="ws-row" href="${itemURL(cid, i)}"><strong>${esc(question(i))}</strong><span data-solution>${esc(answer(i))}</span><i>›</i></a>`,
+            `<a class="ws-row linked-material" href="${itemURL(cid, i)}"><strong>${linkedQuestion(i)}</strong><span data-solution>${esc(answer(i))}</span><i>›</i></a>`,
         )
         .join(""),
       false,

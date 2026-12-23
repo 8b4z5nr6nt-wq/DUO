@@ -155,7 +155,7 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
       else location.replace(base);
       return;
     }
-    if (["review", "test-range"].includes(screen) && context.session) {
+    if (["review", "test-range", "catalog-range"].includes(screen) && context.session) {
       app.innerHTML =
         heading +
         `<p>途中の学習を記録して終了すると、新しい範囲を開始できます。</p><a class="button primary" href="${base}/resume">途中の学習を再開</a>`;
@@ -169,6 +169,19 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
         heading +
         `<h2>復習</h2><p>対象 ${selected.length}問</p><button class="primary" id="weak-start" ${selected.length ? "" : "disabled"}>復習を開始</button>`;
       find("#weak-start").onclick = () => beginSession(selected);
+      return;
+    }
+    if (screen === "catalog-range") {
+      const range = history.state?.catalogRange;
+      const ids = new Set(Array.isArray(range) ? range : []);
+      const selected = state.cards.filter(card => ids.has(keyOf(card)));
+      const from = history.state?.catalogSource === "#hub/catalog" ? "#hub/catalog" : "#hub/catalog/" + id;
+      const valid = selected.length && selected.length === ids.size;
+      app.innerHTML = heading + `<section class="card"><h2>一覧で選んだ範囲</h2>
+        <p>${valid ? "対象 " + selected.length + "問" : "一覧で範囲を選び直してください。"}</p>
+        ${valid ? '<button class="primary" id="catalog-start">学習を開始</button>' : ""}
+        <a class="button" href="${from}">一覧に戻る</a></section>`;
+      if (valid) find("#catalog-start").onclick = () => beginSession(selected);
       return;
     }
     if (screen === "test-range") {

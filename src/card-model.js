@@ -173,6 +173,7 @@ export function readSubjectCards(raw, id, backup = false) {
       question: question.trim(),
       answer: answer.trim(),
     };
+    if (card.favorite === true) result.favorite = true;
     if (id === "history" && category !== undefined) result.category = category;
     return result;
   });

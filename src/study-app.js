@@ -390,13 +390,30 @@ export function createStudyApp(
           .join("")}</select></label>`;
   }
   function setup(presetId, persistRange = false) {
+    const catalog = history.state?.returnTo === "catalog";
+    const source = geography ? "#hub/catalog/geography" : "#hub/catalog/en";
+    const backToCatalog = history.state?.catalogSource === "#hub/catalog" ? "#hub/catalog" : source;
+    const range = history.state?.catalogRange;
+    if (catalog && Array.isArray(range)) {
+      const ids = new Set(range);
+      const selectedIds = state.items.map(identity).filter(id => ids.has(id));
+      if (!selectedIds.length || selectedIds.length !== range.length || range.length > 10000) {
+        app.innerHTML = '<p>教材が変更されました。一覧で範囲を選び直してください。</p><a href="' + backToCatalog + '">一覧へ戻る</a>';
+        return;
+      }
+      const kinds = new Set(selectedIds.map(id => id.split(":")[0]));
+      options = { ...options, selectedIds, testKind: null, filter: "all", count: "",
+        kind: kinds.size === 1 ? [...kinds][0] : "all", sections: "", sentences: "", words: "" };
+      history.replaceState({returnTo:"catalog",catalogSource:backToCatalog},"");
+      persistRange = true;
+    }
     const preset = testPresets.find((p) => p.id === presetId);
     if (preset) {
       options = applyTest(options, preset.id);
       history.replaceState({ returnTo: "schedule" }, "", href("setup"));
     }
     app.innerHTML =
-      `<div class="subheading"><a class="detail-back" href="${history.state?.returnTo === "calendar" ? (/^[a-zA-Z0-9_-]+$/.test(history.state.testId || "") ? "#hub/test/" + history.state.testId : "#hub/calendar") : history.state?.returnTo === "schedule" ? href("schedule") : "#hub/study"}">‹ 戻る</a><h1>学習設定</h1></div>` +
+      `<div class="subheading"><a class="detail-back" href="${catalog ? backToCatalog : history.state?.returnTo === "calendar" ? (/^[a-zA-Z0-9_-]+$/.test(history.state.testId || "") ? "#hub/test/" + history.state.testId : "#hub/calendar") : history.state?.returnTo === "schedule" ? href("schedule") : "#hub/study"}">‹ 戻る</a><h1>学習設定</h1></div>` +
       `${study ? `<p class="setup-resume">${resumeLink()}</p>` : ""}
       <form id="setup-form" class="paged-form">
         <section class="setup-basic">

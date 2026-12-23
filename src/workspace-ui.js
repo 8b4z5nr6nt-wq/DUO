@@ -166,7 +166,7 @@ export function createWorkspace(app, notify, versionCard) {
       new HashChangeEvent("hashchange", { oldURL, newURL: location.href }),
     );
   });
-  const catalog = createCatalog();
+  const catalog = createCatalog(notify);
   let homeQuery;
   let serial = 0;
   const filters = {
@@ -231,7 +231,7 @@ export function createWorkspace(app, notify, versionCard) {
         : null;
       const requested = ["settings", "calendar", "testedit"].includes(page)
         ? ["library"]
-        : ["entry", "item", "read"].includes(page) && subjectKey
+        : ["entry", "item", "read", "catalog"].includes(page) && subjectKey
           ? ["library", subjectKey]
           : keys;
       const values = await librarySnapshot(requested);
@@ -642,7 +642,7 @@ export function createWorkspace(app, notify, versionCard) {
             };
         }
       } else if (page === "catalog") {
-        catalog(app, values, esc, args[0], homeQuery);
+        catalog.render(app, values, esc, args[0], homeQuery);
         homeQuery = undefined;
       } else if (page === "read") {
         const [cid, key] = args;
@@ -653,6 +653,7 @@ export function createWorkspace(app, notify, versionCard) {
               ? readingDetail(cid, key, stateOf(values, cid), esc)
               : "<p>教材が見つかりません。</p>"),
         );
+        if (item) catalog.detail(app, values, cid, item);
         const toggle = get("#read-toggle");
         if (toggle) {
           const setHidden = hidden => {

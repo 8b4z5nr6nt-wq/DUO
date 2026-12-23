@@ -1,239 +1,835 @@
-.ws-catalog .catalog-list {
-  padding: 4px 2px 20px;
+/* Keep the search box in view even when the on-screen keyboard opens. */
+#app[data-screen="hub-catalog"] {
+  display: flex;
+  overflow: hidden;
 }
-.course-grid,
-.catalog-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(8px, 2vw, 16px);
-}
-#app .course-tile {
-  --tone: #2555be;
-  --wash: #e4edff;
+#app .ws-catalog {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 5px;
-  border-radius: 20px;
-  border: 1px solid color-mix(in srgb, var(--tone) 15%, white);
-  background: linear-gradient(140deg, var(--wash), var(--surface) 130%);
-  padding: clamp(12px, 3vw, 24px);
-  box-shadow: 0 3px 5px #12244605;
+  margin: 0 auto;
+  padding: 4px 0 0;
+  gap: 8px;
+  --paper: color-mix(in srgb, var(--surface) 96%, transparent);
+  --tint: color-mix(in srgb, var(--surface) 76%, var(--active));
 }
-#app [data-course="geography"].course-tile {
-  --wash: #daf5ed;
-  --tone: #0b7662;
+#app :is(.ws-catalog, .ws-read) [hidden] {
+  display: none;
 }
-#app [data-course="history"].course-tile {
-  --wash: #ffeed5;
-  --tone: #a45616;
-}
-#app [data-course="ja"].course-tile {
-  --wash: #f2e6ff;
-  --tone: #8341a7;
-}
-.course-tile > div {
+.catalog-heading,
+.catalog-heading h1,
+.catalog-query,
+.catalog-summary,
+.catalog-pages,
+.catalog-options form,
+.shelf-title,
+.row-meta,
+.read-tools,
+.read-pager,
+.catalog-actions {
   display: flex;
-  align-items: start;
+  align-items: center;
+  gap: 10px;
+}
+.catalog-heading {
+  padding: 2px 0;
+}
+#app .catalog-heading h1 {
+  font-size: clamp(20px, 2.6vw, 28px);
+  white-space: nowrap;
+  gap: 4px;
+}
+.catalog-back {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-height: 42px;
+  font: 32px/1 system-ui;
+  text-decoration: none;
+  color: var(--ink);
+}
+#app .catalog-query {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  background: var(--paper);
+  color: var(--muted);
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.catalog-query svg {
+  flex: none;
+}
+#app .catalog-query input {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 0;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--ink);
+  outline: 0;
+  font-size: 16px;
+}
+#app .catalog-query input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+#app .catalog-query:focus-within {
+  outline: 2px solid var(--accent);
+}
+#app #catalog-filter {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  padding: 0;
+  color: var(--ink);
+}
+#app .catalog-options {
+  padding: 20px;
+  width: min(92vw, 420px);
+  max-height: 80dvh;
+  overflow: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.catalog-options::backdrop {
+  background: #07152888;
+}
+.catalog-options form {
+  margin-bottom: 16px;
   justify-content: space-between;
 }
-.course-tile i {
-  color: var(--tone);
-  font-size: 19px;
+#app .catalog-options h2 {
+  margin: 0;
+}
+#app .catalog-options :is(nav, div) {
+  display: grid;
+  gap: 8px;
+  position: static;
+  transform: none;
+  background: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.catalog-options a {
+  padding: 10px 0;
+  color: var(--accent);
+}
+.catalog-list {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 2px 14px;
+  scrollbar-width: thin;
+  outline-offset: -2px;
+}
+.library-shelves {
+  display: grid;
+  gap: 20px;
+  padding-top: 12px;
+}
+#app .library-shelves h2 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+.library-shelves section + section {
+  margin-top: 24px;
+}
+.course-grid,
+.catalog-shortcuts,
+.recent-items,
+.ws-read .ws-section,
+.catalog-focus {
+  border-radius: 20px;
+  background: var(--paper, var(--glass));
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  padding: 0 clamp(12px, 2.2vw, 22px);
+}
+#app .course-tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(10px, 2.2vw, 20px);
+  align-items: center;
+  padding: clamp(13px, 2vh, 21px) 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  margin: 0;
+  color: var(--ink);
+}
+#app .course-tile + .course-tile,
+.recent-item + .recent-item {
+  border-top: var(--rule);
 }
 #app .course-tile .scene {
-  width: clamp(62px, 10dvh, 108px);
+  width: clamp(56px, 9vw, 82px);
   height: auto;
 }
 #app .course-tile strong {
-  font-size: clamp(18px, 3vw, 22px);
-  font-weight: 700;
+  font-size: 1.13rem;
 }
-.course-tile small {
-  color: var(--tone);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+#app .course-tile small,
+.recent-item small {
+  font-size: 0.8rem;
+  color: var(--muted);
 }
-#app .course-tile progress {
-  width: 100%;
+.shelf-title {
+  justify-content: space-between;
+  gap: 4px;
+}
+.shelf-meter {
+  position: relative;
   height: 6px;
-  margin: 6px 0 0;
-  accent-color: var(--tone);
-  background: #fff;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+  margin: 9px 0 6px;
 }
-.course-tile progress::-webkit-progress-bar {
-  background: #fff;
+.shelf-meter span,
+.shelf-meter b {
+  max-width: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--accent) 48%, var(--surface));
 }
-.course-tile progress::-webkit-progress-value {
-  background: var(--tone);
+.shelf-meter b {
+  background: var(--accent);
 }
-#app .directory h2 {
-  font-size: 16px;
-  margin: 22px 0 10px;
+.catalog-shortcuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 8px;
+  gap: 4px;
 }
 #app .catalog-shortcuts button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 58px;
-  padding: 8px 12px;
-  font-size: 15px;
-  background: var(--surface);
-  border-radius: 14px;
-}
-.catalog-shortcuts b {
-  font-size: 21px;
-  color: var(--accent);
-}
-.catalog-shortcuts [data-shortcut="favorite"] b,
-.item-info .fav {
-  color: var(--warm);
+  gap: 7px;
+  padding: 11px 8px;
+  background: none;
+  border: none;
+  color: var(--ink);
+  font-size: 0.94rem;
 }
 .catalog-shortcuts small {
   margin-left: auto;
   color: var(--muted);
 }
-.catalog-actions:not([hidden]) {
-  display: flex;
-  gap: 8px;
-  margin: 4px 0 8px;
+.catalog-shortcuts b {
+  color: var(--accent);
+  font-size: 21px;
+  height: 24px;
+  line-height: 24px;
+  width: 24px;
 }
-#app .catalog-actions > * {
+.catalog-shortcuts [data-shortcut="favorite"] b {
+  color: var(--warm);
+}
+.recent-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px;
+  padding: 12px 0;
+  text-decoration: none;
+  color: var(--ink);
+}
+.recent-item strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.recent-item i {
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: center;
+  font: 23px/1 system-ui;
+  color: var(--muted);
+}
+/* Subject index and search results */
+.catalog-layout,
+.catalog-main {
+  min-width: 0;
+}
+.catalog-summary {
+  margin: 0 0 10px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#app .catalog-summary button {
+  min-height: 40px;
+  font-size: 0.9rem;
+  padding: 6px 12px;
+  border-radius: 12px;
+}
+#app .catalog-summary button:not(.primary) {
+  border: 0;
+  background: none;
+  padding-inline: 4px;
+  color: var(--ink);
+}
+.catalog-summary [role="status"] {
+  font-weight: 700;
+  margin-right: auto;
+}
+.catalog-index {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  min-width: 0;
+}
+#app .ws-catalog select {
   width: auto;
   min-width: 0;
-  font-size: 14px;
-  padding: 6px 10px;
+  min-height: 42px;
+  margin: 0;
+  font-size: 0.9rem;
+  padding: 6px 9px;
+  border-radius: 11px;
+  background-color: var(--surface);
+  color: var(--ink);
 }
-#app .catalog-actions select {
+#app .toc-jump {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  background: var(--surface);
+  color: var(--accent);
+  padding: 6px 11px;
+  min-height: 44px;
+  margin: 0;
+  border-radius: 11px;
+  font-size: 0.91rem;
+  border: 1px solid var(--line);
+}
+.toc-jump svg {
+  width: 18px;
+}
+.toc-jump:focus-within {
+  outline: 2px solid var(--accent);
+}
+#app #catalog-group {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.group-index {
+  display: flex;
+  overflow: auto;
+  position: relative;
+  gap: 6px;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+#app .group-index button {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-items: center;
+  gap: 0;
+  min-height: 46px;
+  padding: 5px 12px 8px;
+  border: 0;
+  border-radius: 11px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  background: var(--paper);
+  color: var(--ink);
+}
+#app .group-index small {
+  color: inherit;
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+.group-index i {
+  position: absolute;
+  bottom: 4px;
+  height: 3px;
+  left: 12px;
+  right: 12px;
+  border-radius: 3px;
+  background: linear-gradient(
+    to right,
+    currentColor var(--done),
+    color-mix(in srgb, currentColor 17%, transparent) var(--done)
+  );
+}
+#app .group-index button[aria-pressed="true"],
+#app #catalog-type button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--primary-ink);
+}
+.catalog-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+}
+#catalog-type {
+  display: flex;
+  background: var(--paper);
+  border-radius: 12px;
+  padding: 3px;
   flex: 1;
+  min-width: max-content;
+}
+#app #catalog-type button {
+  flex: 1;
+  min-height: 36px;
+  background: none;
+  border: 0;
+  font-size: 0.9rem;
+  padding: 4px 10px;
+  color: var(--ink);
+  border-radius: 10px;
+  white-space: nowrap;
+}
+#app #catalog-state {
+  flex: 1;
+  min-width: 8rem;
 }
 #app #conceal {
+  background: var(--surface);
   color: var(--accent);
+  font-size: 0.9rem;
+  min-height: 42px;
+  padding: 7px 11px;
+  border-radius: 11px;
+}
+#app #conceal[aria-pressed="true"] {
   background: var(--active);
-  border-color: transparent;
+  border-color: var(--accent);
+}
+.ws-catalog:not(.directory) .catalog-entries {
+  background: var(--paper);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
 }
 #app .catalog-group-title {
-  margin: 8px 0;
   background: var(--active);
+  color: var(--ink);
+  display: flex;
   align-items: center;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  font-size: 0.94rem;
+  padding: 10px 16px;
+  margin: 0;
+}
+#app .catalog-group-title:first-child {
+  border-radius: 16px 16px 0 0;
+}
+.catalog-group-title small {
+  font-weight: 500;
+  color: var(--muted);
+}
+#app .index-top {
+  margin: -10px -10px -10px auto;
+  width: 42px;
+  min-height: 42px;
+  display: grid;
+  place-items: center;
+  visibility: hidden;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  padding: 0;
+}
+#app .below-tools .index-top {
+  visibility: visible;
+}
+.index-top svg {
+  width: 18px;
 }
 .catalog-line {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: 15px;
-  margin: 7px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: start;
+  padding: 0 4px 0 16px;
 }
-#app .catalog-item {
-  border: 0;
-  gap: 10px;
-  padding: 12px;
-  grid-template-columns: minmax(3ch, auto) minmax(0, 1fr) auto;
+.catalog-line + .catalog-line {
+  border-top: 1px solid var(--line);
 }
-#app .catalog-item small {
-  font:
-    600 12px/22px ui-monospace,
-    monospace;
-  padding-inline: 6px;
-  background: var(--page);
-  border-radius: 6px;
+.catalog-item {
+  padding: 14px 0;
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  scroll-margin: 50px;
 }
-#app .catalog-item strong {
-  display: block;
-  line-height: 1.45;
-  font-size: 1.05em;
+.row-meta {
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 0.79rem;
+}
+.row-meta small {
+  font-size: inherit;
+}
+.row-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.row-meta span:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.row-meta span:not([data-grade="0"]):before {
+  background: var(--accent);
+}
+.row-meta span[data-grade="5"] {
+  color: var(--good);
+}
+.row-meta span[data-grade="5"]:before {
+  background: currentColor;
+}
+.catalog-item strong {
+  font-size: 1.06rem;
+  line-height: 1.5;
 }
 #app .catalog-item p {
   color: var(--muted);
-  margin: 4px 0 0;
+  margin: 0;
+  line-height: 1.55;
 }
-.catalog-line .catalog-token {
-  margin-top: 7px;
+#app .catalog-star {
+  font: 26px/1 system-ui;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  border: 0;
+  box-shadow: none;
 }
-.item-info {
+#app .catalog-star[aria-pressed="true"] {
+  color: var(--warm);
+}
+#app .reveal-one {
+  justify-self: start;
+  min-height: 38px;
+  padding: 5px 14px;
+  background: var(--active);
+  color: var(--accent);
+  border: none;
+  margin: -4px 0 12px;
+  font-size: 0.9rem;
+}
+.catalog-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px 0;
+}
+.catalog-empty {
+  padding: 32px 12px;
+  text-align: center;
+}
+.catalog-empty svg {
+  margin-bottom: 8px;
+}
+#app .catalog-empty button {
+  color: var(--accent);
+}
+/* Reading */
+#app .ws-read {
+  max-width: 46rem;
+  margin: 0 auto;
+}
+.ws-read .ws-heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 4px;
+  gap: 10px;
+  margin-bottom: 12px;
 }
-#app .item-info :is(span, b) {
-  font-size: 12px;
-  font-weight: 550;
+#app .ws-read h1 {
+  font-size: 1.4rem;
 }
-.catalog-shortcuts > button:only-child { grid-column: 1 / -1; }
-#app .item-info [data-grade="5"] {
-  color: var(--good);
+.read-pager {
+  background: var(--glass);
+  border-radius: 13px;
+  margin-left: auto;
+  gap: 4px;
 }
-#app .item-info :is([data-grade="0"], [data-grade="1"]) {
-  color: var(--warm);
+#app .read-pager button {
+  width: 40px;
+  padding: 0;
+  min-height: 40px;
+  font-size: 1.25rem;
+  color: var(--ink);
 }
-.item-info span::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  background: currentColor;
-  border-radius: 50%;
-  margin: 0 5px 2px 0;
-}
-#app .reveal-one {
-  display: block;
-  width: calc(100% - 24px);
-  margin: 0 12px 12px;
-  background: var(--active);
-  border: none;
-  color: var(--accent);
-  min-height: 38px;
-  font-size: 14px;
-}
-#app .reveal-one[aria-expanded="true"] {
-  background: var(--page);
+.read-tools small {
+  margin-right: auto;
   color: var(--muted);
 }
-@media (hover: hover) {
-  #app .course-tile:hover,
-  .catalog-line:hover {
-    border-color: var(--accent);
-  }
-}
-@media (min-width: 800px), (orientation: landscape) and (min-width: 620px) {
-  .course-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (max-width: 370px) {
-  #app .catalog-shortcuts button {
-    flex-wrap: wrap;
-    padding: 6px;
-    font-size: 13px;
-    gap: 4px;
-  }
-  #app .catalog-summary :is(a, button, [role="status"]) {
-    font-size: 12px;
-    padding-inline: 3px;
-  }
-}
-.read-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
 #app #read-toggle {
-  font-size: 14px;
+  white-space: nowrap;
+  flex: none;
+  font-size: 0.9rem;
   background: var(--active);
   color: var(--accent);
-  padding: 6px 12px;
+  padding: 6px 10px;
 }
-#app .ws-read [data-solution][hidden] {
-  display: none;
+.catalog-focus {
+  padding-block: 12px 20px;
+  overflow-wrap: anywhere;
+}
+#app .catalog-focus h2 {
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  margin: 10px 0;
+}
+#app .catalog-focus p {
+  margin: 12px 0 0;
+  border-top: var(--rule);
+  padding-top: 12px;
+  font-size: 1.08rem;
+}
+.ws-read .ws-section {
+  padding-block: 16px;
+  margin-block: 12px;
+}
+#app .ws-read .ws-section h2 {
+  font-size: 1rem;
+  color: var(--accent);
 }
 .ws-read .ws-section > p {
   white-space: pre-line;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
+#app .linked-material {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  padding: 12px 0;
+}
+#app .linked-material strong {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+#app .linked-material span {
+  max-width: none;
+  overflow-wrap: anywhere;
+  grid-column: 1;
+  text-align: left;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+#app .linked-material i {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+.linked-material mark {
+  color: var(--accent);
+  background: var(--active);
+  border-radius: 3px;
+}
+.ws-read .ws-section :last-child {
+  margin-bottom: 0;
+}
+.ws-read .ws-row:last-child {
+  border-bottom: 0;
+}
+.catalog-token {
+  display: inline-block;
+  padding: 3px 9px;
+  margin: 2px 4px 3px 0;
+  background: var(--active);
+  border-radius: 8px;
+  font-style: normal;
+}
 .origin-source {
   font-size: 14px;
   color: var(--accent);
+}
+@media (hover: hover) {
+  #app .catalog-shortcuts button:hover,
+  .catalog-line:hover {
+    background: var(--tint);
+  }
+  .recent-item:hover strong,
+  #app .course-tile:hover strong {
+    color: var(--accent);
+  }
+}
+@media (min-width: 760px) {
+  .library-shelves {
+    grid-template-columns: 1.12fr 1fr;
+    gap: 24px;
+  }
+  .catalog-heading {
+    gap: 16px;
+  }
+  .catalog-heading h1 {
+    min-width: 180px;
+  }
+  #app .catalog-query {
+    max-width: 520px;
+    margin-left: auto !important;
+  }
+  .has-index:not(.directory) .catalog-layout {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .catalog-index {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    position: sticky;
+    top: 0;
+    max-height: calc(100dvh - 224px);
+    gap: 10px;
+  }
+
+  .group-index {
+    display: grid;
+    max-height: 100%;
+  }
+  #app .group-index button {
+    grid-template-columns: 1fr auto;
+    white-space: normal;
+    text-align: left;
+  }
+  .catalog-item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 24px;
+  }
+  .row-meta {
+    grid-column: 1/-1;
+  }
+  .catalog-item strong:only-child,
+  .catalog-item:has([hidden]) strong {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 540px) {
+  #app .catalog-heading h1 {
+    font-size: 1.18rem;
+  }
+  .catalog-heading {
+    gap: 6px;
+  }
+  #app .catalog-query {
+    padding-inline: 9px;
+    gap: 6px;
+  }
+  #app .catalog-query svg {
+    width: 18px;
+  }
+  #catalog-type {
+    flex-basis: 100%;
+  }
+  #app .catalog-summary button {
+    padding-inline: 8px;
+    font-size: 0.825rem;
+  }
+  .catalog-summary [role="status"] {
+    font-size: 0.9rem;
+  }
+  .catalog-line {
+    padding-left: 13px;
+  }
+  .catalog-actions {
+    gap: 6px;
+  }
+  .catalog-back {
+    width: 24px;
+  }
+}
+@media (max-height: 680px) and (max-width: 540px) {
+  #app .course-tile {
+    padding: 10px 0;
+    min-height: 64px;
+  }
+  .library-shelves {
+    gap: 14px;
+    padding-top: 2px;
+  }
+  #app .library-shelves h2 {
+    margin-bottom: 7px;
+  }
+  #app .catalog-shortcuts button {
+    padding-block: 6px;
+  }
+  #app .catalog-summary button {
+    min-height: 36px;
+  }
+  .catalog-summary,
+  .catalog-actions,
+  .catalog-index {
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 369px) {
+  #app #catalog-state {
+    font-size: 0.82rem;
+    padding-inline: 5px;
+  }
+  #app .read-tools {
+    gap: 4px;
+  }
+  #app .ws-read .ws-heading {
+    gap: 4px;
+  }
+  #app .ws-read h1 {
+    font-size: 1.16rem;
+  }
+  .catalog-heading .catalog-query svg {
+    display: none;
+  }
+  #app .catalog-shortcuts button {
+    font-size: 0.85rem;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .catalog-shortcuts b,
+  .catalog-shortcuts svg.ui-icon {
+    width: 19px;
+  }
+  #app .catalog-summary button {
+    font-size: 0.78rem;
+    padding-inline: 5px;
+  }
+  .catalog-summary {
+    gap: 4px;
+  }
+}
+@media (max-height: 500px) {
+  #app .ws-catalog {
+    gap: 2px;
+    padding: 0;
+  }
+  .catalog-heading {
+    padding: 0;
+  }
 }

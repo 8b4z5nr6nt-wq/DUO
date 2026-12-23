@@ -241,8 +241,9 @@ test("一覧から別解・番号・日本語を検索し、例文と関連語�
   await page.goBack();
   await expect(query).toHaveValue("３１");
   await query.fill("梨");
-  await page.locator("#catalog-type").click();
-  await page.locator("#catalog-type").click();
+  await page.locator('#catalog-type [data-type="sentence"]').click();
+  await expect(page.locator(".catalog-item")).toContainText("Fictional pears");
+  await page.locator('#catalog-type [data-type="word"]').click();
   await expect(page.locator(".catalog-item")).toHaveCount(1);
   await page.locator("#catalog-filter").click();
   await page.getByRole("link", { name: "英語・セクション検索" }).click();
@@ -576,5 +577,88 @@ test("例文と単語の詳細で答えと補足を隠し、語義更新後も�
   await page.locator("#read-toggle").click();
   await expect(page.getByText("見本／例")).toBeHidden();
   await expect(page.getByText("語の説明")).toBeHidden();
-  await expect(page.getByText("example",{exact:true})).toBeVisible();
+  await expect(page.locator(".catalog-focus h2")).toHaveText("example");
+  await expect(page.locator(".linked-material mark")).toHaveText("example");
+});
+
+test("一覧の絞り込みをそのまま学習設定へ渡し、星と前後の位置を保つ", async ({ page }) => {
+  await importFile(page, [
+    ...english,
+    ...[1, 2, 3, 4].map(number => ({
+      kind: "word", number, section: 1,
+      en: "word " + number, ja: "単語" + number,
+    })),
+  ]);
+  await page.goto("/#hub/catalog/en");
+  await page.locator('[data-type="word"]').click();
+  await page.locator("#catalog-query").fill("＃２－３ word");
+  await expect(page.locator(".catalog-item")).toHaveCount(2);
+  await page.locator(".catalog-star").first().click();
+  await expect(page.locator(".catalog-star").first()).toHaveAttribute("aria-pressed","true");
+  await page.locator("#conceal").click();
+  await page.locator(".catalog-item").first().click();
+  await expect(page.locator(".ws-read h1")).toHaveText("単語2");
+  await expect(page.locator(".catalog-star")).toHaveAttribute("aria-pressed","true");
+  await page.locator("#read-toggle").click();
+  await page.getByRole("button",{name:"次の教材"}).click();
+  await expect(page.locator(".ws-read h1")).toHaveText("単語3");
+  await expect(page.locator(".catalog-focus p")).toBeHidden();
+  await page.locator(".ws-read .detail-back").click();
+  await expect(page.locator(".catalog-item")).toHaveCount(2);
+  await page.locator("#catalog-study").click();
+  await expect(page.locator("#target-count")).toContainText("対象 2 問");
+  await expect(page.locator('input[name="kind"]')).toHaveValue("word");
+  await page.locator("#setup-form [data-format=card]").click();
+  await page.getByRole("button",{ name:"学習を開始", exact:true }).click();
+  await expect(page.locator(".study-position")).toContainText("1 / 2 問");
+  await page.goto("/#hub/catalog");
+  await page.reload();
+  await page.locator("[data-shortcut=favorite]").click();
+  await expect(page.locator(".catalog-item")).toHaveCount(1);
+  await page.locator(".catalog-star").click();
+  await expect(page.locator(".catalog-item")).toHaveCount(0);
+});
+test("全教科の検索結果を教科別に学習し、国語と歴史の星を保存する", async ({page})=>{
+  for(const subject of ["ja","history"]){
+    await importFile(page,{format:"subject-cards",version:1,subject,cards:
+     [1,2].map(number=>({deck:subject==="ja"?"modern":"general",number, question:"教材"+number,answer:"答え"+number}))});
+  }
+  await page.goto("/#hub/catalog");
+  await page.locator("#catalog-query").fill("教材 #2");
+  await expect(page.locator(".catalog-item")).toHaveCount(2);
+  for(const b of await page.locator(".catalog-star").all()){
+    await b.click();
+    await expect(b).toHaveAttribute("aria-pressed","true");
+  }
+  await page.reload();
+  await page.locator("[data-shortcut=favorite]").click();
+  await expect(page.locator(".catalog-item")).toHaveCount(2);
+  await page.locator("#catalog-study").click();
+  await page.locator("[data-start=history]").click();
+  await expect(page.locator("#app")).toContainText("対象 1問");
+  await page.locator("#catalog-start").click();
+  await expect(page.locator(".study-position")).toContainText("1 / 1 問");
+  await expect(page.locator(".learning-card")).toContainText("教材2");
+});
+
+test("50件の区切りをまたいで読んだ後、その教材に戻り、全ページから学習する", async ({page})=>{
+  await importFile(page, Array.from({length:55},(_,i)=>({
+    kind:"sentence",number:i+1,section:1,en:"Example "+(i+1),ja:"例文"+(i+1)
+  })));
+  await page.goto("/#hub/catalog/en");
+  const rows = page.locator(".catalog-item");
+  await rows.last().click();
+  await expect(page.locator(".ws-read h1")).toHaveText("例文50");
+  await page.getByRole("button",{name:"次の教材"}).click();
+  await expect(page.locator(".ws-read h1")).toHaveText("例文51");
+  await page.locator(".ws-read .detail-back").click();
+  await expect(rows).toHaveCount(5);
+  await expect(rows.first()).toBeInViewport();
+  await expect(rows.first()).toContainText("051");
+  await page.locator("#catalog-study").click();
+  await expect(page.locator("#target-count")).toContainText("対象 55 問");
+  await page.locator(".detail-back").first().click();
+  await expect(rows.first()).toContainText("051");
+  await page.locator(".catalog-back").click();
+  await expect(page.locator(".recent-item").first()).toContainText("例文51");
 });
