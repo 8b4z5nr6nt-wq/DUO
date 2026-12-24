@@ -1,3 +1,4 @@
+import { advanceSlot, desktopChoices, mountChoiceBoard } from "./choice-board.js";
 import { itemMatcher } from "./catalog-model.js";
 import { positionScale, followRows } from "./position-scale.js";
 import { icon } from "./interface-icons.js";
@@ -424,7 +425,7 @@ export function createStudyApp(
           <fieldset class="mode-panel"><legend>学習方法</legend>
             <div class="mode-tiles">${[
               ["card", "カード形式", "自分で採点"],
-              ["choice", "4択", "選んで回答"],
+              ["choice", "4択", desktopChoices.matches ? "最大6問を同時表示" : "選んで回答"],
               ["text", "タイピング", "文字で入力"],
             ]
               .map(
@@ -1007,9 +1008,9 @@ export function createStudyApp(
       ${fields ? `<dl>${fields}</dl>` : ""}
     </section>`;
   }
-  function exampleHTML() {
-    if (geography || current().kind !== "word") return "";
-    const example = wordExample(current(), state.items);
+  function exampleHTML(item = current()) {
+    if (geography || item.kind !== "word") return "";
+    const example = wordExample(item, state.items);
     if (!example) return "";
     const english = example.parts.map(({ text, highlight }) =>
       highlight ? `<mark>${esc(text)}</mark>` : esc(text)
@@ -1221,7 +1222,45 @@ export function createStudyApp(
     $("#ink-clear").onclick = () => handwritingEditor.clear();
     update(study.drawing);
   }
+  let boardView;
+  function finishBoard() {
+    lastResult = study.sessionId;
+    study = null;
+    boardView = null;
+    if (isActive() && onLearn()) go("result");
+  }
+  async function gradeSlot(item, answer, correctness, hints) {
+    const run = study;
+    const index = run.queue.findIndex((entry, i) =>
+      i >= run.index && identity(entry) === identity(item));
+    if (index < 0) return false;
+    const saved = await recordAttempt(correctness === "correct" ? 2 : 0, correctness,
+      false, { index, answer, hints });
+    if (!saved || study !== run) return false;
+    advanceSlot(run.queue, run.index, index);
+    run.index++;
+    run.retried = false;
+    run.activeSeconds = 0;
+    run.lastTick = performance.now();
+    if (run.index === run.queue.length && !onLearn()) {
+      finishBoard();
+      return false;
+    }
+    return true;
+  }
+  function pauseBoard() {
+    if (busy) return;
+    if (!study.paused) advanceClock();
+    if (!study) return;
+    study.paused = !study.paused;
+    study.lastTick = performance.now();
+    learn();
+  }
+  desktopChoices.addEventListener("change", () => {
+    if (!busy && study?.inputMode === "choice" && isActive() && onLearn()) learn();
+  });
   function learn() {
+    boardView = null;
     revealCurrentCard = null;
     activeNavigation = null;
     disposeCanvases();
@@ -1229,6 +1268,28 @@ export function createStudyApp(
       app.innerHTML =
         title("学習を選んでください") + link("setup", "学習設定へ", true);
       return;
+    }
+    const canShowBoard = study.inputMode === "choice" && study.queue.length >= 6 &&
+      study.phase === "question" && desktopChoices.matches;
+    if (!canShowBoard && study.index === study.queue.length) return finishBoard();
+    if (canShowBoard && !study.singleChoice) {
+      boardView = mountChoiceBoard(app, study, state.items, {
+        esc, type, star: favoriteStar, example: exampleHTML, fields: detailFields, bindStars: bindFavorites,
+        grade: gradeSlot, save: saveDraft, pause: pauseBoard, complete: finishBoard, finish,
+        single: () => {
+          if (busy || !current()) return;
+          study.singleChoice = true;
+          learn();
+        },
+      });
+      return;
+    }
+    if (study.board) {
+      const first = study.board.slots.find(s => s?.id === identity(current()));
+      study.elapsed = first?.elapsed || 0;
+      study.hints = first?.hints || 0;
+      study.choices = null;
+      delete study.board;
     }
     saveDraft();
     if (study.inputMode === "card") {
@@ -1238,6 +1299,16 @@ export function createStudyApp(
     const item = current(),
       prompt = study.direction === "en-ja" ? item.en : item.ja;
     app.innerHTML = `<div class="learning${study.inputMode === "text" ? " keyboard-study" : ""}">${studyHeader(study.dailyDate ? "今日の10問" : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の回答の記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
+    if (canShowBoard) {
+      const multi = document.createElement("button");
+      multi.textContent = "6問表示";
+      multi.onclick = () => {
+        if (busy) return;
+        study.singleChoice = false;
+        learn();
+      };
+      $(".study-tools").prepend(multi);
+    }
     const bottom = document.createElement("div");
     bottom.className = "answer-controls";
     $("#finish").before(bottom);
@@ -1459,10 +1530,10 @@ export function createStudyApp(
       ${manual ? grading : `${suggested}<details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`}
       ${manual ? "" : `<details class="study-disclosure"><summary>判定の詳細</summary><p>正解を記録するたびに習得度が1段階上がります。表記の一致率は復習間隔の目安です。</p>${feedback || result.exact ? "" : diffHTML(study.answer, answerText())}</details>`}`;
   }
-  async function recordAttempt(rating, correctness, retry = false) {
+  async function recordAttempt(rating, correctness, retry = false, slot = null) {
     if (study.paused || busy) return false;
     captureAnswer();
-    const item = current(),
+    const item = slot ? study.queue[slot.index] : current(),
       at = Date.now();
     return commit((s) => {
       const session = s.sessions.find((x) => x.id === study.sessionId);
@@ -1471,15 +1542,15 @@ export function createStudyApp(
         number: item.number,
         section: item.section,
         prompt: study.direction === "en-ja" ? item.en : item.ja,
-        correctAnswer: answerText(),
-        answer: study.inputMode === "handwriting" ? "" : study.answer,
+        correctAnswer: study.direction === "en-ja" ? item.ja : item.en,
+        answer: study.inputMode === "handwriting" ? "" : (slot?.answer ?? study.answer),
         inputMode: study.inputMode,
         ...(study.inputMode === "handwriting"
           ? { drawing: structuredClone(study.drawing) }
           : {}),
         correctness,
         rating: rating ?? 0,
-        hints: study.hints + (study.wordHints || 0),
+        hints: slot?.hints ?? (study.hints + (study.wordHints || 0)),
         hintUnit: "word",
         at,
         retry: study.retried,
@@ -1487,6 +1558,9 @@ export function createStudyApp(
       };
       session.attempts.push(attempt);
       session.seconds = (session.seconds || 0) + activeItemSeconds();
+      // Persist the picked question and cursor together, so a reload never
+      // loses a different, still-visible question when answering out of order.
+      if (slot) advanceSlot(s.activeStudy.ids, s.activeStudy.index, slot.index);
       s.activeStudy.step++;
       s.activeStudy.retried = retry;
       if (!retry) s.activeStudy.index++;
@@ -1539,6 +1613,7 @@ export function createStudyApp(
   }
   async function finish() {
     if (busy) return;
+    if (study.index === study.queue.length) return finishBoard();
     const id = study.sessionId;
     if (
       !(await commit((s) => {
@@ -1564,6 +1639,13 @@ export function createStudyApp(
   function advanceClock() {
     if (!study) return;
     const now = performance.now();
+    if (study.board) {
+      const delta = study.paused ? 0 : (now - study.lastTick) / 1000;
+      study.activeSeconds += delta;
+      study.lastTick = now;
+      if (isActive() && onLearn()) boardView?.tick(delta);
+      return;
+    }
     if (!study.paused) {
       const delta = Math.max(0, now - study.lastTick) / 1000;
       study.activeSeconds += delta;
@@ -1615,9 +1697,11 @@ export function createStudyApp(
     }
   }
   function pauseForLeaving() {
+    if (study && !onLearn() && study.index === study.queue.length) return finishBoard();
     if (study && !study.paused) {
       captureAnswer();
       advanceClock();
+      if (!study) return;
       study.paused = true;
       saveDraft();
       if (isActive() && onLearn()) learn();

@@ -19,6 +19,7 @@ import "./reference-theme.css";
 import "./catalog.css";
 import "./landscape.css";
 import "./setup.css";
+import "./choice-board.css";
 import { createWorkspace, applyDisplay } from "./workspace-ui.js";
 
 const appVersion = __APP_VERSION__;
@@ -354,7 +355,7 @@ document.addEventListener("keydown", (event) => {
   )
     return;
   if (/^[1-4]$/.test(event.key) && !event.repeat) {
-    const choice = document.querySelector(`#answer-form [data-choice="${Number(event.key) - 1}"]:enabled`);
+    const choice = document.querySelector(`:is(#answer-form, .multi-choice .active-tile) [data-choice="${Number(event.key) - 1}"]:enabled`);
     if (choice) {
       event.preventDefault();
       choice.click();

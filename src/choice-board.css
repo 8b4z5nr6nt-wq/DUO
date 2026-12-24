@@ -1,0 +1,326 @@
+body > #app:has(.multi-choice) {
+  max-width: 1670px;
+  padding: 10px clamp(12px, 2.2vw, 40px) 14px;
+}
+#app > .multi-choice {
+  max-width: none;
+  gap: clamp(6px, 1.2vh, 14px);
+  overflow-y: auto;
+  touch-action: pan-y pinch-zoom;
+}
+.multi-head,
+.multi-meta,
+.multi-foot,
+.multi-solution {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#app .multi-head h1 {
+  font-size: 20px;
+  margin: 0 4px;
+}
+.multi-head {
+  min-height: 42px;
+}
+.multi-guide {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--ink);
+}
+.multi-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  min-width: 7em;
+}
+#app .multi-head :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 36px;
+  font-size: 14px;
+  padding: 5px 13px;
+  margin: 0;
+  background: var(--glass);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#app .multi-head #finish {
+  background: var(--accent);
+  color: var(--primary-ink);
+}
+#app .multi-choice progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  accent-color: var(--accent);
+}
+#app .multi-choice .multi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 1.3vh, 16px);
+  flex: 1 0 478px;
+  min-height: 0;
+}
+.multi-tile {
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 6px clamp(10px, 1.1vw, 19px) 4px;
+  min-height: 0;
+  box-shadow: 0 3px 10px #1428420c;
+  overflow: hidden;
+  cursor: pointer;
+}
+.multi-tile.active-tile {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.multi-tile.empty-tile {
+  background: var(--glass);
+  justify-content: center;
+  align-items: center;
+  color: var(--muted);
+  cursor: default;
+}
+.multi-meta {
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+  flex: none;
+}
+.multi-meta b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--active);
+  color: var(--accent);
+}
+.active-tile .multi-meta b {
+  background: var(--accent);
+  color: var(--primary-ink);
+}
+.multi-timer {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#app .multi-meta button.favorite-star {
+  min-height: 30px;
+  height: 30px;
+  width: 32px;
+  min-width: 32px;
+  font-size: 22px;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.multi-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+#app .multi-tile h2 {
+  font-size: clamp(16px, 1.35vw, 23px);
+  line-height: 1.35;
+  margin: auto 0;
+  padding: 6px 2px 10px;
+  text-align: left;
+  font-weight: 720;
+}
+.multi-hint {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 2px 2px 6px;
+}
+.multi-hint:empty {
+  display: none;
+}
+.multi-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 1fr);
+  gap: 7px;
+  flex: none;
+}
+#app .multi-options button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 8px;
+  min-height: clamp(48px, 7.3vh, 86px);
+  height: auto;
+  font-size: clamp(14px, 1.06vw, 18px);
+  line-height: 1.38;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 12px;
+}
+#app .multi-options button:is(:hover, :focus-visible):enabled {
+  background: var(--active);
+  border-color: var(--accent);
+}
+.multi-options button span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--active);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.multi-foot {
+  justify-content: space-between;
+}
+#app .multi-foot button {
+  color: var(--muted);
+  min-height: 30px;
+  background: transparent;
+  border: none;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+#app .multi-foot button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.multi-tile:not([data-result=""]) {
+  cursor: default;
+}
+#app .multi-tile:not([data-result=""]) h2 {
+  margin: 0;
+}
+.multi-solution {
+  background: var(--good-bg);
+  color: var(--good);
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.multi-solution strong {
+  flex: none;
+  font-size: 13px;
+}
+.multi-tile:not([data-result="correct"]) .multi-solution strong {
+  color: var(--danger);
+}
+.multi-pairs {
+  margin-top: 8px;
+}
+.multi-pairs > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.multi-pairs [data-mark="✓"] {
+  color: var(--good);
+  font-weight: 700;
+}
+.multi-pairs [data-mark="×"] {
+  color: var(--danger);
+}
+#app .multi-tile .word-example {
+  margin: 7px 0 0;
+  padding: 6px 9px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+#app .multi-tile .word-example div {
+  font-size: inherit;
+}
+@media (max-height: 730px) {
+  #app .multi-tile h2 {
+    padding-block: 3px 6px;
+    font-size: 16px;
+  }
+  #app .multi-options button {
+    padding: 5px 7px;
+    min-height: 40px;
+  }
+}
+
+#app .multi-tile[data-kind="sentence"] h2 {
+  font-size: clamp(15px, 1.22vw, 20px);
+}
+#app .multi-tile[data-kind="sentence"] .multi-options button {
+  font-size: clamp(13px, 1.02vw, 16px);
+  line-height: 1.32;
+  gap: 5px;
+  padding: 5px 6px;
+}
+.multi-tile[data-kind="sentence"] .multi-options {
+  grid-template-rows: auto auto;
+}
+.multi-tile[data-kind="sentence"] .multi-options button span {
+  padding: 1px 3px;
+}
+#app .multi-tile .word-example small {
+  display: none;
+}
+@media (max-height: 790px) {
+  .multi-pairs > div {
+    font-size: 12px;
+    padding: 2px 0;
+  }
+  #app .multi-tile .word-example {
+    padding: 4px 6px;
+    margin: 5px 0 0;
+  }
+  #app .multi-tile .word-example div {
+    margin: 0;
+  }
+}
+
+.multi-tile[data-result]:not([data-result=""]) {
+  position: relative;
+}
+.multi-tile[data-result]:not([data-result=""])::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(var(--review-left, 1));
+}
+.multi-extra {
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 5px 0;
+}
+.multi-extra dt {
+  color: var(--muted);
+  font-weight: 700;
+}
+.multi-extra dd {
+  margin: 0 0 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .multi-tile[data-result]:not([data-result=""])::after {
+    transition: transform 0.18s linear;
+  }
+}
