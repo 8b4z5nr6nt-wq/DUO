@@ -11,6 +11,10 @@
     "APP_ORIGIN": "https://duo-private.6hm8jp7tv6.workers.dev",
     "GITHUB_CLIENT_ID": "Ov23li2Vtu8w6B8Vbt1l",
   },
+  "durable_objects": {
+    "bindings": [{ "name": "SYNC", "class_name": "AccountSync" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AccountSync"] }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

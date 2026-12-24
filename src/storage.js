@@ -50,6 +50,7 @@ export function createStorage(key, initialState) {
         };
         tx.oncomplete = () => {
           revision++;
+          window.dispatchEvent(new Event("study-saved"));
           resolve();
         };
         tx.onabort = () =>

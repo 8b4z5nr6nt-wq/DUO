@@ -1,3 +1,5 @@
+import { finishLogin, loginTarget, syncEndpoint } from "./sync.js";
+export { AccountSync } from "./sync.js";
 import { SignJWT, jwtVerify, base64url } from "jose";
 
 const SESSION = "__Host-duo_session";
@@ -196,12 +198,20 @@ export function createHandler(fetchGithub = fetch) {
       const url = new URL(request.url);
       if (url.origin !== config.origin)
         return reply("設定されたURLからDUOを開いてください。", 403);
+      if (url.pathname === "/auth/sync")
+        return syncEndpoint(request, config, env);
       const callback = `${config.origin}/auth/callback`;
       if (url.pathname === "/auth/login") {
         if (request.method !== "GET")
           return reply("この操作はGETで行ってください。", 405, {
             Allow: "GET",
           });
+        const sync = loginTarget(url, config);
+        if (url.searchParams.has("sync") && (!sync || !env.SYNC))
+          return reply(
+            "同期の準備ができていません。アプリに戻って再度お試しください。",
+            503,
+          );
         const state = base64url.encode(
           crypto.getRandomValues(new Uint8Array(32)),
         );
@@ -227,7 +237,12 @@ export function createHandler(fetchGithub = fetch) {
           "Set-Cookie",
           cookie(
             STATE,
-            await sign(config, "oauth", { state, verifier }, STATE_SECONDS),
+            await sign(
+              config,
+              "oauth",
+              { state, verifier, sync },
+              STATE_SECONDS,
+            ),
             STATE_SECONDS,
           ),
         );
@@ -329,15 +344,20 @@ export function createHandler(fetchGithub = fetch) {
           if (String(owner.id) !== config.id) throw Error("not owner");
           failure = "DUO-A12";
           // The GitHub token is used only above; neither browser cookies nor storage retain it.
-          response = redirect(freshAppURL(config.origin));
-          response.headers.append(
-            "Set-Cookie",
-            cookie(
-              SESSION,
-              await sign(config, "session", {}, SESSION_SECONDS),
-              SESSION_SECONDS,
-            ),
+          response = redirect(
+            claims.sync
+              ? await finishLogin(env, config, claims.sync, owner.login)
+              : freshAppURL(config.origin),
           );
+          if (!claims.sync || claims.sync.target === config.origin + "/")
+            response.headers.append(
+              "Set-Cookie",
+              cookie(
+                SESSION,
+                await sign(config, "session", {}, SESSION_SECONDS),
+                SESSION_SECONDS,
+              ),
+            );
         } catch {
           response = loginErrorPage(failure);
         }

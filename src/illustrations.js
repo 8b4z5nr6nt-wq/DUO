@@ -1,5 +1,12 @@
 // Small, self-contained scenes stay available in the offline bundle.
 const scenes = {
+  sync: `
+    <path fill="#5ba8fc" d="M24 53a16 16 0 0 1-1-32 24 24 0 0 1 46 3 15 15 0 0 1 1 30Z"/>
+    <path fill="none" stroke="#fff" stroke-width="4" d="M33 31h26l-7-7m11 17H37l7 7"/>
+    <rect fill="#24599c" x="6" y="36" width="19" height="30" rx="4"/>
+    <path stroke="#d8efff" stroke-width="3" d="M14 61h2"/>
+    <rect fill="#207e79" x="55" y="42" width="33" height="21" rx="3"/>
+    <path stroke="#51c5ad" stroke-width="5" d="M53 64h37"/>`,
   en: `
     <g transform="rotate(-9 43 40)">
       <rect x="13" y="10" width="57" height="52" rx="9" fill="#2755c2"/>

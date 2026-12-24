@@ -330,3 +330,16 @@ a.ws-test {
 }
 .mastery-detail .filled { background: #168679; }
 .mastery-detail small { color: var(--muted); }
+
+.ws-sync { max-width: 39rem; }
+.ws-sync .sync-panel { padding: clamp(16px, 4vw, 28px); }
+.sync-panel .sync-profile { display: flex; gap: 14px; align-items: center; }
+.sync-panel .sync-profile .scene { flex: none; width: clamp(54px, 15vw, 86px); }
+#app .sync-panel .sync-profile h2 { margin: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.sync-panel .sync-profile p { margin: 4px 0; color: var(--muted); font-size: .9rem; }
+.sync-panel [role=status]:not(:empty) { padding: 12px 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.sync-panel .sync-actions { display: grid; gap: 10px; margin-top: 12px; }
+.ws-sync .ws-section p { font-size: .92rem; line-height: 1.7; }
+
+#sync-finish { display: grid; gap: 12px; }
+.sync-panel input { width: 100%; min-width: 0; }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { createHash, randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
@@ -124,6 +125,7 @@ const mf = new Miniflare(
         compatibilityDate: "2026-10-09",
         script: bundled.outputFiles[0].text,
         bindings,
+        durableObjects: { SYNC: { className: "AccountSync", useSQLite: true } },
         outboundService: outbound,
         serviceBindings: {
           ASSETS: async (request) => {
@@ -141,6 +143,7 @@ const mf = new Miniflare(
 
 try {
   for (const [kind, expectedFailure, expectedRequests] of [
+    ["sync", null, [tokenEndpoint, profileEndpoint]],
     ["success", null, [tokenEndpoint, profileEndpoint]],
     ["token-redirect", "DUO-A07", [tokenEndpoint]],
     ["profile-redirect", "DUO-A09", [tokenEndpoint, profileEndpoint]],
@@ -154,9 +157,14 @@ try {
       assets: 0,
     };
     // Prevent the host-side test client from following the login redirect too.
-    const started = await mf.dispatchFetch(origin + "/auth/login", {
-      redirect: "manual",
-    });
+    const verifier = randomBytes(32).toString("base64url");
+    const challenge = createHash("sha256").update(verifier).digest("base64url");
+    const started = await mf.dispatchFetch(
+      origin + "/auth/login" + (kind === "sync" ? "?sync=" + challenge : ""),
+      {
+        redirect: "manual",
+      },
+    );
     assert.equal(started.status, 303);
     const authorize = new URL(started.headers.get("Location"));
     assert.equal(authorize.origin, "https://github.com");
@@ -217,6 +225,70 @@ try {
     } else {
       assert.equal(callback.status, 303);
       const landing = new URL(callback.headers.get("Location"));
+      if (kind === "sync") {
+        assert.equal(sessionCookie, undefined);
+        const site = "https://8b4z5nr6nt-wq.github.io";
+        assert.equal(landing.origin, site);
+        assert.equal(landing.pathname, "/DUO/");
+        const code = landing.hash.split("=")[1];
+        assert.match(code, /^[\w-]{43}$/);
+        let token = "";
+        const api = (method, body, extra = {}) =>
+          mf.dispatchFetch(origin + "/auth/sync", {
+            method,
+            body,
+            headers: {
+              Origin: site,
+              ...(token ? { Authorization: "Bearer " + token } : {}),
+              ...extra,
+            },
+          });
+        assert.equal((await api("GET")).status, 401);
+        assert.equal(
+          (await api("OPTIONS", null, { Origin: "https://example.invalid" }))
+            .status,
+          403,
+        );
+        assert.equal(
+          (await api("OPTIONS")).headers.get("Access-Control-Allow-Origin"),
+          site,
+        );
+        const exchange = () => api("POST", JSON.stringify({ code, verifier }));
+        assert.equal(
+          (
+            await api(
+              "POST",
+              JSON.stringify({ code, verifier: "X".repeat(43) }),
+            )
+          ).status,
+          401,
+        );
+        const login = await exchange();
+        assert.equal(login.status, 200);
+        token = (await login.json()).token;
+        assert.ok(token && token !== accessToken);
+        assert.equal((await exchange()).status, 401);
+        const empty = await api("GET");
+        assert.equal(empty.status, 204);
+        const body = gzipSync(randomBytes(1150000));
+        const save = () =>
+          api("PUT", body, { "If-Match": empty.headers.get("ETag") });
+        const writes = await Promise.all([save(), save()]);
+        assert.deepEqual(writes.map((x) => x.status).sort(), [204, 412]);
+        const saved = await api("GET");
+        assert.equal(saved.headers.get("ETag"), '"1"');
+        assert.deepEqual(Buffer.from(await saved.arrayBuffer()), body);
+        assert.equal(
+          (await api("GET", null, { "If-None-Match": '"1"' })).status,
+          304,
+        );
+        assert.equal((await api("DELETE")).status, 204);
+        assert.equal((await api("GET")).status, 401);
+        console.log(
+          "PASS: one-time sign-in, private sync, concurrent writes and revocation",
+        );
+        continue;
+      }
       assert.equal(landing.origin, origin);
       assert.equal(landing.pathname, "/");
       assert.match(landing.searchParams.get("duo-update"), /^[0-9a-f-]{36}$/);

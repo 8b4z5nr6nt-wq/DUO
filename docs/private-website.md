@@ -2,7 +2,7 @@
 
 現在の方法は **Cloudflare Workers Free + GitHubログイン**です。住所・カード・超過課金への同意が必要になったCloudflare Zero Trust / Accessの申込みは使いません。GitHubリポジトリは非公開のままです。
 
-すでに作成した `duo-private` Workerと、既存のGitHubアカウントを使います。サイトの入口で本人を確認し、許可したGitHubの数値IDと一致する人だけへHTML・JS・CSS・manifest・アイコン・Service Workerを返します。学習問題・回答・履歴はIndexedDBに保存し、CloudflareやGitHubへ送信しません。
+すでに作成した `duo-private` Workerと、既存のGitHubアカウントを使います。サイトの入口で本人を確認し、許可したGitHubの数値IDと一致する人だけへHTML・JS・CSS・manifest・アイコン・Service Workerを返します。学習問題・回答・履歴はIndexedDBに保存します。アカウント同期を有効にした端末ではCloudflareにも保存します。GitHubに送信するのは認証に必要な情報のみです。
 
 ## 無料で利用するための条件
 
@@ -104,7 +104,7 @@ Safariで `/auth/login` を開いて最初からやり直します。GitHubか�
 - GitHubへの2種類の通信には、Workersが対応する `redirect: "manual"` を使い、リダイレクト先へSecretやトークンを送りません。トークン交換の3xx応答とプロフィール取得の非成功応答は拒否します。Workersでは `redirect: "error"` を指定すると送信前に例外になるため、この指定は使いません。
 - アプリ自身が作るログインCookieは `__Host-` / HttpOnly / Secure / SameSite=Lax、署名・用途・発行者・配信URL・本人ID・期限を検証します。オンラインのログイン期間は7日です。Secret変更で既存セッションを無効にできます。
 - `/auth/*` はService Workerでキャッシュせず、ログイン・コールバック・ログアウトを常にネットワークへ送ります。認証ページをオフラインのアプリとして保存しません。
-- 公開鍵取得やZero Trustの支払い契約は不要です。KV・R2・D1などの追加ストレージも使いません。
+- 公開鍵取得やZero Trustの支払い契約は不要です。同期には wrangler.jsonc の SYNC に紐付けた SQLite Durable Object を使います。
 - 認証設定不足、偽造Cookie、本人以外、GitHubの認証障害は、いずれも学習ファイルを返さず終了します。
 
 ## iPhone・iPadとオフライン
@@ -149,3 +149,9 @@ npm run test:private
 - [GitHub OAuthの最小権限](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)
 - [GitHubのトークン交換エラー](https://docs.github.com/en/apps/oauth-apps/maintaining-oauth-apps/troubleshooting-oauth-app-access-token-request-errors)
 - [WorkersのRequestとリダイレクトの制約](https://developers.cloudflare.com/workers/runtime-apis/request/)
+
+## アカウント同期の運用
+
+GitHub Pages と本人用 Worker の同期画面からのみ使います。GitHubのプロフィール確認後、Workerは5分間有効な使い切りの連携コードを発行します。開始時の端末に保存した検証値と照合して、端末ごとに7日間の同期セッションを発行します。本人用サイトを開くCookieと同期セッションは独立しており、同期の解除は同期画面から行います。オフラインで解除した場合、端末の認証情報は消去され、サーバー側のセッションは期限で失効します。
+
+保存先は許可済みGitHub数値IDに対応する AccountSync です。クラウドには圧縮した全教科バックアップの最新版と認証情報のハッシュなどを保存します。読み書きは /auth/sync で認証し、保存時には版番号が一致した場合のみ置き換えます。同期の認証情報と比較用の前回データはエクスポート対象外です。本人アカウントの変更や他の環境への移設時は、端末に残った以前の教材やセッションを引き継がないように注意してください。

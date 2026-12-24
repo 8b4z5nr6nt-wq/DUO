@@ -1,3 +1,4 @@
+import { login, runSync, syncView } from "./account-sync.js";
 import { scenes, studyBackgrounds, nextBoundary, updateScene } from "./scenery.js";
 import panorama from "./assets/panorama.svg?raw";
 import lakeside from "./assets/lakeside.svg?raw";
@@ -35,6 +36,7 @@ const sections = {
   read: "詳細",
   manage: "登録教材の管理",
   backup: "バックアップと復元",
+  sync: "アカウント同期",
   study: "学習",
   history: "履歴",
   data: "データ",
@@ -152,7 +154,7 @@ export function createWorkspace(app, notify, versionCard) {
       return;
     }
     if (
-      !/^#hub\/(calendar|records|entry|item|read|test|testedit|transfer|manage|backup|settings)(?:\/|$)/.test(
+      !/^#hub\/(calendar|records|entry|item|read|test|testedit|transfer|manage|backup|sync|settings)(?:\/|$)/.test(
         link.hash,
       ) ||
       link.hash === location.hash
@@ -210,6 +212,9 @@ export function createWorkspace(app, notify, versionCard) {
     if (!document.hidden) refreshDate();
   });
   refreshDate();
+  window.addEventListener("sync-status", () => {
+    if (location.hash === "#hub/sync") void render();
+  });
   async function render() {
     const token = ++serial,
       hash = location.hash;
@@ -229,7 +234,7 @@ export function createWorkspace(app, notify, versionCard) {
       const subjectKey = Object.hasOwn(courses, args[0])
         ? courses[args[0]].key
         : null;
-      const requested = ["settings", "calendar", "testedit"].includes(page)
+      const requested = ["settings", "sync", "calendar", "testedit"].includes(page)
         ? ["library"]
         : ["entry", "item", "read", "catalog"].includes(page) && subjectKey
           ? ["library", subjectKey]
@@ -292,6 +297,7 @@ export function createWorkspace(app, notify, versionCard) {
       const next = (t) => upcoming(meta.tests, t);
       const rows = (title, body) =>
         `<section class="ws-section"><h2>${title}</h2>${body}</section>`;
+      const syncLink = link(href("sync"), "アカウント同期", "GitHubで端末をつなぐ", "sync");
       if (page === "home") {
         const log = allHistory(),
           withItems = subjectOptions
@@ -671,8 +677,61 @@ export function createWorkspace(app, notify, versionCard) {
       } else if (page === "data") {
         html(
           lead() +
-            `<div class="action-menu">${link(href("transfer"), "データの読み込み", "JSON・CSVをインポート", "import")}<button id="export-all" class="ws-row"><strong><b class="course-symbol">${icon("export")}</b>データの書き出し</strong><span>全教科をJSONで保存</span><i aria-hidden="true">›</i></button>${link(href("manage"), "登録教材の管理", "検索・追加・編集・削除", "database")}${link(href("backup"), "バックアップと復元", "学習データを引き継ぐ", "backup")}</div>`,
+            `<div class="action-menu">${link(href("transfer"), "データの読み込み", "JSON・CSVをインポート", "import")}<button id="export-all" class="ws-row"><strong><b class="course-symbol">${icon("export")}</b>データの書き出し</strong><span>全教科をJSONで保存</span><i aria-hidden="true">›</i></button>${link(href("manage"), "登録教材の管理", "検索・追加・編集・削除", "database")}${syncLink}${link(href("backup"), "バックアップと復元", "学習データを引き継ぐ", "backup")}</div>`,
         );
+      } else if (page === "sync") {
+        const { user, expired, busy, at, status, conflict, pending, handoff } = await syncView();
+        if (!current()) return;
+        const connected = user && !expired;
+        const stamp = at ? new Date(at).toLocaleString("ja-JP") : "まだ同期していません";
+        const action = connected
+          ? '<button class="primary" id="sync-now">今すぐ同期</button>'
+          : '<button class="primary" id="sync-login">GitHubでログインして同期</button>';
+        html(
+          lead("アカウント同期", back(href("settings"), "設定")) +
+          `<section class="card sync-panel">
+            <div class="sync-profile">${illustration("sync")}<div><h2>${user ? "@" + esc(user) : "端末間で学習を引き継ぐ"}</h2>
+            <p>${connected ? "自動同期オン" : expired ? "再ログインが必要です" : "本人用のGitHubアカウント限定"}</p></div></div>
+            ${user ? `<p>最終同期　${esc(stamp)}</p>` : "<p>PC・タブレット・スマホで同じアカウントにログインすると、各端末の学習履歴をまとめられます。</p>"}
+            <div role="status" aria-live="polite">${busy ? "処理中…" : esc(status)}</div>
+            ${!busy && handoff ? `<label>連携コード（本人専用）<input readonly id="sync-code" value="${esc(handoff)}"></label>
+              <button id="sync-copy">連携コードをコピー</button><p>自分のDUOアプリだけに貼り付けてください。</p>` : ""}
+            ${!busy && pending && !connected && !handoff ? `<form id="sync-finish"><label>Safariに連携コードが表示された場合<input name="code" type="text" autocapitalize="off" spellcheck="false" autocomplete="off" required maxlength="43" placeholder="連携コードを貼り付け"></label>
+              <button class="primary">連携を完了</button></form>` : ""}
+            <div class="sync-actions">${busy || handoff ? "" : connected && conflict ?
+            '<button id="sync-local">この端末を優先して同期</button><button id="sync-cloud">クラウドを優先して同期</button>' : action}
+            ${user && !busy ? '<button id="sync-stop">この端末で同期を解除</button>' : ""}</div>
+          </section>` +
+          rows("同期されるデータ",
+            "<p>全教科の教材、お気に入り、回答履歴、習得度、テスト予定、設定を本人専用のCloudflareストレージに保存します。解答途中の画面はこの端末だけに残ります。</p>" +
+            "<p>保存後に自動で送信し、ホームに戻ると他の端末の変更を取り込みます。オフラインでも学習できます。</p>" +
+            "<p>ログインは7日間有効です。解除しても教材と記録は端末とクラウドに残ります。</p>") +
+          link(href("backup"), "バックアップと復元", "同期前のデータを保存", "backup")
+        );
+        if (get("#sync-copy")) get("#sync-copy").onclick = async () => {
+          get("#sync-code").select();
+          try { await navigator.clipboard.writeText(handoff); notify("連携コードをコピーしました。","success"); }
+          catch { notify("選択した連携コードをコピーしてください。"); }
+        };
+        if (get("#sync-finish")) get("#sync-finish").onsubmit = e => {
+          e.preventDefault();
+          runSync({code:e.target.elements.code.value.trim()});
+        };
+        if (get("#sync-login")) get("#sync-login").onclick = async (e) => {
+          e.currentTarget.disabled = true;
+          try { await login(); } catch {
+            if(current()) {
+              notify("ログインの準備ができません。ブラウザの保存設定を確認してください。");
+              get("#sync-login").disabled=false;
+            }
+          }
+        };
+        if (get("#sync-now")) get("#sync-now").onclick = () => runSync();
+        if (get("#sync-stop")) get("#sync-stop").onclick = () => runSync({logout:true});
+        for (const preference of ["local","cloud"]) {
+          const btn = get("#sync-" + preference);
+          if (btn) btn.onclick = () => runSync({preference});
+        }
       } else if (page === "backup") {
         html(
           lead("バックアップと復元", back(href("data"), "データ")) +
@@ -1011,7 +1070,7 @@ export function createWorkspace(app, notify, versionCard) {
         } else {
           html(
             lead("設定", back(href("home"), "ホーム")) +
-              `<div class="action-menu">${link(href("settings", "display"), "表示", "風景・集中モード・文字サイズ", "display")}${link(href("settings", "study"), "学習の既定値", "回答方法・目標", "controls")}${link(href("settings", "offline"), "オフライン", "端末の準備状況", "database")}${link(href("backup"), "バックアップと復元", "全教科の保存・読み込み", "backup")}${link(href("settings", "about"), "アプリ情報", "バージョン・更新", "info")}</div>`,
+              `<div class="action-menu">${link(href("settings", "display"), "表示", "風景・集中モード・文字サイズ", "display")}${link(href("settings", "study"), "学習の既定値", "回答方法・目標", "controls")}${link(href("settings", "offline"), "オフライン", "端末の準備状況", "database")}${syncLink}${link(href("backup"), "バックアップと復元", "全教科の保存・読み込み", "backup")}${link(href("settings", "about"), "アプリ情報", "バージョン・更新", "info")}</div>`,
           );
         }
       }

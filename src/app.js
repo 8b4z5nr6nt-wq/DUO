@@ -1,3 +1,4 @@
+import { takeGrant, startSync } from "./account-sync.js";
 import { reducesMotion } from "./motion.js";
 import "./reading-pages.js";
 import { installMenu, closeMenu } from "./menu.js";
@@ -22,6 +23,7 @@ import "./setup.css";
 import "./choice-board.css";
 import { createWorkspace, applyDisplay } from "./workspace-ui.js";
 
+const syncGrant = takeGrant();
 const appVersion = __APP_VERSION__;
 const app = document.querySelector("#app");
 const installedDisplay = window.matchMedia("(display-mode: standalone)");
@@ -118,6 +120,7 @@ const tabGroup = {
   item: "data",
   manage: "data",
   backup: "data",
+  sync: "data",
   read: "catalog",
   transfer: "data",
   study: "setup",
@@ -419,7 +422,13 @@ async function init() {
     librarySnapshot(["library"])
       .then(({ library }) => applyDisplay(library))
       .catch(() => {});
-  render();
+  window.addEventListener("sync-applied", () => {
+    if (["#hub/home", "#hub/data", "#hub/settings", "#hub/sync"].includes(location.hash))
+      void workspace.render();
+  });
+  window.addEventListener("sync-warning", e => notify(e.detail));
+  await render();
+  startSync(syncGrant);
   document.querySelector("#app-update [data-refresh-app]").href = refreshURL();
   connection();
   if ("serviceWorker" in navigator && import.meta.env.PROD) {
