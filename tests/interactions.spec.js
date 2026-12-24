@@ -165,23 +165,19 @@ test("カードは時間切れで答えも表示し、単語タップは対応�
     [2, 0, "unknown"],
   ]);
 });
-test("検索の上部横メーターはセクションと番号の順に移動し検索で絞り込める", async ({
+test("検索の上部横メーターは番号順に移動し検索で絞り込める", async ({
   page,
 }) => {
   await seed(page, data);
   await navigate(page, "検索");
-  const slider = page.getByRole("slider", { name: "セクション・番号へ移動" });
-  await expect(slider).toHaveAttribute("max", "1");
-  await slider.fill("1");
-  await expect(page.locator(".section-stage")).toContainText("セクション 2");
-  await expect(slider).toHaveAttribute(
-    "aria-valuetext",
-    "セクション 2・例文 2",
-  );
-  await slider.fill("0");
-  await expect(page.locator(".section-stage")).toContainText("セクション 1");
+  const slider = page.getByRole("slider", {name:"教材の位置"});
+  await expect(slider).toHaveAttribute("max","2");
+  await slider.press("End");
+  await expect(page.locator(".located")).toContainText("例文002");
+  await slider.press("Home");
+  await expect(page.locator(".located")).toContainText("例文001");
   await page.getByLabel("番号・英語・日本語").fill("star");
-  await expect(slider).toHaveAttribute("max", "0");
+  await expect(slider).toBeHidden();
   await expect(page.locator(".section-stage")).toContainText("A star shines.");
 });
 test("引用符と通貨記号は入力欄に用意し、文字部分を入力して正解として記録", async ({

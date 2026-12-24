@@ -246,7 +246,7 @@ test("一覧から別解・番号・日本語を検索し、例文と関連語�
   await page.locator('#catalog-type [data-type="word"]').click();
   await expect(page.locator(".catalog-item")).toHaveCount(1);
   await page.locator("#catalog-filter").click();
-  await page.getByRole("link", { name: "英語・セクション検索" }).click();
+  await page.getByRole("link", { name: "英語・番号検索" }).click();
   await expect(page.locator("#query")).toBeVisible();
 });
 
@@ -393,7 +393,7 @@ test("ホーム画面起動ではタブを下端に置き、柿をヘッダー�
   await expect(page.locator(".ws-home h1")).toHaveText("ホーム");
 });
 
-test("読み込み中はスマホのタブを隠し、セクション選択を詳細から戻っても保つ", async ({ page }) => {
+test("読み込み中はスマホのタブを隠し、教材の位置を詳細から戻っても保つ", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/#hub/transfer");
   const tabs = page.locator("#subject-tabs");
@@ -412,17 +412,15 @@ test("読み込み中はスマホのタブを隠し、セクション選択を�
   await page.setViewportSize({ width: 393, height: 852 });
   await selectTab(page, "catalog");
   await page.locator('a[href="#hub/catalog/en"]').click();
-  const headings = page.locator(".catalog-group-title");
-  await expect(headings).toHaveText(["英語セクション 2", "英語セクション 10"]);
-  const picker = page.getByRole("slider", { name: "セクション・分類で絞り込み" });
-  await picker.press("ArrowRight");
-  await expect(headings).toHaveText(["英語セクション 2"]);
-  await picker.press("ArrowRight");
+  const picker = page.getByRole("slider", {name:"教材の位置"});
+  await expect(page.locator(".catalog-item strong")).toHaveText(["Example 2", "Example 10"]);
+  await expect(page.locator("#app")).not.toContainText("セクション");
   await page.locator("#catalog-query").fill("練習");
-  await page.locator(".catalog-item").click();
+  await picker.press("ArrowRight");
+  await expect(page.locator(".located strong")).toHaveText("Example 10");
+  await page.locator(".located .catalog-item").click();
   await page.goBack();
-  await expect(headings).toHaveText(["英語セクション 10"]);
-  await expect(picker).toHaveAttribute("aria-valuetext", "セクション 10");
+  await expect(picker).toHaveValue("2");
   await expect(page.locator("#catalog-query")).toHaveValue("練習");
 });
 
@@ -663,20 +661,60 @@ test("50件の区切りをまたいで読んだ後、その教材に戻り、全
   await expect(page.locator(".recent-item").first()).toContainText("例文51");
 });
 
-test("縦線をなぞって直接移動し、前後の区分と全範囲に切り替える", async ({ page }) => {
+test("縦線をなぞり全体を移動しても絞り込まず、位置指定で先頭と末尾を行き来できる", async ({ page }) => {
   await importFile(page, Array.from({ length: 45 }, (_, i) => ({
     kind: "sentence", section: i + 1, number: i + 1, en: "Example " + (i + 1), ja: "練習"
   })));
   await page.goto("/#hub/catalog/en");
-  const picker = page.getByRole("slider", { name: "セクション・分類で絞り込み" });
+  const picker = page.getByRole("slider", { name: "教材の位置" });
   const { x, y, width, height } = await picker.boundingBox();
   await page.mouse.move(x + 2, y + height / 2);
   await page.mouse.down();
   await page.mouse.move(x + width - 2, y + height / 2, { steps: 10 });
-  await expect(picker).toHaveAttribute("aria-valuetext", "セクション 45");
+  await expect(picker).toHaveValue("45");
   await page.mouse.up();
-  await page.getByRole("button", { name: "前の区分へ" }).click();
-  await expect(page.locator(".catalog-group-title")).toHaveText("英語セクション 44");
+  await page.getByRole("button", { name: "1件戻る" }).click();
+  await expect(page.locator(".located strong")).toHaveText("Example 44");
+  await page.getByRole("button",{name:/位置を指定/}).click();
+  await page.getByRole("spinbutton").fill("22");
+  await page.getByRole("button",{name:"移動",exact:true}).click();
+  await expect(page.locator(".located strong")).toHaveText("Example 22");
   await picker.press("Home");
   await expect(page.locator(".catalog-item")).toHaveCount(45);
+});
+
+test("ここから10件は例文から単語にまたがっても一覧の位置から始まる", async ({ page }) => {
+  await importFile(page, Array.from({ length: 60 }, (_, i) => ({
+    kind: i < 55 ? "sentence" : "word",
+    number: (i % 55) + 1,
+    en: "Example " + (i + 1),
+    ja: "例" + (i + 1),
+  })));
+  await page.goto("/#hub/catalog/en");
+  await page.locator(".scale-info button").click();
+  const field = page.locator(".position-scale dialog input");
+  await field.fill("61");
+  await expect(page.locator(".start-here")).toBeDisabled();
+  await field.fill("59");
+  await expect(page.locator(".start-here")).toHaveText("ここから2件を学習");
+  await field.fill("51");
+  await expect(page.locator(".scale-example")).toHaveText("Example 51");
+  await page.getByRole("button", { name: "ここから10件を学習" }).click();
+  await expect(page.locator("#target-count")).toHaveText("対象 10 問");
+  await page.locator("[data-format=card]").click();
+  await page.locator(".study-startbar .primary").click();
+  await expect(page.locator(".prompt")).toHaveText("Example 51");
+});
+
+test("詳細の星を押すとその場で切り替わり、再読み込み後も残る", async ({ page }) => {
+  await importFile(page, english);
+  await page.goto("/#hub/catalog/en");
+  await page.locator(".catalog-item").click();
+  const star = page.locator(".catalog-star");
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "false");
 });

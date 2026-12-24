@@ -54,7 +54,6 @@ export function applyScheduleRange(options, id) {
 export function schedulePresetId(options) {
   if (
     options.kind !== "sentence" ||
-    options.sections ||
     options.words ||
     options.selectedIds
   )

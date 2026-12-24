@@ -174,7 +174,8 @@ export function createSubjectScreens(app, esc, notify, versionCard) {
     if (screen === "catalog-range") {
       const range = history.state?.catalogRange;
       const ids = new Set(Array.isArray(range) ? range : []);
-      const selected = state.cards.filter(card => ids.has(keyOf(card)));
+      const byId = new Map(state.cards.map(card => [keyOf(card), card]));
+      const selected = [...ids].map(id => byId.get(id)).filter(Boolean);
       const from = history.state?.catalogSource === "#hub/catalog" ? "#hub/catalog" : "#hub/catalog/" + id;
       const valid = selected.length && selected.length === ids.size;
       app.innerHTML = heading + `<section class="card"><h2>一覧で選んだ範囲</h2>

@@ -1,4 +1,4 @@
-import { sectionScale } from "./section-scale.js";
+import { positionScale, followRows } from "./position-scale.js";
 import {
   level,
   levelLabel,
@@ -33,7 +33,7 @@ const star = (row) =>
 const initial = () => ({
   query: "",
   filter: "all",
-  group: "",
+  position: 0,
   type: "all",
   page: 0,
   scroll: 0,
@@ -87,7 +87,7 @@ function navigate(url, state, replace = false) {
     new HashChangeEvent("hashchange", { oldURL, newURL: location.href }),
   );
 }
-function studyRange(matches, cid) {
+function studyRange(matches, cid, fromHere = false) {
   const selection = matches
     .filter((row) => row.cid === cid)
     .map((row) => itemId(row.item));
@@ -99,6 +99,7 @@ function studyRange(matches, cid) {
     ),
     {
       catalogRange: selection,
+      fromHere,
       returnTo: "catalog",
       catalogSource: location.hash,
     },
@@ -152,7 +153,6 @@ export function createCatalog(notify) {
     const view = views.get(course);
     const rows = buildCatalog(snapshot, course);
     const byKey = new Map(rows.map((row) => [row.key, row]));
-    if (!rows.some((row) => row.groupId === view.group)) view.group = "";
     const types =
       course === "ja" || course === "history"
         ? []
@@ -184,11 +184,11 @@ export function createCatalog(notify) {
  <dialog class="catalog-options" aria-label="検索ツール"><form method="dialog"><h2>検索ツール</h2><button autofocus>閉じる</button></form>
  <p>スペースで区切ると、すべての語句を含む教材を探せます。語義や語源も検索できます。</p>
  <p><b>#25</b> で番号を指定、<b>#10-30</b> で範囲を指定できます。</p>
- <nav aria-label="教科別の検索ツール"><a href="#search">英語・セクション検索</a><a href="#subject/geography/search">地理・セクション検索</a><a href="#subject/history/search">歴史・分類検索</a></nav></dialog>
+ <nav aria-label="教科別の検索ツール"><a href="#search">英語・番号検索</a><a href="#subject/geography/search">地理・番号検索</a><a href="#subject/history/search">歴史・分類検索</a></nav></dialog>
+ <div class="position-scale" data-no-swipe></div>
  <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0">
  <div class="catalog-summary"><button id="catalog-return">‹ 教科一覧</button><span role="status"></span><button id="catalog-clear">クリア</button><button id="catalog-study" class="primary">この範囲を学習</button></div>
  <div class="catalog-layout">
- <div class="section-scale" data-no-swipe></div>
  <div class="catalog-main"><div class="catalog-actions">
  <div id="catalog-type" role="group" aria-label="教材の種類">${types.map(([id, label]) => `<button data-type="${id}">${label}</button>`).join("")}</div>
  <select id="catalog-state" aria-label="マーク・習得状況で絞り込み"></select>
@@ -204,19 +204,31 @@ export function createCatalog(notify) {
       entries = get(".catalog-entries"),
       query = get("#catalog-query"),
       pager = get(".catalog-pages"),
-      updateScale = sectionScale(get(".section-scale"), course, (id) => {
-        if (id === view.group) return;
-        view.group = id;
-        show(true);
-      }),
+      updateScale = positionScale(
+        get(".position-scale"),
+        moveTo,
+        course === "all"
+          ? null
+          : (index) =>
+              studyRange(matches.slice(index, index + 10), course, true),
+      ),
       state = get("#catalog-state"),
       study = get("#catalog-study"),
       picker = get("#catalog-courses");
     const hide = (selector, hidden) => (get(selector).hidden = hidden);
     let matches = [];
+    const pin = followRows(list, ".catalog-line", (row) => {
+      const index = Number(row.dataset.index);
+      if (view.position === index) return;
+      view.position = index;
+      entries.querySelector(".located")?.classList.remove("located");
+      row.classList.add("located");
+      syncPosition();
+    });
     function show(reset = false) {
       if (reset) {
         view.anchor = null;
+        view.position = 0;
         view.page = 0;
         view.scroll = 0;
         view.revealed.clear();
@@ -225,14 +237,13 @@ export function createCatalog(notify) {
         course === "all" &&
         !view.query.trim() &&
         view.filter === "all" &&
-        view.type === "all" &&
-        !view.group;
+        view.type === "all";
       root.classList.toggle("directory", choosing);
       hide(".catalog-summary", choosing);
       hide(".catalog-actions", true);
       pager.hidden = true;
       if (choosing) {
-        hide(".section-scale", true);
+        hide(".position-scale", true);
         entries.innerHTML = directory(rows, recent, esc, byKey);
         context = null;
         list.scrollTop = view.scroll;
@@ -241,17 +252,19 @@ export function createCatalog(notify) {
       const result = findRows(rows, view);
       matches = result.matches;
       const pages = Math.max(1, Math.ceil(matches.length / pageSize));
+      if (view.anchor) {
+        const current = matches.findIndex((row) => row.key === view.anchor);
+        if (current >= 0) {
+          view.position = current;
+          view.page = Math.floor(current / pageSize);
+        }
+      }
       view.page = Math.min(view.page, pages - 1);
       context = { source: location.hash, view, matches };
       hide("#catalog-return", course !== "all");
       hide(
         "#catalog-clear",
-        !(
-          view.query ||
-          view.filter !== "all" ||
-          view.group ||
-          view.type !== "all"
-        ),
+        !(view.query || view.filter !== "all" || view.type !== "all"),
       );
       hide(".catalog-actions", !rows.length);
       hide("#catalog-type", !types.length);
@@ -275,26 +288,8 @@ export function createCatalog(notify) {
       study.textContent = study.disabled
         ? "1万件以下に絞り込み"
         : "この範囲を学習";
-      const options = [
-        {
-          id: "",
-          label: "全範囲",
-          count: result.total,
-          done: result.groups.reduce((sum, g) => sum + g.done, 0),
-        },
-        ...result.groups,
-      ];
-      if (view.group && !options.some((g) => g.id === view.group)) {
-        const row = rows.find((row) => row.groupId === view.group);
-        options.push({
-          id: view.group,
-          label: row.group,
-          cid: row.cid,
-          count: 0,
-          done: 0,
-        });
-      }
-      updateScale(options, view.group);
+      view.position = Math.min(view.position, Math.max(0, matches.length - 1));
+      syncPosition();
       const pageRows = matches.slice(
         view.page * pageSize,
         (view.page + 1) * pageSize,
@@ -311,9 +306,9 @@ export function createCatalog(notify) {
             const title = readingTitle(cid, item).replace(/\d+$/, "");
             return (
               heading +
-              `<div class="catalog-line">
+              `<div class="catalog-line" data-index="${view.page * pageSize + i}">
     <a class="catalog-item" href="${itemURL(cid, item)}" data-row="${key}">
-     <div class="row-meta"><small>${title} ${String(item.number).padStart(3, "0")}</small><span data-grade="${level(stats)}">${levelLabel(stats)}</span></div>
+     <div class="row-meta"><small>${title} ${String(item.number).padStart(3, "0")}</small><span data-grade="${level(stats)}">${levelLabel(stats)}</span>${stats?.total ? `<small class="row-accuracy">正解 ${stats.correct}/${stats.total}</small>` : ""}</div>
      <strong>${esc(question(item))}</strong><p id="solution-${i}" ${open ? "" : "hidden"}>${esc(answer(item))}</p>
     </a>${star(row)}
     ${view.conceal ? `<button class="reveal-one" data-key="${key}" aria-controls="solution-${i}" aria-expanded="${open}">${open ? "答えを隠す" : "答えを見る"}</button>` : ""}
@@ -334,13 +329,47 @@ export function createCatalog(notify) {
       pager.firstElementChild.disabled = view.page === 0;
       pager.lastElementChild.disabled = view.page === pages - 1;
       list.scrollTop = view.scroll;
+      pin();
+      entries
+        .querySelector(`[data-index="${view.position}"]`)
+        ?.classList.add("located");
     }
     function reset(filter = "all") {
       Object.assign(view, initial(), { filter, conceal: view.conceal });
       query.value = "";
       show(true);
     }
+    function syncPosition() {
+      updateScale(
+        matches.length,
+        view.position,
+        (i) => {
+          const { cid, item } = matches[i];
+          return (
+            (course === "all" ? courses[cid].name + " · " : "") +
+            readingTitle(cid, item)
+          );
+        },
+        (i) => question(matches[i].item),
+      );
+    }
+    function moveTo(index) {
+      view.position = index;
+      const page = Math.floor(index / pageSize);
+      if (page !== view.page) {
+        view.page = page;
+        view.scroll = 0;
+        show();
+      } else syncPosition();
+      entries.querySelector(".located")?.classList.remove("located");
+      const target = entries.querySelector(`[data-index="${index}"]`);
+      target.classList.add("located");
+      if (!index) list.scrollTop = 0;
+      else target.scrollIntoView({ block: "center", behavior: "instant" });
+      pin();
+    }
     function jump(page) {
+      view.position = page * pageSize;
       view.page = page;
       view.scroll = 0;
       view.revealed.clear();
@@ -390,6 +419,13 @@ export function createCatalog(notify) {
       if (b) jump(view.page + Number(b.dataset.page));
     };
     entries.onclick = (e) => {
+      const line = e.target.closest("[data-index]");
+      if (line) {
+        entries.querySelector(".located")?.classList.remove("located");
+        line.classList.add("located");
+        view.position = Number(line.dataset.index);
+        syncPosition();
+      }
       const b = e.target.closest("button");
       if (!b) return;
       if (b.hasAttribute("data-reset") || b.dataset.shortcut)
@@ -449,6 +485,7 @@ export function createCatalog(notify) {
       if (target)
         target.scrollIntoView({ block: "center", behavior: "instant" });
       view.anchor = null;
+      pin();
     }
   }
   function detail(app, snapshot, cid, item) {
@@ -460,7 +497,7 @@ export function createCatalog(notify) {
     bindStars(
       root,
       snapshot,
-      new Map([[key, { cid, item }]]),
+      new Map([[key, { cid, item, key }]]),
       notify,
       (row, b) => {
         b.setAttribute("aria-pressed", row.item.favorite);
@@ -471,6 +508,9 @@ export function createCatalog(notify) {
     const { matches, view } = context;
     const index = matches.findIndex((row) => row.key === key);
     if (index < 0) return;
+    view.anchor = key;
+    view.position = index;
+    view.page = Math.floor(index / pageSize);
     root
       .querySelector(".ws-heading")
       .insertAdjacentHTML(
@@ -484,6 +524,7 @@ export function createCatalog(notify) {
       const position = index + (b === nav.firstElementChild ? -1 : 1);
       const next = matches[position];
       if (!next) return;
+      view.position = position;
       view.page = Math.floor(position / pageSize);
       view.anchor = next.key;
       navigate(
@@ -547,7 +588,7 @@ export function readingDetail(cid, id, state, esc) {
     ? `<a class="origin-source" target="_blank" rel="noopener noreferrer" href="https://en.wiktionary.org/wiki/${encodeURIComponent(item.etymologyKey)}#English">Wiktionary · ${esc(item.etymologyKey)} ↗</a>`
     : "";
   return (
-    `<div class="catalog-focus"><div class="read-tools"><small>${courses[cid].name}${item.section ? " · § " + item.section : ""}</small><button id="read-toggle"></button></div><h2>${esc(question(item))}</h2><p data-solution>${esc(answer(item))}</p></div>` +
+    `<div class="catalog-focus"><div class="read-tools"><small>${courses[cid].name}</small><button id="read-toggle"></button></div><h2>${esc(question(item))}</h2><p data-solution>${esc(answer(item))}</p></div>` +
     masteryDetail(masteryIndex(state).get(id)) +
     section(
       "語義",

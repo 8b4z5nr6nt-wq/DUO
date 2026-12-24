@@ -763,7 +763,7 @@ export function createWorkspace(app, notify, versionCard) {
         }
         html(
           lead(fresh ? "1問追加" : "教材の編集", back(href("data"), "データ")) +
-            `<form id="edit-item" class="ws-form"><label>教科<select id="edit-course" ${fresh ? "" : "disabled"}>${opts(subjectOptions, cid)}</select></label><div class="ws-fields"><label>教材<select name="kind" ${fresh ? "" : "disabled"}>${opts(kindsFor(cid), item?.kind || item?.deck)}</select></label><label>番号<input type="number" name="number" min="1" required value="${item?.number || ""}" ${fresh ? "" : "readonly"}></label></div>${st.items ? `<label>セクション<input type="number" name="section" required min="1" value="${item?.section || 1}"></label>` : ""}<label>問題<textarea required name="question">${esc(item ? question(item) : "")}</textarea></label><label>答え<textarea required name="answer">${esc(item ? answer(item) : "")}</textarea></label><button class="primary">保存</button>${fresh ? "" : '<button id="delete-item" type="button" class="ws-danger">この問題を削除</button>'}</form>` +
+            `<form id="edit-item" class="ws-form"><label>教科<select id="edit-course" ${fresh ? "" : "disabled"}>${opts(subjectOptions, cid)}</select></label><div class="ws-fields"><label>教材<select name="kind" ${fresh ? "" : "disabled"}>${opts(kindsFor(cid), item?.kind || item?.deck)}</select></label><label>番号<input type="number" name="number" min="1" required value="${item?.number || ""}" ${fresh ? "" : "readonly"}></label></div><label>問題<textarea required name="question">${esc(item ? question(item) : "")}</textarea></label><label>答え<textarea required name="answer">${esc(item ? answer(item) : "")}</textarea></label><button class="primary">保存</button>${fresh ? "" : '<button id="delete-item" type="button" class="ws-danger">この問題を削除</button>'}</form>` +
             (item && st.items
               ? link(
                   routeFor(cid, "detail/" + item.kind + "/" + item.number),
@@ -801,7 +801,7 @@ export function createWorkspace(app, notify, versionCard) {
                 ...item,
                 kind,
                 number,
-                section: Number(v.section.value),
+                section: item?.section ?? 1,
                 en: q,
                 ja: a,
               };

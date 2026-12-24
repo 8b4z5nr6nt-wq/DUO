@@ -13,6 +13,11 @@ export const filters = [
   ["all", "すべて", () => true],
   ["favorite", "お気に入り", (row) => row.item.favorite],
   ["weak", "苦手", (row) => row.latest === 0 || row.latest === 1],
+  [
+    "low",
+    "正答率50%未満",
+    ({ stats }) => stats?.total > 0 && stats.correct * 2 < stats.total,
+  ],
   ["new", "未学習", (row) => !row.stats],
   ["zero", "正解なし", (row) => row.stats && !row.stats.correct],
   ...Array.from({ length: maxLevel }, (_, i) => [
@@ -32,7 +37,8 @@ const collator = new Intl.Collator("ja", { numeric: true });
 function groupName(cid, item) {
   if (cid === "history") return historyCategories[cardCategory(item)];
   if (cid === "ja") return subjects.ja.decks[item.deck];
-  return item.section ? "セクション " + item.section : "セクション未指定";
+  if (cid === "en") return item.kind === "sentence" ? "例文" : "単語";
+  return item.kind === "sentence" ? "問題" : "用語";
 }
 export const rowKey = (cid, item) => cid + "/" + itemId(item);
 export function buildCatalog(snapshot, course = "all") {
@@ -43,23 +49,7 @@ export function buildCatalog(snapshot, course = "all") {
     const index = masteryIndex(state);
     const batch = courseItems(state).map((item) => {
       const group = groupName(cid, item);
-      const terms = [
-        subject.name,
-        group,
-        item.number,
-        question(item),
-        answer(item),
-        item.related,
-        item.aliasesEn,
-        item.aliasesJa,
-        item.duoMeanings,
-        item.otherMeanings,
-        item.etymology,
-        item.sentenceForm,
-        item.sentenceTranslation,
-        item.partOfSpeech,
-        ...(item.relatedWords || []).flatMap((w) => [w.en, w.ja]),
-      ];
+      const terms = searchText(item, [subject.name, group]);
       return {
         cid,
         item,
@@ -69,66 +59,78 @@ export function buildCatalog(snapshot, course = "all") {
         type: item.kind || (item.deck === "general" ? "sentence" : "word"),
         latest: rating(state, item),
         stats: index.get(itemId(item)),
-        terms: normalize(terms.flat().filter(Boolean).join(" ")),
+        terms,
       };
     });
     batch.sort(
       (a, b) =>
-        collator.compare(a.group, b.group) ||
         a.type.localeCompare(b.type) ||
+        collator.compare(a.group, b.group) ||
         a.item.number - b.item.number,
     );
     rows.push(...batch);
   }
   return rows;
 }
-// Prefix an ID with # to distinguish exact item numbers from text in an answer.
+function searchText(item, prefix = []) {
+  return normalize(
+    [
+      ...prefix,
+      item.number,
+      question(item),
+      answer(item),
+      item.related,
+      item.aliasesEn,
+      item.aliasesJa,
+      item.duoMeanings,
+      item.otherMeanings,
+      item.etymology,
+      item.notes,
+      item.synonyms,
+      item.sentenceForm,
+      item.sentenceTranslation,
+      item.partOfSpeech,
+      ...(item.relatedWords || []).flatMap((w) => [w.en, w.ja]),
+    ]
+      .flat()
+      .filter(Boolean)
+      .join(" "),
+  );
+}
+
 function matcher(query) {
-  const terms = normalize(query)
+  const tests = normalize(query)
     .split(" ")
     .map((token) => {
       const range = /^#(\d+)(?:[-〜~–](\d+))?$/.exec(token);
-      if (!range) return (row) => row.terms.includes(token);
-      const [, from, to = from] = range;
-      return (row) =>
-        row.item.number >= Number(from) && row.item.number <= Number(to);
+      if (range) {
+        const [, first, last = first] = range;
+        return (row) =>
+          row.item.number >= Number(first) && row.item.number <= Number(last);
+      }
+      const term = token.replace(/^0+(?=\d+$)/, "");
+      return (row) => row.terms.includes(term);
     });
-  return (row) => terms.every((test) => test(row));
+  return (row) => tests.every((test) => test(row));
+}
+
+export function itemMatcher(query) {
+  const test = matcher(query);
+  return (item) => !query || test({ item, terms: searchText(item) });
 }
 export function findRows(rows, view) {
   const test = matcher(view.query);
   const eligible = rows.filter(
     (row) => (view.type === "all" || row.type === view.type) && test(row),
   );
-  const groups = new Map();
   const accept = filters.find(([id]) => id === view.filter)[2];
-  const scope = [];
-  const matches = [];
-  let total = 0;
-  for (const row of eligible) {
-    const id = row.groupId;
-    if (!groups.has(id))
-      groups.set(id, { id, label: row.group, cid: row.cid, count: 0, done: 0 });
-    const included = accept(row);
-    if (included) {
-      total++;
-      const group = groups.get(id);
-      group.count++;
-      if (level(row.stats) === maxLevel) group.done++;
-    }
-    if (!view.group || view.group === id) {
-      scope.push(row);
-      if (included) matches.push(row);
-    }
-  }
+  const matches = eligible.filter(accept);
   return {
     matches,
-    total,
-    groups: [...groups.values()],
     counts: filters.map(([id, label, test]) => [
       id,
       label,
-      scope.filter(test).length,
+      eligible.filter(test).length,
     ]),
   };
 }

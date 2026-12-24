@@ -65,7 +65,6 @@ function profile(item, field) {
     katakana: /^[ァ-ヴー・]+$/.test(gloss),
     kanji: new Set(item.ja?.match(/\p{Script=Han}/gu)),
     pairs: bigrams(text),
-    section: item.section,
     sentenceNumber: item.sentenceNumber,
   };
 }
@@ -75,8 +74,7 @@ export function choiceRanker(item, field) {
   const a = profile(item, field);
   return (candidate) => {
     const b = profile(candidate, field);
-    const sameTopic = a.section != null && a.section === b.section;
-    let score = sameTopic ? 12 : 0;
+    let score = 0;
     score += 20 * ratio(a.length, b.length);
     score += 24 * overlap(a.kanji, b.kanji);
     score += (field === "en" ? 42 : 18) * overlap(a.pairs, b.pairs);

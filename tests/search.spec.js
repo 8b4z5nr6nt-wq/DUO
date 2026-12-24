@@ -10,26 +10,10 @@ async function demo(page) {
 
 const stage = (page) => page.locator(".section-stage");
 const toggle = (page) => page.locator("#browse-mode");
-const sectionTab = (page, number) =>
-  page.locator(".section-tabs").getByRole("button", {
-    name: `セクション ${number}`,
-    exact: true,
-  });
-
-async function expectSection(page, number, itemNumbers) {
-  await expect(
-    stage(page).getByRole("heading", {
-      name: `セクション ${number}`,
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(sectionTab(page, number)).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await expect(stage(page).locator(".item-number")).toHaveText(itemNumbers);
+const meter = (page) => page.getByRole("slider", { name: "教材の位置" });
+async function expectItems(page, items) {
+  await expect(stage(page).locator(".item-number")).toHaveText(items);
 }
-
 async function importSparseFictionalItems(page) {
   // 架空データだけで、未登録番号・未登録セクションを飛ばす動作を確認する。
   const items = [
@@ -150,36 +134,28 @@ async function touchTap(cdp, target) {
   });
 }
 
-test("例文・単語モードを切り替え、1 セクションだけに番号・訳・品詞を縦表示する", async ({
+test("例文・単語をそれぞれ全件番号順に表示し、訳や品詞を保つ", async ({
   page,
 }) => {
   await demo(page);
   await expect(toggle(page)).toHaveText("例文 ⇄");
-  await expect(page.locator(".browse-tools button")).toHaveCount(1);
-  await expectSection(page, 1, ["例文001"]);
-  await expect(stage(page).locator(".library-count")).toHaveText("1 / 1 件");
-  await expect(stage(page).locator(".item-en")).toHaveText(
+  await expectItems(page, ["例文001", "例文002"]);
+  await expect(stage(page).locator(".item-en").first()).toHaveText(
     "My robot grows blue tomatoes.",
   );
-  await expect(stage(page).locator(".item-ja")).toHaveText(
+  await expect(stage(page).locator(".item-ja").first()).toHaveText(
     "私のロボットは青いトマトを育てます。",
   );
   await expect(page.locator(".search-summary")).toHaveText("2 件");
-  await expect(page.locator(".section-tabs button")).toHaveCount(2);
-  await expect(page.locator(".section-position")).toHaveText("1 / 2");
-  await expect(page.locator("#section-previous")).toBeDisabled();
-  await page.locator("#section-next").click();
-  await expectSection(page, 2, ["例文002"]);
-  await expect(page.locator("#section-next")).toBeDisabled();
-
+  await expect(page.locator(".section-tabs")).toHaveCount(0);
   await toggle(page).click();
   await expect(toggle(page)).toHaveText("単語 ⇄");
-  await expectSection(page, 2, ["単語002"]);
-  await sectionTab(page, 1).click();
-  await expectSection(page, 1, ["単語001"]);
-  await expect(stage(page).locator(".item-en")).toHaveText("moon garden");
-  await expect(stage(page).locator(".item-ja")).toHaveText("月の庭");
-  await expect(stage(page).locator(".item-meta")).toContainText(
+  await expectItems(page, ["単語001", "単語002"]);
+  await expect(stage(page).locator(".item-en").first()).toHaveText(
+    "moon garden",
+  );
+  await expect(stage(page).locator(".item-ja").first()).toHaveText("月の庭");
+  await expect(stage(page).locator(".item-meta").first()).toContainText(
     "名詞（架空の表現）",
   );
   expect(
@@ -189,25 +165,25 @@ test("例文・単語モードを切り替え、1 セクションだけに番号
   ).toBe(true);
 });
 
-test("選択モード内の全セクションを英語・日本語・別解・番号で検索する", async ({
+test("選択モード内の全教材を英語・日本語・別解・番号で検索する", async ({
   page,
 }) => {
   await demo(page);
   const query = page.getByLabel("番号・英語・日本語");
   await query.fill("DRAGON");
-  await expectSection(page, 2, ["例文002"]);
+  await expectItems(page, ["例文002"]);
   await expect(page.locator(".search-summary")).toHaveText("1 / 2 件");
   await query.fill("ロボット");
-  await expectSection(page, 1, ["例文001"]);
+  await expectItems(page, ["例文001"]);
   await query.fill("001");
-  await expectSection(page, 1, ["例文001"]);
+  await expectItems(page, ["例文001"]);
 
   await toggle(page).click();
-  await expectSection(page, 1, ["単語001"]);
+  await expectItems(page, ["単語001"]);
   await query.fill("月面の庭");
-  await expectSection(page, 1, ["単語001"]);
+  await expectItems(page, ["単語001"]);
   await query.fill("sparkle");
-  await expectSection(page, 2, ["単語002"]);
+  await expectItems(page, ["単語002"]);
   await query.fill("fictional-no-match");
   await expect(stage(page).locator("a.list-item")).toHaveCount(0);
   await expect(
@@ -217,54 +193,32 @@ test("選択モード内の全セクションを英語・日本語・別解・�
   ).toBeVisible();
   await expect(page.locator(".search-summary")).toHaveText("0 / 2 件");
   await query.fill("");
-  await expect(stage(page).locator("a.list-item")).toHaveCount(1);
+  await expect(stage(page).locator("a.list-item")).toHaveCount(2);
 });
 
-test("未登録データ・未登録セクションは空表示にし、登録済みセクションを直接開く", async ({
-  page,
-}) => {
+test("未登録の場合は空表示、旧リンクは全体検索に移動する", async ({ page }) => {
   await page.goto("/#search");
-  await expect(
-    stage(page).getByText("例文はまだ登録されていません。", { exact: true }),
-  ).toBeVisible();
-  await expect(page.locator(".section-position")).toHaveText("0 / 0");
-  await expect(page.locator("#section-previous")).toBeDisabled();
-  await expect(page.locator("#section-next")).toBeDisabled();
+  await expect(stage(page)).toContainText("例文はまだ登録されていません。");
+  await expect(meter(page)).toBeHidden();
   await toggle(page).click();
-  await expect(
-    stage(page).getByText("単語・熟語はまだ登録されていません。", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(stage(page)).toContainText(
+    "単語・熟語はまだ登録されていません。",
+  );
   await demo(page);
-  await expect(toggle(page)).toHaveText("単語 ⇄");
-  await toggle(page).click();
-  await page.goto("/#section/2");
-  await expectSection(page, 2, ["例文002"]);
   await page.goto("/#section/999");
-  await expect(stage(page)).toHaveCount(0);
-  await expect(
-    page.getByText("このセクションはまだ登録されていません。", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "一覧へ", exact: true }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/#search$/);
+  await expect(stage(page).locator(".list-item")).toHaveCount(2);
 });
 
-test("登録番号の隙間を飛ばしてセクションを選び、各セクション内は縦に並べる", async ({
+test("登録番号の隙間を飛ばして移動し、全角の番号範囲で絞り込む", async ({
   page,
 }) => {
   await importSparseFictionalItems(page);
-  await expect(page.locator(".section-tabs button")).toHaveCount(3);
-  expect(
-    await page
-      .locator(".section-tabs button")
-      .evaluateAll((buttons) =>
-        buttons.map((button) => button.getAttribute("aria-label")),
-      ),
-  ).toEqual(["セクション 1", "セクション 5", "セクション 9"]);
-  await page.locator("#section-next").click();
-  await expectSection(page, 5, ["例文007", "例文008"]);
+  await expectItems(page, ["例文001", "例文007", "例文008", "例文040"]);
+  await meter(page).press("End");
+  await expect(page.locator(".located")).toContainText("例文040");
+  await page.locator("#query").fill("＃７～８");
+  await expectItems(page, ["例文007", "例文008"]);
   // 同じフレーム内で取得し、画面全体のフェード移動中も行間だけを比較する。
   const [first, second] = await stage(page)
     .locator("a.list-item")
@@ -276,16 +230,13 @@ test("登録番号の隙間を飛ばしてセクションを選び、各セク�
     );
   expect(Math.abs(first.x - second.x)).toBeLessThan(2);
   expect(second.y).toBeGreaterThanOrEqual(first.y + first.height - 1);
-  await page.locator("#section-next").click();
-  await expectSection(page, 9, ["例文040"]);
-  await expect(page.locator("#section-next")).toBeDisabled();
 });
 
 test("詳細の前後移動は登録済みの同じ種類だけにし、マークと一覧の検索条件を保持する", async ({
   page,
 }) => {
   await importSparseFictionalItems(page);
-  await stage(page).locator("a.list-item").click();
+  await stage(page).locator("a.list-item").first().click();
   await expect(
     page.getByRole("heading", { name: "例文 1", exact: true }),
   ).toBeVisible();
@@ -314,11 +265,11 @@ test("詳細の前後移動は登録済みの同じ種類だけにし、マー�
     page.getByRole("heading", { name: "例文 8", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "一覧へ", exact: true }).click();
-  await expectSection(page, 5, ["例文007", "例文008"]);
+  await expect(page.locator(".located")).toContainText("例文008");
   await toggle(page).click();
   await page.getByLabel("番号・英語・日本語").fill("001");
-  await expectSection(page, 1, ["単語001"]);
-  await stage(page).locator("a.list-item").click();
+  await expectItems(page, ["単語001"]);
+  await stage(page).locator("a.list-item").first().click();
   await page.getByRole("button", { name: "☆ お気に入り", exact: true }).click();
   await expect(page.locator("#review")).toHaveCount(0);
   await expect(
@@ -327,15 +278,21 @@ test("詳細の前後移動は登録済みの同じ種類だけにし、マー�
   await page.getByRole("link", { name: "一覧へ", exact: true }).click();
   await expect(toggle(page)).toHaveText("単語 ⇄");
   await expect(page.getByLabel("番号・英語・日本語")).toHaveValue("001");
-  await expectSection(page, 1, ["単語001"]);
-  await expect(stage(page).locator(".item-meta")).toContainText("お気に入り");
-  await expect(stage(page).locator(".item-meta")).not.toContainText("要復習");
+  await expectItems(page, ["単語001"]);
+  await expect(stage(page).locator(".item-meta").first()).toContainText(
+    "お気に入り",
+  );
+  await expect(stage(page).locator(".item-meta").first()).not.toContainText(
+    "要復習",
+  );
   await page.reload();
   await toggle(page).click();
-  await expect(stage(page).locator(".item-meta")).toContainText("お気に入り");
+  await expect(stage(page).locator(".item-meta").first()).toContainText(
+    "お気に入り",
+  );
 });
 
-test("実際のタッチでセクションと詳細を左右移動し、縦操作や通常タップを妨げない", async ({
+test("実際のタッチで教材と詳細を左右移動し、縦操作や通常タップを妨げない", async ({
   page,
   context,
   browserName,
@@ -343,16 +300,31 @@ test("実際のタッチでセクションと詳細を左右移動し、縦操�
   test.skip(browserName !== "chromium", "CDP で実際のタッチイベントを送る検証");
   await demo(page);
   const cdp = await touchSession(page, context);
-  await touchStroke(page, cdp, stage(page).locator("a.list-item"), "left");
-  await expectSection(page, 2, ["例文002"]);
+  await touchStroke(
+    page,
+    cdp,
+    stage(page).locator("a.list-item.located"),
+    "left",
+  );
+  await expect(meter(page)).toHaveValue("2");
   await expect(page).toHaveURL(/#search$/);
-  await touchStroke(page, cdp, stage(page).locator("a.list-item"), "up");
-  await expectSection(page, 2, ["例文002"]);
-  await touchStroke(page, cdp, stage(page).locator("a.list-item"), "right");
-  await expectSection(page, 1, ["例文001"]);
+  await touchStroke(
+    page,
+    cdp,
+    stage(page).locator("a.list-item.located"),
+    "up",
+  );
+  await expect(meter(page)).toHaveValue("2");
+  await touchStroke(
+    page,
+    cdp,
+    stage(page).locator("a.list-item.located"),
+    "right",
+  );
+  await expect(meter(page)).toHaveValue("1");
   await expect(page).toHaveURL(/#search$/);
   // スワイプ直後でも次の意図したタップは問題の詳細を開く。
-  await touchTap(cdp, stage(page).locator("a.list-item"));
+  await touchTap(cdp, stage(page).locator("a.list-item.located"));
   await expect(
     page.getByRole("heading", { name: "例文 1", exact: true }),
   ).toBeVisible();
@@ -377,26 +349,26 @@ test("矢印キー・横ホイールでも移動でき、入力中と縦ホイ�
   await demo(page);
   await page.getByLabel("番号・英語・日本語").focus();
   await page.keyboard.press("ArrowRight");
-  await expectSection(page, 1, ["例文001"]);
+  await expect(meter(page)).toHaveValue("1");
   await page.getByLabel("番号・英語・日本語").evaluate((input) => input.blur());
   await page.keyboard.press("ArrowRight");
-  await expectSection(page, 2, ["例文002"]);
+  await expect(meter(page)).toHaveValue("2");
   await page.keyboard.press("ArrowLeft");
-  await expectSection(page, 1, ["例文001"]);
-  await sectionTab(page, 1).focus();
+  await expect(meter(page)).toHaveValue("1");
+  await meter(page).focus();
   await page.keyboard.press("ArrowRight");
-  await expectSection(page, 2, ["例文002"]);
-  await expect(sectionTab(page, 2)).toBeFocused();
+  await expect(meter(page)).toHaveValue("2");
+  await expect(meter(page)).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expectSection(page, 1, ["例文001"]);
-  await expect(sectionTab(page, 1)).toBeFocused();
-  await stage(page).locator("a.list-item").hover();
+  await expect(meter(page)).toHaveValue("1");
+  await expect(meter(page)).toBeFocused();
+  await stage(page).locator("a.list-item.located").hover();
   await page.mouse.wheel(0, 70);
-  await expectSection(page, 1, ["例文001"]);
-  await stage(page).locator("a.list-item").hover();
+  await expect(meter(page)).toHaveValue("1");
+  await stage(page).locator("a.list-item.located").hover();
   // モバイルエミュレーションでは wheel 値が端末の画素密度で割られる。
   await page.mouse.wheel(360, 0);
-  await expectSection(page, 2, ["例文002"]);
+  await expect(meter(page)).toHaveValue("2");
 });
 
 test("画面のフェード表示は動きを減らす設定に従う", async ({ page }) => {
@@ -411,10 +383,18 @@ test("画面のフェード表示は動きを減らす設定に従う", async ({
   });
   await demo(page);
   await navigate(page, "ホーム");
-  await expect.poll(() => page.evaluate(() => window.routeFades.at(-1)?.hash)).toBe("#home");
-  expect(await page.evaluate(() => window.routeFades.some(f => f.hash === "#home" && f.delay > 0))).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => window.routeFades.at(-1)?.hash))
+    .toBe("#home");
+  expect(
+    await page.evaluate(() =>
+      window.routeFades.some((f) => f.hash === "#home" && f.delay > 0),
+    ),
+  ).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await navigate(page, "検索");
   await expect(page.locator("#browse-mode")).toBeVisible();
-  expect(await page.evaluate(() => window.routeFades.at(-1)?.hash)).toBe("#home");
+  expect(await page.evaluate(() => window.routeFades.at(-1)?.hash)).toBe(
+    "#home",
+  );
 });

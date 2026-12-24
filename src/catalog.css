@@ -682,8 +682,7 @@
     min-height: 36px;
   }
   .catalog-summary,
-  .catalog-actions,
-  .section-scale {
+  .catalog-actions {
     margin-bottom: 6px;
   }
 }
@@ -731,9 +730,10 @@
   }
 }
 
-.section-scale {
-  padding: 8px 4px 3px;
-  margin-bottom: 12px;
+.position-scale {
+  flex: none;
+  padding: 4px;
+  margin: 0 2px;
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -748,11 +748,22 @@
   justify-content: space-between;
   gap: 8px;
 }
+.scale-info strong {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
 .scale-info {
   padding: 0 10px;
   font-size: 0.92rem;
 }
-.scale-info span {
+#app .scale-info button {
+  min-height: 32px;
+  border: none;
+  background: var(--active);
+  padding: 3px 10px;
+  border-radius: 10px;
   font-size: 0.8rem;
   color: var(--muted);
   white-space: nowrap;
@@ -775,7 +786,7 @@
   height: 46px;
   min-width: 0;
 }
-.scale-track:focus-within {
+#app .scale-track:has(:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 5px;
@@ -833,4 +844,264 @@
   height: 30px;
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--paper);
+}
+
+#app .position-scale[hidden] {
+  display: none;
+}
+#app .position-scale form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.position-scale form label {
+  grid-column: 1/-1;
+}
+#app .position-scale form {
+  margin: 0;
+}
+.scale-example {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  grid-column: 1/-1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  color: var(--muted);
+}
+.scale-example:empty {
+  display: none;
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .scale-info {
+    flex: 0 0 min(44%, 220px);
+    min-width: 0;
+  }
+  .scale-info strong {
+    max-width: 8em;
+  }
+}
+.catalog-line.located {
+  background: var(--active);
+  box-shadow: inset 4px 0 var(--accent);
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  .position-scale {
+    display: flex;
+    align-items: center;
+  }
+  .scale-controls {
+    flex: 1;
+  }
+}
+#app > .position-scale {
+  grid-area: meter;
+  --paper: var(--surface);
+  min-width: 0;
+}
+#app .list-item.located {
+  box-shadow: inset 4px 0 var(--accent);
+  background: var(--active);
+}
+.browse-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 12px;
+}
+#app .position-scale .scale-controls button {
+  background: transparent;
+}
+@media (max-width: 739px), (max-height: 650px) {
+  #app:has(> .position-scale):not(:has(.range-toolbar)) {
+    grid-template-areas: "tools tools" "meter meter" "results results";
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  #app:has(> .position-scale) > .search-summary {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+}
+@media (max-height: 660px) {
+  #app .position-scale {
+    padding: 1px 4px;
+  }
+  .scale-info {
+    font-size: 0.82rem;
+  }
+  .scale-track {
+    height: 36px;
+  }
+  .scale-marks b {
+    top: 23px;
+    font-size: 10px;
+  }
+  .scale-marks b::before {
+    top: -11px;
+    height: 12px;
+  }
+  .scale-marks b.major::before {
+    height: 17px;
+  }
+  .scale-track i {
+    top: 12px;
+    height: 22px;
+  }
+  #app .scale-controls button {
+    height: 36px;
+    min-height: 36px;
+    width: 32px;
+  }
+}
+@media (max-height: 500px) and (min-width: 600px) {
+  #app .ws-catalog {
+    gap: 3px;
+    padding: 0;
+  }
+  #app .ws-catalog .catalog-heading {
+    min-height: 40px;
+  }
+  #app:has(> .position-scale) > .position-scale {
+    display: flex;
+  }
+}
+#app .section-browser .library-items {
+  background: var(--glass);
+  border-radius: 14px;
+}
+#app .library-items .list-item {
+  padding: 12px 10px;
+}
+#app .range-toolbar.card {
+  gap: 6px;
+  flex-wrap: nowrap;
+  padding: 4px;
+}
+#app :is(.range-toolbar, .range-bulk) button {
+  min-height: 40px;
+  padding: 5px 8px;
+  font-size: 0.82rem;
+}
+#app #selection-count {
+  background: var(--active);
+  color: var(--ink);
+}
+#app #selection-count[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--primary-ink);
+}
+#app #selection-count:not(:disabled)::after {
+  content: " ›";
+}
+#app .range-bulk {
+  padding: 2px;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+#clear-selection {
+  margin-left: auto;
+}
+#app .section-browser .range-item.selected {
+  background: var(--active);
+}
+#app .section-browser .range-item.located {
+  background: transparent;
+}
+#app .section-browser .range-item.located.selected {
+  background: var(--active);
+}
+#app:has(.range-toolbar) > .section-browser {
+  padding: 0;
+  min-height: 120px;
+}
+@media (max-height: 700px), (max-width: 600px) {
+  body:has(.range-toolbar) > header {
+    display: none;
+  }
+  #app:has(.range-toolbar) > h1 {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #app:has(.range-toolbar) {
+    padding-top: max(5px, env(safe-area-inset-top));
+  }
+}
+@media (max-width: 359px) {
+  #app :is(.range-toolbar, .range-bulk) button {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  #app .range-toolbar .row {
+    flex-wrap: nowrap;
+  }
+}
+
+@media (max-height: 660px) {
+  #app .ws-catalog {
+    gap: 3px;
+    padding-top: 0;
+  }
+  .ws-catalog .position-scale {
+    margin-bottom: 0;
+  }
+}
+@media (min-width: 740px) and (max-height: 500px) {
+  #app .ws-catalog:has(.position-scale:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 4px 8px;
+  }
+  #app .ws-catalog .catalog-heading {
+    gap: 6px;
+  }
+  #app .ws-catalog .catalog-heading h1 {
+    min-width: 0;
+    font-size: 18px;
+  }
+  #app .ws-catalog .catalog-query svg {
+    display: none;
+  }
+  .ws-catalog .catalog-list {
+    grid-column: 1/-1;
+  }
+  .ws-catalog .scale-info {
+    flex-basis: min(48%, 202px);
+    font-size: 12px;
+    gap: 4px;
+    padding: 0 0 0 5px;
+  }
+  #app .ws-catalog .scale-info button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .ws-catalog .scale-controls {
+    min-width: 0;
+  }
+}
+#app .position-scale form :is(output, .start-here) {
+  grid-column: 1/-1;
+  text-align: center;
+  color: var(--ink);
+}
+#app .position-scale form output {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+#app .position-scale form .start-here {
+  background: var(--active);
+}
+.row-meta {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.row-accuracy {
+  font-variant-numeric: tabular-nums;
 }

@@ -128,9 +128,12 @@ export function activeSelection({ selectedIds, kind }) {
   return matching.length ? matching : null;
 }
 export function selectItems(state, options) {
-  const sections = parseRange(options.sections || "");
   const explicit = selectionSet(options.selectedIds);
   const selected = activeSelection(options) == null ? null : explicit;
+  // Printed word numbers restart at 1 after the last sentence in the catalog.
+  const rank = selected && options.catalogOrder
+    ? new Map(options.selectedIds.map((id, index) => [id, index]))
+    : null;
   const testKind = !explicit && options.testKind;
   const sentences = (testKind === "sentence" || options.kind !== "word") && parseRange(options.sentences || "");
   const words = (testKind === "word" || options.kind !== "sentence") && parseRange(options.words || "");
@@ -142,7 +145,6 @@ export function selectItems(state, options) {
     .filter((item) => {
       if (selected && !selected.has(identity(item))) return false;
       if (options.kind !== "all" && item.kind !== options.kind) return false;
-      if (sections && !sections.has(item.section)) return false;
       if (testRange && item.kind !== testKind) {
         const linked = item.kind === "word" ? testRange.has(item.sentenceNumber) : parents.has(item.number);
         if (!linked) return false;
@@ -159,11 +161,9 @@ export function selectItems(state, options) {
       if (options.filter === "favorite" && !item.favorite) return false;
       return true;
     })
-    .sort(
-      (a, b) =>
-        a.number - b.number ||
-        a.kind.localeCompare(b.kind) ||
-        a.section - b.section,
+    .sort(rank
+      ? (a, b) => rank.get(identity(a)) - rank.get(identity(b))
+      : (a, b) => a.number - b.number || a.kind.localeCompare(b.kind),
     );
 }
 export function shuffle(items, random = Math.random) {
@@ -228,6 +228,7 @@ export function validateItems(raw, existing = [], allowUpdate = false) {
       if (!r || typeof r !== "object") throw Error("オブジェクトが必要です");
       if (!["sentence", "word"].includes(r.kind))
         throw Error("kind は sentence または word");
+      if (r.section == null || r.section === "") r = { ...r, section: 1 };
       for (const field of ["number", "section"])
         if (!Number.isSafeInteger(Number(r[field])) || Number(r[field]) < 1)
           throw Error(`${field} は1以上の整数`);

@@ -26,7 +26,7 @@ async function stored(page) {
     return value;
   });
 }
-test("例文と単語を別セクションから選び、その問題だけを学習・保存する", async ({
+test("例文と単語を一覧から選び、その問題だけを学習・保存する", async ({
   page,
 }) => {
   await demo(page);
@@ -35,12 +35,14 @@ test("例文と単語を別セクションから選び、その問題だけを�
   await page.getByLabel("ヒントを使う").uncheck();
   await choose(page);
   await expect(confirm(page)).toBeDisabled();
-  await page.getByRole("button", { name: "セクション 2", exact: true }).click();
   await pick(page, "例文 2").check();
   await page.getByRole("button", { name: "例文を表示中・単語に切り替え", exact: true }).click();
-  await page.getByRole("button", { name: "セクション 1", exact: true }).click();
   await pick(page, "単語 1").check();
   await expect(page.locator("#selection-count")).toHaveText("2 問を選択中");
+  await page.locator("#selection-count").click();
+  await expect(page.locator("[data-pick-id]")).toHaveCount(2);
+  await expect(pick(page, "例文 2")).toBeChecked();
+  await expect(pick(page, "単語 1")).toBeChecked();
   await confirm(page).click();
   await expect(page.locator("#target-count")).toContainText("対象 2 問");
   await expect(
@@ -70,11 +72,12 @@ test("例文と単語を別セクションから選び、その問題だけを�
     new Set(["sentence:2", "word:1"]),
   );
 });
-test("検索・セクション移動でも選択を保持し、表示中だけを一括選択・解除する", async ({
+test("検索しても選択を保持し、表示中だけを一括選択・解除する", async ({
   page,
 }) => {
   await demo(page);
   await choose(page);
+  await page.getByLabel("番号・英語・日本語").fill("robot");
   await page
     .getByRole("button", { name: "表示中を全選択", exact: true })
     .click();
@@ -114,9 +117,7 @@ test("番号指定と一覧選択を切り替え、通常の検索は詳細を�
   await sheet(page,"range-sheet");
   await page.getByLabel("例文番号", { exact: true }).fill("2");
   await choose(page);
-  await page.getByRole("button", { name: "セクション 2", exact: true }).click();
   await expect(pick(page, "例文 2")).toBeChecked();
-  await page.getByRole("button", { name: "セクション 1", exact: true }).click();
   await pick(page, "例文 1").check();
   await confirm(page).click();
   await expect(page.locator("#target-count")).toContainText("対象 2 問");
@@ -128,7 +129,7 @@ test("番号指定と一覧選択を切り替え、通常の検索は詳細を�
   await expect(page.locator("#target-count")).toContainText("対象 1 問");
   await navigate(page, "検索");
   await expect(page.locator("[data-pick-id]")).toHaveCount(0);
-  await page.locator("#list a.list-item").click();
+  await page.locator("#list a.list-item").first().click();
   await expect(
     page.getByRole("heading", { name: "例文 1", exact: true }),
   ).toBeVisible();
@@ -148,7 +149,7 @@ test("個別選択の後も種類を変更でき、全角の範囲と件数が�
   await expect(page.locator("#target-count")).toContainText("対象 2 問");
   await sheet(page,"range-sheet");
   await expect(page.getByLabel("例文番号",{exact:true})).toBeHidden();
-  await page.getByLabel("セクション",{exact:true}).fill("１～２");
+  await expect(page.getByLabel("セクション",{exact:true})).toHaveCount(0);
   await page.getByLabel("単語番号",{exact:true}).fill("２");
   await expect(page.locator("#range-feedback")).toContainText("対象 1 問");
   await closeSheet(page);

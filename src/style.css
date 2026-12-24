@@ -176,7 +176,6 @@ small {
 .card,
 .library-group,
 fieldset,
-.section-card,
 #setup-form,
 #edit-form {
   color: var(--ink);
@@ -557,20 +556,17 @@ a {
 .section-browser.card {
   padding-bottom: 12px;
 }
-.section-controls,
 .detail-navigation {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.section-controls > button,
 .detail-navigation > button,
 .detail-navigation > .button {
   flex: 0 1 auto;
   min-height: 46px;
 }
-.section-controls > :not(button),
 .detail-navigation > :not(button):not(.button) {
   min-width: 0;
   text-align: center;
@@ -581,31 +577,6 @@ a {
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-.section-tabs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding: 14px 2px 12px;
-  margin-top: 10px;
-  scrollbar-width: thin;
-  scrollbar-color: #a9bed6 transparent;
-}
-.section-tabs button {
-  flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border-radius: 11px;
-  white-space: nowrap;
-  font-size: 12px;
-  letter-spacing: 0.025em;
-}
-.section-tabs button[aria-current="true"] {
-  color: var(--ink);
-  background: var(--active);
-  border-color: var(--line);
 }
 .section-stage,
 .focus-card {
@@ -625,22 +596,6 @@ a {
 .section-stage .library-items {
   display: block;
   padding: 0;
-}
-.section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-.section-heading h2 {
-  margin: 0;
-}
-.section-hint {
-  color: var(--muted);
-  font-size: 12px;
 }
 .detail-navigation {
   margin: 20px 0;
@@ -745,22 +700,6 @@ a {
   color: var(--muted);
   font-size: 23px;
   line-height: 1;
-}
-.section-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: var(--shadow);
-  padding: 20px;
-  margin: 12px 0;
-}
-.section-card:last-child {
-  border: 1px solid var(--line);
-}
-.section-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
 }
 .library-items > .empty {
   padding: 26px 4px;
@@ -961,18 +900,13 @@ ins {
     padding: 18px;
     gap: 14px;
   }
-  .section-controls,
   .detail-navigation {
     gap: 8px;
   }
-  .section-controls > button,
   .detail-navigation > button,
   .detail-navigation > .button {
     padding: 10px 12px;
     font-size: 13px;
-  }
-  .section-controls h2 {
-    font-size: 17px;
   }
   .library-heading {
     padding: 18px;
@@ -1022,9 +956,6 @@ ins {
   }
   .browse-mode:not([aria-pressed="true"]):hover {
     color: var(--ink);
-    background: var(--active);
-  }
-  .section-tabs button[aria-current="true"]:hover {
     background: var(--active);
   }
 }
@@ -1148,7 +1079,6 @@ button {
 @media (prefers-reduced-transparency: reduce) {
   .card,
   .library-group,
-  .section-card,
   #setup-form,
   #edit-form,
   nav,
@@ -1470,29 +1400,6 @@ button {
   text-align: center;
   font-size: 14px;
 }
-.browse-meter {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.browse-meter input {
-  writing-mode: horizontal-tb;
-  direction: ltr;
-  width: 100%;
-  height: 24px;
-  min-height: 24px;
-  padding: 0;
-  margin: 0;
-  accent-color: var(--accent);
-  touch-action: none;
-}
-.browse-meter output {
-  flex: none;
-  font-size: 11px;
-  overflow-wrap: anywhere;
-  text-align: center;
-}
 .home-layout {
   max-width: 720px;
   margin: auto;
@@ -1648,13 +1555,6 @@ button {
 }
 .outcome-summary {
   margin: 18px 0;
-}
-.section-progress {
-  margin: 14px 0;
-}
-.section-progress .row {
-  margin: 0 0 6px;
-  font-size: 13px;
 }
 @media (max-width: 420px) {
   .home-today {
@@ -2131,15 +2031,6 @@ body[data-subject-theme] #app .quiet-action:not(.primary),
   }
 }
 
-#section-jump {
-  flex: 0 1 14rem;
-  width: auto;
-  padding-inline: 6px;
-}
-.section-controls button {
-  white-space: nowrap;
-}
-
 /* The header, the current view and its actions share one usable viewport. */
 body {
   height: 100vh;
@@ -2356,15 +2247,9 @@ body > main {
   margin: 0;
   padding: 6px 10px;
 }
-#app .search-summary,
-#app .section-tabs {
+#app .search-summary {
   margin: 0;
   padding-block: 2px;
-}
-#app .browse-meter {
-  position: static;
-  margin: 0;
-  padding-block: 3px;
 }
 #app .range-toolbar {
   position: static;
@@ -2529,28 +2414,8 @@ reading-pages button {
   padding: 6px 12px;
   font-size: 14px;
 }
-#app .browse-meter {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: transparent;
-}
-#app .browse-meter input {
-  flex: 1;
-  min-width: 0;
-}
 #app .section-browser {
   padding: 8px;
-}
-#app .section-controls :is(button, select),
-#app .section-tabs button {
-  min-height: 36px;
-  padding: 4px 10px;
-}
-#app .section-tabs {
-  padding-block: 3px;
-  margin: 0;
 }
 #app .search-summary {
   font-size: 12px;
@@ -2576,20 +2441,12 @@ reading-pages button {
 .browse-tools {
   grid-area: tools;
 }
-.browse-meter {
-  grid-area: meter;
-}
 .search-summary {
   grid-area: count;
   align-self: center;
 }
 .section-browser {
   grid-area: results;
-}
-#app .section-controls .section-tabs {
-  padding: 0;
-  margin: 0;
-  justify-content: safe center;
 }
 #app .section-browser #list {
   margin-top: 5px;
@@ -2942,14 +2799,7 @@ body:has(.learning) > main {
   color: var(--ink);
   background: var(--page);
 }
-#app
-  :is(
-    #section-previous,
-    #section-next,
-    #section-jump,
-    #browse-mode,
-    .section-tabs button
-  ) {
+#app #browse-mode {
   min-height: 44px;
 }
 .screen-chooser {

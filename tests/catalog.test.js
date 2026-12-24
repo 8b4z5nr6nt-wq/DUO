@@ -48,17 +48,21 @@ test("教材の種類と教科をまたいだ同じ番号を区別して検索�
   assert.equal(search("行かないで", { type: "word" }).matches.length, 0);
   assert.equal(search("答え", { filter: "weak" }).matches[0].cid, "history");
 });
-test("選択したセクションで絞りこみ、他のセクションにも該当件数を表示する", () => {
-  const result = search("", { group: "en/セクション 2", filter: "favorite" });
-  assert.equal(result.matches.length, 0);
+test("全教材を種類と番号で並べ、星と段階別の件数を全体から計算する", () => {
+  const result = search("", { filter: "favorite" });
   assert.deepEqual(
-    result.groups.map((g) => [g.label, g.count, g.done]).slice(0, 2),
-    [
-      ["セクション 2", 0, 0],
-      ["セクション 10", 1, 1],
-    ],
+    result.matches.map((r) => r.key),
+    ["en/word:2"],
   );
-  assert.equal(result.counts.find(([key]) => key === "new")[2], 1);
+  assert.equal(result.counts.find(([key]) => key === "done")[2], 1);
+  assert.equal(result.counts.find(([key]) => key === "new")[2], 2);
+  const withGaps = {
+    current: { items: [word, { ...word, number: 500, section: 1 }, phrase] },
+  };
+  assert.deepEqual(
+    buildCatalog(withGaps).map((r) => r.key),
+    ["en/sentence:2", "en/word:2", "en/word:500"],
+  );
 });
 test("国語・歴史のカードを復元してもお気に入りを保持する", () => {
   for (const subject of ["ja", "history"]) {
@@ -78,4 +82,25 @@ test("国語・歴史のカードを復元してもお気に入りを保持す�
     };
     assert.equal(readSubjectCards(data, subject, true)[0].favorite, true);
   }
+});
+
+test("正答率50%未満は未学習とちょうど50%を除く", () => {
+  const state = {
+    current: {
+      items: [phrase, word, { ...word, number: 3 }],
+      records: {
+        "word:2:en-ja": { attempts: 3, mistakes: 2 },
+        "sentence:2:en-ja": { attempts: 2, mistakes: 1 },
+      },
+    },
+  };
+  const result = findRows(buildCatalog(state), {
+    query: "",
+    filter: "low",
+    type: "all",
+  });
+  assert.deepEqual(
+    result.matches.map((r) => r.key),
+    ["en/word:2"],
+  );
 });

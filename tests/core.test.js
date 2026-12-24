@@ -61,7 +61,7 @@ test("番号範囲・部分登録・種類と方向別絞り込み", () => {
     sentences: "1-100",
   };
   assert.equal(selectItems(s, o).length, 2);
-  assert.equal(selectItems(s, { ...o, sections: "9" }).length, 0);
+  assert.equal(selectItems(s, { ...o, sections: "9" }).length, 2);
   s.records[key(s.items[0], "en-ja")] = nextRecord(
     null,
     0,
@@ -122,7 +122,7 @@ test("一覧から選んだ問題だけを種類・番号で区別し、未登�
       sections: "5-9",
       words: "1",
     }).map(identity),
-    ["sentence:7"],
+    ["word:1","sentence:7"],
   );
   s.items[3].favorite = true;
   assert.deepEqual(
