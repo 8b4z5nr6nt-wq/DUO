@@ -1,4 +1,4 @@
-import { advanceSlot, desktopChoices, mountChoiceBoard } from "./choice-board.js";
+import { advanceSlot, multiChoiceLayout, mountChoiceBoard } from "./choice-board.js";
 import { itemMatcher } from "./catalog-model.js";
 import { positionScale, followRows } from "./position-scale.js";
 import { icon } from "./interface-icons.js";
@@ -425,7 +425,7 @@ export function createStudyApp(
           <fieldset class="mode-panel"><legend>学習方法</legend>
             <div class="mode-tiles">${[
               ["card", "カード形式", "自分で採点"],
-              ["choice", "4択", desktopChoices.matches ? "最大6問を同時表示" : "選んで回答"],
+              ["choice", "4択", multiChoiceLayout.matches ? "最大6問を同時表示" : "選んで回答"],
               ["text", "タイピング", "文字で入力"],
             ]
               .map(
@@ -1256,7 +1256,7 @@ export function createStudyApp(
     study.lastTick = performance.now();
     learn();
   }
-  desktopChoices.addEventListener("change", () => {
+  multiChoiceLayout.addEventListener("change", () => {
     if (!busy && study?.inputMode === "choice" && isActive() && onLearn()) learn();
   });
   function learn() {
@@ -1270,9 +1270,15 @@ export function createStudyApp(
       return;
     }
     const canShowBoard = study.inputMode === "choice" && study.queue.length >= 6 &&
-      study.phase === "question" && desktopChoices.matches;
+      study.phase === "question" && multiChoiceLayout.matches;
     if (!canShowBoard && study.index === study.queue.length) return finishBoard();
     if (canShowBoard && !study.singleChoice) {
+      if (study.parkedBoard) {
+        study.board = study.parkedBoard;
+        delete study.parkedBoard;
+        const slot = study.board.slots.find(s => s?.id === identity(current()));
+        if (slot) Object.assign(slot, { elapsed: study.elapsed, hints: study.hints });
+      }
       boardView = mountChoiceBoard(app, study, state.items, {
         esc, type, star: favoriteStar, example: exampleHTML, fields: detailFields, bindStars: bindFavorites,
         grade: gradeSlot, save: saveDraft, pause: pauseBoard, complete: finishBoard, finish,
@@ -1288,6 +1294,9 @@ export function createStudyApp(
       const first = study.board.slots.find(s => s?.id === identity(current()));
       study.elapsed = first?.elapsed || 0;
       study.hints = first?.hints || 0;
+      // Split view and rotation can briefly shrink the viewport. Keep the board
+      // until a single-question grade actually advances the session.
+      study.parkedBoard = study.board;
       study.choices = null;
       delete study.board;
     }
@@ -1591,6 +1600,7 @@ export function createStudyApp(
     resetQuestion(false);
   }
   function resetQuestion(retried) {
+    delete study.parkedBoard;
     Object.assign(study, {
       phase: "question",
       choices: null,

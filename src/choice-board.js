@@ -1,7 +1,8 @@
 import { choiceItems, identity, hintWords } from "./core.js";
 
-export const desktopChoices = matchMedia(
-  "(min-width: 1024px) and (pointer: fine)",
+export const multiChoiceLayout = matchMedia(
+  "(min-width: 1024px) and (pointer: fine), " +
+    "(min-width: 600px) and (min-height: 500px) and (any-pointer: coarse)",
 );
 const size = 6;
 const feedbackMs = 3000;
@@ -60,11 +61,14 @@ export function mountChoiceBoard(app, study, items, actions) {
   if (!study.paused) study.lastTick = now;
   focusNext();
 
+  const guide = matchMedia("(pointer: coarse)").matches
+    ? "好きな順にタップ"
+    : "枠を選択して 1〜4 キーでも回答できます";
   app.innerHTML = `<div class="learning multi-choice">
     <div class="multi-head">
       <a class="detail-back" href="#hub/home" aria-label="中断してホームへ">‹ 戻る</a>
       <h1>4択練習</h1><strong class="multi-count"></strong>
-      <span class="multi-guide">${study.paused ? "一時停止中" : "枠を選択して 1〜4 キーでも回答できます"}</span>
+      <span class="multi-guide">${study.paused ? "一時停止中" : guide}</span>
       <button id="one-at-time">1問ずつ</button>
       <button id="pause">${study.paused ? "再開" : "一時停止"}</button>
       <button id="finish">終了して結果へ</button>

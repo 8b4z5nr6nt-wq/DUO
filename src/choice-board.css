@@ -324,3 +324,80 @@ body > #app:has(.multi-choice) {
     transition: transform 0.18s linear;
   }
 }
+
+/* Reflow the same six slots on rotation so answers and deadlines survive. */
+@media (any-pointer: coarse) {
+  body > #app:has(.multi-choice) {
+    padding: max(6px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  #app > .multi-choice,
+  #app .multi-choice .multi-grid {
+    gap: 8px;
+  }
+  #app .multi-choice .multi-grid {
+    flex-basis: 410px;
+  }
+  .multi-head {
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .multi-count {
+    min-width: 0;
+    margin-right: auto;
+  }
+  #app .multi-head :is(button, a) {
+    min-height: 44px;
+    padding-inline: 10px;
+  }
+  #app .multi-meta button.favorite-star {
+    height: 38px;
+    min-height: 38px;
+    width: 44px;
+  }
+  .multi-tile {
+    padding: 2px 10px 0;
+  }
+  .multi-options {
+    gap: 6px;
+  }
+  #app .multi-options button {
+    padding: 5px 7px;
+    gap: 6px;
+    min-height: clamp(44px, 6.6vh, 64px);
+  }
+  #app .multi-tile h2 {
+    padding: 2px 0 6px;
+  }
+  #app .multi-foot button {
+    min-height: 36px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .multi-body {
+    overscroll-behavior-y: contain;
+  }
+}
+@media (any-pointer: coarse) and (orientation: portrait) {
+  #app .multi-choice .multi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    flex-basis: 622px;
+  }
+  #app .multi-options button {
+    min-height: clamp(44px, 5vh, 60px);
+  }
+}
+@media (any-pointer: coarse) and (max-width: 739px) {
+  .multi-guide {
+    display: none;
+  }
+  #app .multi-head h1 {
+    font-size: 17px;
+    margin: 0;
+  }
+  .multi-meta {
+    gap: 4px;
+  }
+}
