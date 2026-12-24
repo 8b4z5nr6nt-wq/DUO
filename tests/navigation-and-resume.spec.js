@@ -174,3 +174,21 @@ test("ホームの要復習件数が教材と一致し、選んだ向きでそ�
   await expect(page.locator(".study-position")).toContainText("1 / 1 問");
   await expect(page.locator(".prompt")).toHaveText(prompt);
 });
+
+test("横画面で学習方法を見比べて選び、手書きの設定も反映する", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await seed(page);
+  await page.goto("/#setup");
+  const modes = page.getByRole("group", { name: "学習方法" });
+  for (const name of ["カード形式", "4択", "タイピング"]) {
+    const tile = modes.getByRole("button", { name, exact: true });
+    await expect(tile).toBeInViewport({ ratio: 1 });
+    await tile.click();
+    await expect(tile).toHaveAttribute("aria-pressed", "true");
+    await expect(modes.locator("[aria-pressed=true]")).toHaveCount(1);
+  }
+  await sheet(page, "options-sheet");
+  await page.locator("[name=answerMode]").selectOption("scribble");
+  await closeSheet(page);
+  await expect(modes.getByRole("button", { name: "手書き入力" })).toHaveAttribute("aria-pressed", "true");
+});

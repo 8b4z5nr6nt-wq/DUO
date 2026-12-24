@@ -414,15 +414,15 @@ test("読み込み中はスマホのタブを隠し、セクション選択を�
   await page.locator('a[href="#hub/catalog/en"]').click();
   const headings = page.locator(".catalog-group-title");
   await expect(headings).toHaveText(["英語セクション 2", "英語セクション 10"]);
-  const picker = page.getByRole("combobox", { name: "セクション・分類で絞り込み" });
-  await page.locator(".group-index button").filter({ hasText: "§ 2" }).click();
+  const picker = page.getByRole("slider", { name: "セクション・分類で絞り込み" });
+  await picker.press("ArrowRight");
   await expect(headings).toHaveText(["英語セクション 2"]);
-  await picker.selectOption({ label: "英語 · セクション 10" });
+  await picker.press("ArrowRight");
   await page.locator("#catalog-query").fill("練習");
   await page.locator(".catalog-item").click();
   await page.goBack();
   await expect(headings).toHaveText(["英語セクション 10"]);
-  await expect(picker).toHaveValue("en/セクション 10");
+  await expect(picker).toHaveAttribute("aria-valuetext", "セクション 10");
   await expect(page.locator("#catalog-query")).toHaveValue("練習");
 });
 
@@ -661,4 +661,22 @@ test("50件の区切りをまたいで読んだ後、その教材に戻り、全
   await expect(rows.first()).toContainText("051");
   await page.locator(".catalog-back").click();
   await expect(page.locator(".recent-item").first()).toContainText("例文51");
+});
+
+test("縦線をなぞって直接移動し、前後の区分と全範囲に切り替える", async ({ page }) => {
+  await importFile(page, Array.from({ length: 45 }, (_, i) => ({
+    kind: "sentence", section: i + 1, number: i + 1, en: "Example " + (i + 1), ja: "練習"
+  })));
+  await page.goto("/#hub/catalog/en");
+  const picker = page.getByRole("slider", { name: "セクション・分類で絞り込み" });
+  const { x, y, width, height } = await picker.boundingBox();
+  await page.mouse.move(x + 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width - 2, y + height / 2, { steps: 10 });
+  await expect(picker).toHaveAttribute("aria-valuetext", "セクション 45");
+  await page.mouse.up();
+  await page.getByRole("button", { name: "前の区分へ" }).click();
+  await expect(page.locator(".catalog-group-title")).toHaveText("英語セクション 44");
+  await picker.press("Home");
+  await expect(page.locator(".catalog-item")).toHaveCount(45);
 });

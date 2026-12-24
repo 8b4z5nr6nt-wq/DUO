@@ -252,19 +252,10 @@ a.ws-test,
     0 6px 0 -3px #d6e2f5,
     0 11px 0 -6px #bdd0ef;
 }
-#setup-form [data-format][aria-pressed="true"],
 #app .ws-chips [aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--active);
   color: var(--ink);
-}
-#app #direction-toggle {
-  background: var(--panel);
-  border: 1px solid var(--accent);
-  color: var(--ink);
-}
-#app #direction-toggle b {
-  color: var(--accent);
 }
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   /* Keep the data screen height stable when a preview button receives focus. */
@@ -322,23 +313,6 @@ a.ws-test,
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-}
-#app
-  #setup-form
-  :is(.setting-row, .setting-chips button, .mode-tiles button):not(
-    [aria-pressed="true"]
-  ) {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  color: var(--ink);
-}
-#app #setup-form .setting-chips button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--primary-ink);
-}
-#app #setup-form .mode-tiles button[aria-pressed="true"] {
-  background: var(--active);
-  border-color: var(--accent);
 }
 #app .result-actions a.button,
 #app .result-actions button:not(.primary) {

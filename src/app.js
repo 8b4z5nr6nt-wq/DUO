@@ -18,6 +18,7 @@ import "./workspace.css";
 import "./reference-theme.css";
 import "./catalog.css";
 import "./landscape.css";
+import "./setup.css";
 import { createWorkspace, applyDisplay } from "./workspace-ui.js";
 
 const appVersion = __APP_VERSION__;

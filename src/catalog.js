@@ -1,3 +1,4 @@
+import { sectionScale } from "./section-scale.js";
 import {
   level,
   levelLabel,
@@ -187,7 +188,7 @@ export function createCatalog(notify) {
  <div class="catalog-list" role="region" aria-label="教材一覧" tabindex="0">
  <div class="catalog-summary"><button id="catalog-return">‹ 教科一覧</button><span role="status"></span><button id="catalog-clear">クリア</button><button id="catalog-study" class="primary">この範囲を学習</button></div>
  <div class="catalog-layout">
- <aside class="catalog-index"><label class="toc-jump">${icon("list")}目次<select id="catalog-group" aria-label="セクション・分類で絞り込み"></select></label><div class="group-index" data-no-swipe role="group" aria-label="表示範囲を選択"></div></aside>
+ <div class="section-scale" data-no-swipe></div>
  <div class="catalog-main"><div class="catalog-actions">
  <div id="catalog-type" role="group" aria-label="教材の種類">${types.map(([id, label]) => `<button data-type="${id}">${label}</button>`).join("")}</div>
  <select id="catalog-state" aria-label="マーク・習得状況で絞り込み"></select>
@@ -203,8 +204,11 @@ export function createCatalog(notify) {
       entries = get(".catalog-entries"),
       query = get("#catalog-query"),
       pager = get(".catalog-pages"),
-      groups = get("#catalog-group"),
-      rail = get(".group-index"),
+      updateScale = sectionScale(get(".section-scale"), course, (id) => {
+        if (id === view.group) return;
+        view.group = id;
+        show(true);
+      }),
       state = get("#catalog-state"),
       study = get("#catalog-study"),
       picker = get("#catalog-courses");
@@ -225,10 +229,10 @@ export function createCatalog(notify) {
         !view.group;
       root.classList.toggle("directory", choosing);
       hide(".catalog-summary", choosing);
-      hide(".catalog-index", true);
       hide(".catalog-actions", true);
       pager.hidden = true;
       if (choosing) {
+        hide(".section-scale", true);
         entries.innerHTML = directory(rows, recent, esc, byKey);
         context = null;
         list.scrollTop = view.scroll;
@@ -272,7 +276,12 @@ export function createCatalog(notify) {
         ? "1万件以下に絞り込み"
         : "この範囲を学習";
       const options = [
-        { id: "", label: "全範囲", count: result.total },
+        {
+          id: "",
+          label: "全範囲",
+          count: result.total,
+          done: result.groups.reduce((sum, g) => sum + g.done, 0),
+        },
         ...result.groups,
       ];
       if (view.group && !options.some((g) => g.id === view.group)) {
@@ -285,35 +294,7 @@ export function createCatalog(notify) {
           done: 0,
         });
       }
-      const withIndex = options.length > 2 || !!view.group;
-      root.classList.toggle("has-index", withIndex);
-      hide(".catalog-index", !withIndex);
-      if (withIndex) {
-        const fullName = (g) =>
-          g.id
-            ? courses[g.cid].name + " · " + g.label
-            : "すべてのセクション・分類";
-        groups.replaceChildren(
-          ...options.map(
-            (g) => new Option(g.id ? fullName(g) : "全範囲", g.id),
-          ),
-        );
-        groups.value = view.group;
-        rail.innerHTML = options
-          .map((g) => {
-            const label =
-              course === "all" && g.id
-                ? fullName(g)
-                : g.label.replace(/^セクション (\d+)$/, "§ $1");
-            return `<button value="${esc(g.id)}" aria-label="${esc(fullName(g))} ${g.count}件${g.id ? " 習得" + g.done + "件" : ""}" aria-pressed="${g.id === view.group}"><b>${esc(label)}</b><small>${count(g.count)}件</small>${g.id ? `<i aria-hidden="true" style="--done:${(100 * g.done) / (g.count || 1)}%"></i>` : ""}</button>`;
-          })
-          .join("");
-        const current = rail.querySelector("[aria-pressed=true]");
-        rail.scrollLeft =
-          current.offsetLeft - (rail.clientWidth - current.offsetWidth) / 2;
-        rail.scrollTop =
-          current.offsetTop - (rail.clientHeight - current.offsetHeight) / 2;
-      }
+      updateScale(options, view.group);
       const pageRows = matches.slice(
         view.page * pageSize,
         (view.page + 1) * pageSize,
@@ -377,17 +358,6 @@ export function createCatalog(notify) {
     state.onchange = () => {
       view.filter = state.value;
       show(true);
-    };
-    groups.onchange = () => {
-      view.group = groups.value;
-      show(true);
-    };
-    rail.onclick = (e) => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      view.group = b.value;
-      show(true);
-      rail.querySelector("[aria-pressed=true]").focus({ preventScroll: true });
     };
     get("#catalog-type").onclick = (e) => {
       const b = e.target.closest("button");

@@ -1,3 +1,4 @@
+import { icon } from "./interface-icons.js";
 import { level, levelLabel, levelLabels, levelColors, levelCounts, masteryDetail, masteryIndex, maxLevel, outcome, priorityOrder } from "./mastery.js";
 import { spellingFeedback } from "./spelling-feedback.js";
 import { spellingHTML, bindSpelling } from "./spelling.js";
@@ -417,18 +418,24 @@ export function createStudyApp(
       `${study ? `<p class="setup-resume">${resumeLink()}</p>` : ""}
       <form id="setup-form" class="paged-form">
         <section class="setup-basic">
-          <fieldset class="mode-panel"><legend>出題方式を選択</legend>
+          <fieldset class="mode-panel"><legend>学習方法</legend>
             <div class="mode-tiles">${[
-              ["card", "カード形式"],
-              ["choice", "4択"],
-              ["text", "タイピング"],
+              ["card", "カード形式", "自分で採点"],
+              ["choice", "4択", "選んで回答"],
+              ["text", "タイピング", "文字で入力"],
             ]
               .map(
-                ([mode, name]) =>
-                  `<button type="button" data-format="${mode}" aria-pressed="false">${modeIcon(mode)}${name}</button>`,
+                ([mode, name, description]) =>
+                  `<button type="button" data-format="${mode}" aria-pressed="false" aria-labelledby="mode-${mode}" aria-describedby="desc-${mode}">
+                    ${modeIcon(mode)}
+                    <span class="mode-label" id="mode-${mode}">${name}</span>
+                    <small id="desc-${mode}">${description}</small>
+                    <i aria-hidden="true"></i>
+                  </button>`,
               )
               .join("")}</div>
           </fieldset>
+          <div class="setup-preferences">
           <div class="setup-pair"><div><strong>種類</strong><input type="hidden" name="kind">${chips(
             "kind",
             [
@@ -439,7 +446,7 @@ export function createStudyApp(
             "種類",
           )}</div>
           <input type="hidden" name="direction" value="en-ja">${geography ? "" : '<div><strong>出題方向</strong><button type="button" id="direction-toggle"><span>英</span><b>→</b><span>日</span></button></div>'}</div>
-          <button type="button" class="setting-row" data-open-sheet="range-sheet"><strong>学習範囲</strong><span id="range-summary"></span><i aria-hidden="true">›</i></button>
+          <button type="button" class="setting-row" data-open-sheet="range-sheet">${icon("book")}<strong>学習範囲</strong><span id="range-summary"></span><i aria-hidden="true">›</i></button>
           <div><strong>問題数</strong>${chips(
             "count",
             [
@@ -459,11 +466,12 @@ export function createStudyApp(
             ],
             "出題順",
           )}</div></div>
-          <button type="button" class="setting-row" data-open-sheet="options-sheet"><strong>詳細設定</strong><span id="timing-summary"></span><i aria-hidden="true">›</i></button>
+          <button type="button" class="setting-row" data-open-sheet="options-sheet">${icon("controls")}<strong>詳細設定</strong><span id="timing-summary"></span><i aria-hidden="true">›</i></button>
+          </div>
         </section>
         ${sheet("range-sheet", "学習範囲", `<button type="button" id="clear-range">全範囲に戻す</button>${scheduleField()}<label>セクション<input name="sections" placeholder="例: 1-5,8"></label><div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div><p id="range-feedback" class="muted" role="status"></p><button type="button" id="choose-range">一覧から個別に選択</button>`)}
         ${sheet("options-sheet", "詳細設定", `<fieldset><legend>タイマー・ヒント</legend>${timingFields(state.settings)}</fieldset><label>回答方法<select name="answerMode" aria-label="回答方法"><option value="text">タイピング</option><option value="scribble">手書き（Apple Pencil）・スクリブル自動採点</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">筆跡を保存（Apple Pencil・指／自己採点）</option></select></label><details><summary>回答方法のヘルプ</summary><p>ランダムでは正答率が低い問題を少し優先します。4択には別解や重複を除いた誤答候補が3件必要です。スクリブルは文字を自動採点し、筆跡保存は正解と見比べて自己採点します。</p></details><details><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>`)}
-        <div class="study-startbar"><p id="target-count" aria-live="polite"></p><button class="primary" type="submit">${study ? "今の学習を終了して新しく開始" : "学習を開始"}</button></div>
+        <div class="study-startbar"><p id="target-count" aria-live="polite"></p><button class="primary" type="submit">${study ? "今の学習を終了して新しく開始" : "学習を開始"}${icon("play")}</button></div>
       </form>`;
     bindSheets($("#setup-form"));
     $("#reset-study").onclick = async () => {
@@ -500,7 +508,7 @@ export function createStudyApp(
           ),
         );
         if (tile.dataset.format === "text")
-          tile.lastChild.textContent =
+          tile.querySelector(".mode-label").textContent =
             mode === "scribble"
               ? "手書き入力"
               : mode === "handwriting"

@@ -1,0 +1,322 @@
+#setup-form .setup-basic {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  gap: 14px;
+  padding: 4px 3px;
+}
+#setup-form .setup-basic [hidden] {
+  display: none;
+}
+#setup-form .mode-panel {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+}
+#setup-form .mode-panel legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: transparent;
+}
+.mode-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+#app #setup-form .mode-tiles button {
+  --wash: #579ffe;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  position: relative;
+  padding: 13px 3px 12px;
+  gap: 5px;
+  line-height: 1.25;
+  font-size: clamp(14px, 3.8vw, 17px);
+  font-weight: 700;
+  color: var(--ink);
+  border: 1px solid var(--rim);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--wash) 16%, var(--surface)),
+    var(--surface) 75%
+  );
+  box-shadow: var(--shadow);
+  border-radius: 18px;
+}
+#app #setup-form .mode-tiles [data-format="choice"] {
+  --wash: #23cf9a;
+}
+#app #setup-form .mode-tiles [data-format="text"] {
+  --wash: #a28aef;
+}
+.mode-tiles svg {
+  width: min(85%, 110px);
+  height: clamp(50px, 8vh, 76px);
+  filter: drop-shadow(0 3px 2px #25356318);
+}
+.mode-tiles small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+#app #setup-form .mode-tiles button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    var(--shadow);
+}
+.mode-tiles button[aria-pressed="true"] i {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 20px;
+  height: 20px;
+  background: var(--accent);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.mode-tiles button[aria-pressed="true"] i::before {
+  content: "";
+  width: 9px;
+  height: 5px;
+  border: solid var(--primary-ink);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.setup-preferences {
+  padding: 2px clamp(12px, 2vw, 22px);
+  border: 1px solid var(--rim);
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  border-radius: 20px;
+}
+.setup-preferences > div {
+  padding-block: 12px;
+}
+.setup-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.setup-pair:first-child > div:only-of-type {
+  grid-column: 1/-1;
+}
+#setup-form .setup-preferences :is(strong, label) {
+  display: block;
+  color: var(--ink);
+  font-size: 0.88rem;
+  margin: 0;
+  font-weight: 650;
+}
+#setup-form .setup-preferences :is(.setting-chips, select, #direction-toggle) {
+  margin: 6px 0 0;
+  border-radius: 12px;
+  width: 100%;
+  min-height: 46px;
+  background: color-mix(in srgb, var(--line) 44%, var(--surface));
+  color: var(--ink);
+  border: 0;
+  font-size: 0.89rem;
+  padding: 3px;
+}
+#setup-form .setup-preferences select {
+  padding-inline: 8px;
+}
+#app #setup-form .setting-chips button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 2px;
+  min-height: 40px;
+  font-size: 0.88rem;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 9px;
+  border: 0;
+  box-shadow: none;
+}
+#app #setup-form .setting-chips button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--primary-ink);
+  font-weight: 700;
+  box-shadow: 0 2px 6px #18295020;
+}
+#direction-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+}
+#direction-toggle b {
+  color: var(--accent);
+  font-size: 1.2rem;
+}
+#setup-form #custom-count {
+  margin-top: 8px;
+}
+#app #setup-form .setting-row {
+  display: flex;
+  align-items: center;
+  padding: 8px 0;
+  width: 100%;
+  gap: 8px;
+  min-height: 52px;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  box-shadow: none;
+  color: var(--accent);
+}
+#app #setup-form .setting-row:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+.setting-row .ui-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.setting-row span {
+  color: var(--muted);
+  flex: 1;
+  text-align: right;
+  font-size: 0.83rem;
+  overflow-wrap: anywhere;
+}
+.setting-row i {
+  font: 22px/1 system-ui;
+}
+#app #setup-form .study-startbar {
+  position: static;
+  flex: none;
+  background: var(--surface);
+  border: 1px solid var(--rim);
+  border-radius: 18px;
+  padding: 9px 10px 9px 16px;
+  margin: 0 3px;
+  box-shadow: var(--shadow);
+}
+#app #setup-form .study-startbar .primary {
+  width: 47%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 13px;
+}
+.study-startbar .ui-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+@media (min-width: 760px) and (min-height: 590px) {
+  #setup-form .setup-basic {
+    display: grid;
+    flex: 0 1 auto;
+    padding-bottom: 12px;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 20px;
+    align-content: start;
+  }
+  .mode-tiles {
+    grid-template-columns: 1fr;
+    height: 100%;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 14px;
+  }
+  #setup-form .mode-panel {
+    display: flex;
+    flex-direction: column;
+  }
+  #app #setup-form .mode-tiles button {
+    grid-template-columns: 44% 1fr;
+    grid-template-rows: auto auto;
+    align-content: center;
+    justify-items: start;
+    padding: 12px;
+    gap: 4px 10px;
+  }
+  .mode-tiles svg {
+    grid-row: 1/3;
+    justify-self: center;
+  }
+  .mode-label {
+    align-self: end;
+  }
+  .setup-preferences > div {
+    padding-block: 17px;
+  }
+  #app #setup-form .setting-row {
+    min-height: 60px;
+  }
+  #app #setup-form .study-startbar .primary {
+    max-width: 300px;
+  }
+}
+@media (max-width: 359px) {
+  body:has(#setup-form) header #connection {
+    display: none;
+  }
+  .setup-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .mode-tiles {
+    gap: 5px;
+  }
+  #app #setup-form .mode-tiles button {
+    padding-inline: 0;
+  }
+  .mode-tiles small {
+    font-size: 0.7rem;
+  }
+}
+
+@media (max-height: 589px) and (min-width: 560px) {
+  #app #setup-form .mode-tiles button {
+    grid-template-columns: 37% 1fr;
+    grid-template-rows: auto auto;
+    justify-items: start;
+    align-content: center;
+    gap: 2px 8px;
+    padding: 8px;
+    font-size: 14px;
+  }
+  .mode-tiles svg {
+    grid-row: 1 / 3;
+    width: 100%;
+    height: 48px;
+  }
+  .mode-label {
+    align-self: end;
+  }
+  #setup-form .mode-panel {
+    flex: none;
+  }
+  #setup-form .setup-basic {
+    gap: 8px;
+  }
+  #app #setup-form .study-startbar {
+    padding-block: 4px;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 420px) {
+  body:has(#setup-form) header #connection {
+    font-size: 10px;
+    max-width: clamp(7em, 100vw - 280px, 11em);
+    text-align: right;
+    white-space: normal;
+    line-height: 1.3;
+  }
+}

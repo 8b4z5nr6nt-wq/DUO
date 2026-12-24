@@ -1,11 +1,36 @@
 const illustrations = {
-  card: '<rect x="5" y="6" width="22" height="15" rx="3"/><path d="m10 5 15-2q3 0 3 3l2 12M10 12h12m-12 4h8"/>',
-  choice:
-    '<path d="M12 4h15M12 10h15M12 16h15M12 22h15"/><g fill="currentColor"><circle cx="5" cy="4" r="1.4"/><circle cx="5" cy="10" r="1.4"/><circle cx="5" cy="16" r="1.4"/><circle cx="5" cy="22" r="1.4"/></g>',
-  text: '<rect x="2" y="4" width="28" height="17" rx="3"/><path stroke-dasharray="1 3.5" d="M6 9h21M6 13h21"/><path d="M10 17h12"/>',
+  card: `<g transform="rotate(-12 49 32)">
+    <rect x="18" y="9" width="63" height="44" rx="7" fill="#689ee9" stroke="#2b5897"/>
+    <path d="M25 16h45" stroke="#b4dbff"/>
+  </g>
+  <g transform="rotate(7 56 38)">
+    <rect x="25" y="19" width="64" height="44" rx="7" fill="#accdfb" stroke="#2b5897"/>
+    <rect x="25" y="15" width="64" height="44" rx="7" fill="#fffdf7" stroke="#2b5897"/>
+    <path d="M70 15v17l6-4 6 4V15" fill="#ff9368" stroke="#b5462a"/>
+    <path d="M37 47l8-21h3l8 21m-16-7h13" stroke="#254f89" stroke-width="4"/>
+    <path d="M63 45h15M63 39h8" stroke="#7da5d7" stroke-width="3"/>
+  </g>`,
+  choice: `<g transform="rotate(-6 52 35)">
+    <rect x="23" y="11" width="58" height="53" rx="8" fill="#83caba" stroke="#216358"/>
+    <rect x="23" y="7" width="58" height="53" rx="8" fill="#f7fffb" stroke="#216358"/>
+    <path d="M34 18h2m7 0h25M34 40h2m7 0h25M34 50h2m7 0h18" stroke="#72afa7" stroke-width="3"/>
+    <rect x="17" y="22.5" width="70" height="13" rx="4" fill="#23ad89" stroke="#146455"/>
+    <path d="m25 29 3 3 5-6m8 3h26" stroke="white" stroke-width="2.5"/>
+  </g>
+  <path d="M69 32l25 9-10 4 6 10-6 3-6-10-7 8z" fill="#ffd789" stroke="#784721" stroke-width="2.4"/>`,
+  text: `<g transform="rotate(-5 54 36)">
+    <rect x="12" y="19" width="84" height="42" rx="8" fill="#9985d9" stroke="#503887"/>
+    <rect x="12" y="14" width="84" height="42" rx="8" fill="#edeaff" stroke="#503887"/>
+    <path d="M23 25h61M23 35h61" stroke="#8872ce" stroke-width="6" stroke-dasharray="1 11"/>
+    <path d="M23 45h1m12 0h32" stroke="#7159aa" stroke-width="6"/>
+    <rect x="76" y="41" width="13" height="8" rx="3" fill="#ffac79" stroke="#a65131"/>
+    <rect x="38" y="3" width="23" height="23" rx="5" fill="#bcacf7" stroke="#503887"/>
+    <rect x="38" y="1" width="23" height="21" rx="5" fill="#fffaff" stroke="#503887"/>
+    <path d="M45 16l4-10h1l4 10m-7-3h5" stroke="#503887" stroke-width="2.6"/>
+  </g>`,
 };
 export function modeIcon(mode) {
-  return `<svg viewBox="0 0 32 25" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">${illustrations[mode]}</svg>`;
+  return `<svg viewBox="0 0 108 72" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${illustrations[mode]}</svg>`;
 }
 export function chips(field, choices, label) {
   return `<div class="setting-chips" role="group" aria-label="${label}">${choices.map(([value, text]) => `<button type="button" data-field="${field}" data-value="${value}" aria-pressed="false">${text}</button>`).join("")}</div>`;
