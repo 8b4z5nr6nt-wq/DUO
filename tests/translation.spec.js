@@ -18,9 +18,18 @@ test("今日の10問は途中で再開でき、完了後は結果と専用履歴
   await expect(heading).toHaveText(deck[0].english);
   await expect(page.locator(".ten-choices button")).toHaveCount(4);
   await expect(page.locator(".ten-notes")).toHaveCount(0);
-  const wrong = (deck[0].correct + 1) % 4;
+  await expect(heading.locator(".ten-target")).toHaveCount(2);
+  const wrong = deck[0].readings.findIndex((pair) =>
+    pair.every((w, i) => w !== deck[0].readings[deck[0].correct][i]),
+  );
   await page.keyboard.press(String(wrong + 1));
   await expect(choice(page, wrong)).toHaveClass("miss");
+  await expect(page.locator(".ten-errors del")).toHaveText(
+    deck[0].readings[wrong],
+  );
+  await expect(page.locator(".ten-errors strong")).toHaveText(
+    deck[0].readings[deck[0].correct],
+  );
   await expect(choice(page, deck[0].correct)).toHaveClass("hit");
   await expect(page.locator(".ten-choices button:disabled")).toHaveCount(4);
   await expect(heading.locator("mark").first()).toHaveText(
@@ -43,6 +52,9 @@ test("今日の10問は途中で再開でき、完了後は結果と専用履歴
   await page.locator("#ten-mistakes").check();
   await expect(page.locator(".ten-review:visible")).toHaveCount(1);
   await page.locator(".ten-review:visible summary").click();
+  await expect(page.locator(".ten-review[open] .ten-errors del")).toHaveText(
+    deck[0].readings[wrong],
+  );
   await expect(page.locator(".ten-wrong")).toContainText(
     deck[0].choices[wrong],
   );

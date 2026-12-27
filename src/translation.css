@@ -370,3 +370,23 @@
   margin-bottom: 6px;
   color: var(--muted);
 }
+.ten-errors p,
+.ten-review .ten-errors p {
+  margin: 6px 0;
+  line-height: 1.6;
+}
+.ten-errors b {
+  margin-right: 6px;
+}
+.ten-errors del {
+  color: var(--danger);
+}
+.ten-errors strong {
+  color: var(--good);
+}
+
+.ten-target {
+  text-decoration: underline var(--accent) 2px;
+  text-underline-offset: 0.17em;
+  text-decoration-skip-ink: auto;
+}

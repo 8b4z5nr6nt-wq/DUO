@@ -34,11 +34,14 @@ export function tenShortcut(meta) {
 
 // Quiz content comes from authored frames only. The user's dictionary can
 // provide a linked headword but is never used as markup.
-function marked(q) {
+function marked(q, feedback = true) {
   let start = 0,
     html = "";
   for (const w of q.words) {
-    html += q.english.slice(start, w.offset) + "<mark>" + w.form + "</mark>";
+    html += q.english.slice(start, w.offset);
+    html += feedback
+      ? `<mark>${w.form}</mark>`
+      : `<span class="ten-target">${w.form}</span>`;
     start = w.offset + w.form.length;
   }
   return html + q.english.slice(start);
@@ -51,7 +54,8 @@ function matchesHeadword(entry, label, grammar = false) {
   const terms = tokens(label);
   return tokens(entry.en).some((base) => {
     if (grammar && base.length < 3) return false;
-    const stem = base === "submit" ? "submitt" : base;
+    const stem =
+      base === "submit" ? "submitt" : base === "skip" ? "skipp" : base;
     return [
       base,
       base + "s",
@@ -61,15 +65,28 @@ function matchesHeadword(entry, label, grammar = false) {
     ].some((term) => terms.includes(term));
   });
 }
-function explanation(q, bank, esc) {
+function explanation(q, bank, esc, choice) {
   const ref = (number, label, meaning) => {
     const word = bank.get(number);
     const link = matchesHeadword(word, label, number === q.number);
     const tag = link ? "a" : "div";
     return `<${tag} class="ten-ref"${link ? ' href="#hub/read/en/word%3A' + number + '"' : ""}><small>No.${number}</small><b lang="en">${esc(link && number !== q.number ? word.en : label)}</b><span>${meaning}</span>${link ? '<i aria-hidden="true">›</i>' : ""}</${tag}>`;
   };
-  return `<div class="ten-notes"><h3>使ったDUO単語</h3>
+  const errors =
+    q.readings && choice !== q.correct
+      ? q.words
+          .map((word, i) => {
+            const selected = q.readings[choice][i],
+              right = q.readings[q.correct][i];
+            return selected === right
+              ? ""
+              : `<p><b lang="en">${word.form}</b> <del>${selected}</del> → <strong>${right}</strong></p>`;
+          })
+          .join("")
+      : "";
+  return `<div class="ten-notes">${errors ? `<div class="ten-errors"><h3>選んだ訳との違い</h3>${errors}</div>` : ""}<h3>使ったDUO単語</h3>
     ${q.words.map((w) => ref(w.number, w.form, w.meaning)).join("")}
+    ${q.related?.length ? `<h3>関連語</h3>${q.related.map((w) => ref(w.number, w.form, w.meaning)).join("")}` : ""}
     <h3>文法・表現</h3>${ref(q.number, q.grammar, q.hint)}
     </div>`;
 }
@@ -81,7 +98,7 @@ const journalLink =
 const top = (date, right) =>
   `<div class="ten-bar"><time datetime="${date}">${formatDay(date)}分</time>${right}</div>`;
 function reviewDay(date, answers, bank, esc) {
-  const qs = questionsFor(date);
+  const qs = questionsFor(date, answers);
   const total = summary(qs, answers);
   const complete = answers.length === tenLimit;
   return `<section class="ten-box ten-result">
@@ -104,7 +121,7 @@ function reviewQuestion(q, choice, i, bank, esc, date) {
         <small>${q.words.map((w) => w.form + " #" + w.number).join("　")}</small></summary>
       ${ok ? "" : `<p class="ten-wrong">あなたの訳　${q.choices[choice]}</p>`}
       <p class="ten-right">正解　${q.choices[q.correct]}</p>
-      ${explanation(q, bank, esc)}
+      ${explanation(q, bank, esc, choice)}
     </details>`;
 }
 
@@ -119,13 +136,13 @@ function showJournal(app, days, bank, esc, html) {
   const index = [];
   const rows = dates.map((d) => {
     const entries = days[d],
-      qs = questionsFor(d);
+      qs = questionsFor(d, entries);
     const terms = new Set();
     entries.forEach(({ choice }, i) => {
       const q = qs[i],
         words = [q.english, q.grammar],
         numbers = [q.number];
-      for (const w of q.words) {
+      for (const w of [...q.words, ...(q.related || [])]) {
         numbers.push(w.number);
         terms.add(w.form);
         words.push(w.meaning);
@@ -187,8 +204,8 @@ function prompt(qs, answers, index, feedback, bank, esc) {
   return `<div class="ten-bar"><strong>第${index + 1}問 <small> / 10</small></strong>${journalLink}</div>
     ${steps(qs, answers)}
     <section class="ten-box ten-question">
-      <p>英文に合う日本語訳を選んでください</p>
-      <h2 lang="en" class="ten-sentence" tabindex="-1">${feedback ? marked(q) : q.english}</h2>
+      <p>下線の2語に合う訳を選んでください</p>
+      <h2 lang="en" class="ten-sentence" tabindex="-1">${marked(q, feedback)}</h2>
     </section>
     <div class="ten-choices">${q.choices
       .map((line, i) => {
@@ -205,7 +222,7 @@ function prompt(qs, answers, index, feedback, bank, esc) {
     ${
       feedback
         ? `<div class="ten-bar"><strong class="ten-verdict ${good ? "hit" : "miss"}" role="status">${good ? "正解" : "不正解　正解は" + (q.correct + 1) + "番"}</strong>
-      <button class="primary" id="ten-next">${answers.length === tenLimit ? "結果を見る" : "次の問題へ"}　→</button></div>${explanation(q, bank, esc)}`
+      <button class="primary" id="ten-next">${answers.length === tenLimit ? "結果を見る" : "次の問題へ"}　→</button></div>${explanation(q, bank, esc, pick)}`
         : '<p class="ten-caption">1日10問限定・朝6時更新（日本時間）</p>'
     }`;
 }
@@ -288,7 +305,15 @@ export function createTen(app, notify) {
     }
     const index = answers.length - Number(feedback);
     html(
-      title + prompt(questionsFor(today), answers, index, feedback, bank, esc),
+      title +
+        prompt(
+          questionsFor(today, answers),
+          answers,
+          index,
+          feedback,
+          bank,
+          esc,
+        ),
     );
     if (feedback) {
       app.querySelector("#ten-next").onclick = async () => {

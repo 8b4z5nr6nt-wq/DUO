@@ -1,3 +1,5 @@
+import { tenLimit, tenEdition } from "./translation-history.js";
+import * as vocabulary from "./translation-vocabulary.js";
 import { actions, descriptions, events, pairs } from "./translation-scenes.js";
 
 // Edition 1 is deterministic and retained for replay in the journal. Every
@@ -33,9 +35,11 @@ function shuffle(list, seed) {
 }
 const inflect = (text, form) =>
   text.replace(/^[a-z]+/, (verb) => {
-    const stem = verb === "submit" ? "submitt" : verb;
+    const stem =
+      verb === "submit" ? "submitt" : verb === "skip" ? "skipp" : verb;
     if (form === "ing") return stem.replace(/e$/, "") + "ing";
     if (verb === "build") return "built";
+    if (verb === "leave") return "left";
     if (verb === "take") return "took";
     return stem + (stem.endsWith("e") ? "d" : "ed");
   });
@@ -49,7 +53,7 @@ const statement = (id, grammar, hint, english, ...choices) => ({
 
 // The first translation in each frame is the key. The others change a
 // specific feature such as agency, tense, polarity or the lexical meaning.
-function intention([v, a, b], [name, n], index) {
+function intention([v, a, b = a], [name, n], index) {
   const ing = inflect(v, "ing"),
     pp = inflect(v, "past");
   const make = (id, g, h, en, ja, ...wrong) =>
@@ -184,7 +188,7 @@ function intention([v, a, b], [name, n], index) {
   ][index]();
 }
 
-function interaction([v, a, b], [name, n], index) {
+function interaction([v, a, b = a], [name, n], index) {
   const ing = inflect(v, "ing");
   const make = (id, g, h, en, ja, ...wrong) =>
     statement(id, g, h, en, ja, ja.replace(a, b), ...wrong);
@@ -312,7 +316,7 @@ function interaction([v, a, b], [name, n], index) {
   ][index]();
 }
 
-function description([noun, adj, topic, a, b], [name, n], index) {
+function description([noun, adj, topic, a, b = a], [name, n], index) {
   // Personal reports vary the viewpoint without changing the target inference.
   const make = (id, g, h, en, ja, ...wrong) =>
     statement(
@@ -642,7 +646,7 @@ function contrast([a, b, x, y], [name, n], index) {
 
 // Surface offsets are kept separately so an inflected form can be highlighted
 // even when the linked dictionary headword has a different spelling.
-function assemble(frame, seed) {
+function assemble(frame, seed, lexical) {
   const words = [];
   let english = "",
     start = 0;
@@ -659,16 +663,53 @@ function assemble(frame, seed) {
   english += frame.english.slice(start);
   if (!english.endsWith("?")) english += ".";
   const order = shuffle([0, 1, 2, 3], seed);
+  const punctuation = english.endsWith("?") ? "？" : "。";
+  const translations = lexical
+    ? lexicalChoices(frame.choices[0], words, order)
+    : { choices: order.map((i) => frame.choices[i]) };
   return {
     english,
     words,
     grammar: frame.grammar,
     number: frame.id,
     hint: frame.hint,
-    choices: order.map(
-      (i) => frame.choices[i] + (english.endsWith("?") ? "？" : "。"),
-    ),
+    ...translations,
+    choices: translations.choices.map((line) => line + punctuation),
     correct: order.indexOf(0),
+  };
+}
+
+// Keep all four translations identical except for two meanings. Each
+// meaning occurs twice, so neither a single known word nor the frequency
+// of a phrase in the options singles out the key. Japanese and English
+// word order can differ, so bind slots by DUO number.
+function lexicalChoices(template, words, order) {
+  const slots = /\[(\d+):([^|\]]+)\|([^\]]+)\]/g;
+  const variants = new Map(
+    [...template.matchAll(slots)].map(([, id, right, wrong]) => [
+      Number(id),
+      [right, wrong],
+    ]),
+  );
+  const targets = words.filter((w) => variants.has(w.number));
+  if (variants.size !== 2 || targets.length !== 2)
+    throw Error("対象語と訳の対応が不正です。");
+  const readings = order.map((mask) =>
+    targets.map(
+      ({ number }, index) => variants.get(number)[(mask >> index) & 1],
+    ),
+  );
+  const choices = readings.map((pair) =>
+    template.replace(
+      slots,
+      (_, id) => pair[targets[0].number === Number(id) ? 0 : 1],
+    ),
+  );
+  return {
+    choices,
+    readings,
+    words: targets,
+    related: words.filter((w) => !variants.has(w.number)),
   };
 }
 
@@ -678,18 +719,35 @@ const pools = [
   [events, 2, 8, teams, sequence],
   [pairs, 2, 8, speakers, contrast],
 ];
-const decks = pools.map(([list], i) => shuffle(list, 1234567 + i * 7103));
-export function questionsFor(date) {
+const buildDecks = (lists) =>
+  lists.map((list, i) => shuffle(list, 1234567 + i * 7103));
+const original = buildDecks(pools.map(([list]) => list));
+const current = buildDecks([
+  vocabulary.actions,
+  vocabulary.descriptions,
+  vocabulary.events,
+  vocabulary.pairs,
+]);
+
+// A learner may upgrade mid-day, or sync a mix of versions. Generate the
+// same slot order and use the recorded edition for answered slots only.
+export function questionsFor(date, answers = []) {
   const d = Date.parse(date + "T00:00Z") / 86400000;
   const cycle = Math.floor(d / 12),
     slot = mod(d, 12);
   const questions = [];
+  const positions = shuffle(
+    Array.from({ length: tenLimit }, (_, i) => i),
+    d * 731,
+  );
   for (const [pool, [, take, count, people, build]] of pools.entries()) {
     for (let i = 0; i < take; i++) {
       // Rotate the columns at different rates so a familiar situation
       // returns alongside different ones in the next 12-day block.
       const pos = mod(slot + cycle * mod(pool * 2 + i, 5), 12) * take + i;
-      const scene = decks[pool][pos];
+      const answer = answers[positions.indexOf(questions.length)];
+      const lexical = !answer || answer.edition === tenEdition;
+      const scene = (lexical ? current : original)[pool][pos];
       const generate =
         build || (mod(cycle, 2) === i % 2 ? intention : interaction);
       const frame = mod(pos + (build ? cycle : Math.floor(cycle / 2)), count);
@@ -701,9 +759,10 @@ export function questionsFor(date) {
         assemble(
           generate(scene, person, frame),
           d * 719 + questions.length * 7107,
+          lexical,
         ),
       );
     }
   }
-  return shuffle(questions, d * 731);
+  return positions.map((i) => questions[i]);
 }

@@ -1,4 +1,6 @@
 export const tenLimit = 10;
+// Entries without an edition are from v0.30.0.
+export const tenEdition = 2;
 const dayMs = 86400000;
 // Japan is UTC+9. The study date rolls over at 06:00 JST (21:00 UTC).
 const shift = 3 * 3600000;
@@ -22,6 +24,7 @@ export function readTen(raw) {
     result[date] = entries.map((item) => {
       if (
         !Number.isInteger(item?.choice) ||
+        (item.edition !== undefined && item.edition !== tenEdition) ||
         item.choice < 0 ||
         item.choice > 3 ||
         !Number.isSafeInteger(item.at) ||
@@ -29,13 +32,17 @@ export function readTen(raw) {
         tenDate(item.at) !== date
       )
         throw invalid();
-      return { choice: item.choice, at: item.at };
+      return {
+        choice: item.choice,
+        at: item.at,
+        ...(item.edition ? { edition: item.edition } : {}),
+      };
     });
   }
   return result;
 }
 
-// The date and position uniquely identify a question on all devices. If two
+// The date and position identify a daily slot across editions. If two
 // offline attempts overlap, keep the first, with a stable tie breaker.
 export function mergeTen(left = {}, right = {}) {
   const merged = { ...left };
@@ -43,7 +50,13 @@ export function mergeTen(left = {}, right = {}) {
     const answers = [...(left[date] || [])];
     entries.forEach((a, i) => {
       const b = answers[i];
-      if (!b || a.at < b.at || (a.at === b.at && a.choice < b.choice))
+      if (
+        !b ||
+        a.at < b.at ||
+        (a.at === b.at &&
+          (a.choice < b.choice ||
+            (a.choice === b.choice && (a.edition ?? 1) > (b.edition ?? 1))))
+      )
         answers[i] = a;
     });
     merged[date] = answers;
@@ -66,7 +79,7 @@ export function recordTen(meta, date, index, choice, at = Date.now()) {
     ...meta,
     translations: {
       ...meta.translations,
-      [date]: [...answers, { choice, at }],
+      [date]: [...answers, { choice, at, edition: tenEdition }],
     },
   };
 }
