@@ -7,7 +7,7 @@ export async function navigate(page, name) {
   }
   // These regression journeys exercise the subject tools retained in the menu.
   // workspace.spec exercises the five cross-subject tabs.
-  const pages = { "ホーム":"home","学習":"setup","データ":"data","設定":"settings","記録":"progress","今日の10問":"daily" };
+  const pages = { "ホーム":"home","学習":"setup","データ":"data","設定":"settings","記録":"progress","単語の復習10問":"daily" };
   if (page.url().includes("#hub/")) {
     const subject = await page.evaluate(() => localStorage.getItem("duo-last-subject-home") || "#home");
     await page.evaluate(hash => {location.hash=hash;}, subject);

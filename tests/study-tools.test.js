@@ -24,7 +24,7 @@ test("記号の補助は答えを出さず、全文貼付け・空欄・引用�
   assert.equal(scaffoldAnswer(parts, ["“Hi” is $30."]), "“Hi” is $30.");
   assert.equal(answerScaffold("plain text"), null);
 });
-test("今日の10問は直近の文字入力評価と現在の記憶を使い、同日で安定し最大10語", () => {
+test("単語の復習10問は直近の文字入力評価と現在の記憶を使い、同日で安定し最大10語", () => {
   const s = emptyState();
   s.items = Array.from({ length: 14 }, (_, i) => ({
     kind: "word",

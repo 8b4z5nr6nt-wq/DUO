@@ -1,3 +1,4 @@
+import { readTen, mergeTen } from "./translation-history.js";
 import { scenes, studyBackgrounds } from "./scenery.js";
 import { emptyState, validateBackup, mergeBackup, parseCSV } from "./core.js";
 import { courses, itemId, checkTest } from "./library-model.js";
@@ -38,6 +39,7 @@ export function readMeta(meta) {
       throw Error("風景の設定を確認してください。");
     preferences[key] = meta[key];
   }
+  if (meta.translations !== undefined) preferences.translations = readTen(meta.translations);
   return preferences;
 }
 function mergeCards(cards, incoming, replace) {
@@ -300,6 +302,10 @@ export function importPlan(
             ],
           }
         : meta;
+    if (meta.translations || existing?.translations) {
+      changes.library.translations = mergeTen(existing?.translations, meta.translations);
+      lines.push("今日の10問の履歴を日付ごとに統合");
+    }
     lines.push("テスト予定・目標を復元（登録済みの設定を優先）");
   } else if (
     raw?.format === "history-backup" ||

@@ -94,6 +94,9 @@ test("本人の2端末で教材を同期し、解除後は端末データを保�
         await page.getByRole("button", { name: "取り込み前に確認" }).click();
         await page.getByRole("button", { name: "この内容を登録" }).click();
         await expect(page.locator("#lib-count")).toContainText("1問");
+        await page.goto("/#hub/ten");
+        await page.locator("[data-ten-choice]").first().click();
+        await expect(page.locator("#ten-next")).toBeVisible();
       }
       await device.goto("/#hub/settings");
       await device.getByRole("link", { name: /アカウント同期/ }).click();
@@ -116,6 +119,8 @@ test("本人の2端末で教材を同期し、解除後は端末データを保�
       expect(device.url()).toBe(baseURL + "/#hub/sync");
       expect(revision).toBe(1);
     }
+    await second.goto("/#hub/tenlog");
+    await expect(second.locator(".ten-day")).toContainText("/ 1 問正解");
     await second.goto("/#hub/manage");
     await expect(second.locator("#lib-list")).toContainText("sample");
     await second.locator("#lib-list a").click();

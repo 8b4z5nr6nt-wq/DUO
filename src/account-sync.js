@@ -12,10 +12,10 @@ const server = "https://duo-private.6hm8jp7tv6.workers.dev";
 const account = "sync:account",
   baseline = "sync:baseline";
 const proofKey = "duo-sign-in";
-const safeView = () =>
-  ["#hub/home", "#hub/sync", "#hub/settings", "#hub/data"].includes(
-    location.hash,
-  );
+const syncOnOpen = () =>
+  ["#hub/home", "#hub/ten", "#hub/tenlog"].includes(location.hash);
+export const safeView = () =>
+  syncOnOpen() || ["#hub/sync", "#hub/settings", "#hub/data"].includes(location.hash);
 const encode = (bytes) =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))
     .replaceAll("+", "-")
@@ -299,9 +299,9 @@ function schedule(delay = 4000) {
 
 export function startSync(code) {
   if (code !== undefined) void runSync({ code });
-  else if (location.hash === "#hub/home") schedule(350);
+  else if (syncOnOpen()) schedule(350);
   window.addEventListener("hashchange", () => {
-    if (location.hash === "#hub/home") schedule(350);
+    if (syncOnOpen()) schedule(350);
   });
   window.addEventListener("online", () => schedule(500));
   document.addEventListener("visibilitychange", () => {

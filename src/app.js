@@ -1,4 +1,4 @@
-import { takeGrant, startSync } from "./account-sync.js";
+import { safeView, takeGrant, startSync } from "./account-sync.js";
 import { reducesMotion } from "./motion.js";
 import "./reading-pages.js";
 import { installMenu, closeMenu } from "./menu.js";
@@ -21,6 +21,7 @@ import "./catalog.css";
 import "./landscape.css";
 import "./setup.css";
 import "./choice-board.css";
+import "./translation.css";
 import { createWorkspace, applyDisplay } from "./workspace-ui.js";
 
 const syncGrant = takeGrant();
@@ -111,6 +112,8 @@ const tabDestinations = {
   catalog: "catalog",
 };
 const tabGroup = {
+  ten: "setup",
+  tenlog: "progress",
   test: "progress",
   entry: "progress",
   records: "progress",
@@ -219,6 +222,8 @@ async function render() {
   for (const link of document.querySelectorAll("[data-study-page]")) {
     const page = link.dataset.studyPage;
     link.hidden = !engine;
+    if (page === "daily")
+      link.textContent = geography ? "復習10問" : "単語の復習10問";
     link.href = geography
       ? page === "home"
         ? geographyRoot
@@ -423,8 +428,7 @@ async function init() {
       .then(({ library }) => applyDisplay(library))
       .catch(() => {});
   window.addEventListener("sync-applied", () => {
-    if (["#hub/home", "#hub/data", "#hub/settings", "#hub/sync"].includes(location.hash))
-      void workspace.render();
+    if (safeView()) void workspace.render();
   });
   window.addEventListener("sync-warning", e => notify(e.detail));
   await render();

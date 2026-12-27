@@ -1,3 +1,5 @@
+import { tenDate, untilTenReset } from "./translation-history.js";
+import { createTen, tenShortcut } from "./translation-ui.js";
 import { login, runSync, syncView } from "./account-sync.js";
 import { scenes, studyBackgrounds, nextBoundary, updateScene } from "./scenery.js";
 import panorama from "./assets/panorama.svg?raw";
@@ -32,6 +34,8 @@ import { ring, weekActivity, weekBars } from "./study-overview.js";
 const keys = ["library", ...Object.values(courses).map((c) => c.key)];
 const sections = {
   home: "ホーム",
+  ten: "今日の10問",
+  tenlog: "今日の10問の履歴",
   catalog: "一覧",
   read: "詳細",
   manage: "登録教材の管理",
@@ -154,7 +158,7 @@ export function createWorkspace(app, notify, versionCard) {
       return;
     }
     if (
-      !/^#hub\/(calendar|records|entry|item|read|test|testedit|transfer|manage|backup|sync|settings)(?:\/|$)/.test(
+      !/^#hub\/(ten|tenlog|calendar|records|entry|item|read|test|testedit|transfer|manage|backup|sync|settings)(?:\/|$)/.test(
         link.hash,
       ) ||
       link.hash === location.hash
@@ -168,6 +172,7 @@ export function createWorkspace(app, notify, versionCard) {
       new HashChangeEvent("hashchange", { oldURL, newURL: location.href }),
     );
   });
+  const showTen = createTen(app, notify);
   const catalog = createCatalog(notify);
   let homeQuery;
   let serial = 0;
@@ -189,6 +194,7 @@ export function createWorkspace(app, notify, versionCard) {
       </svg>
     </div>`);
   let lastDay = day(),
+    lastTen = tenDate(),
     timer;
   const root = () => location.hash.startsWith("#hub/") || !location.hash;
   function refreshDate() {
@@ -205,12 +211,24 @@ export function createWorkspace(app, notify, versionCard) {
       )
     )
       void render();
+    const currentTen = tenDate(now.getTime());
+    if (lastTen !== currentTen && root()) {
+      if ((!location.hash || location.hash === "#hub/home") && meta) {
+        const launch = app.querySelector(".ten-launch");
+        if (launch) launch.outerHTML = tenShortcut(meta);
+      } else if (/^#hub\/ten(log)?(\/|$)/.test(location.hash)) {
+        app.scrollTop = 0;
+        void render();
+      }
+    }
+    lastTen = currentTen;
     lastDay = day(now);
-    timer = setTimeout(refreshDate, next - now + 25);
+    timer = setTimeout(refreshDate, Math.min(next - now + 25, untilTenReset(now.getTime())));
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) refreshDate();
   });
+  window.addEventListener("pageshow", refreshDate);
   refreshDate();
   window.addEventListener("sync-status", () => {
     if (location.hash === "#hub/sync") void render();
@@ -234,11 +252,13 @@ export function createWorkspace(app, notify, versionCard) {
       const subjectKey = Object.hasOwn(courses, args[0])
         ? courses[args[0]].key
         : null;
-      const requested = ["settings", "sync", "calendar", "testedit"].includes(page)
-        ? ["library"]
-        : ["entry", "item", "read", "catalog"].includes(page) && subjectKey
-          ? ["library", subjectKey]
-          : keys;
+      const requested = ["ten", "tenlog"].includes(page)
+        ? ["library", courses.en.key]
+        : ["settings", "sync", "calendar", "testedit"].includes(page)
+          ? ["library"]
+          : ["entry", "item", "read", "catalog"].includes(page) && subjectKey
+            ? ["library", subjectKey]
+            : keys;
       const values = await librarySnapshot(requested);
       if (!current()) return;
       meta = values.library || {
@@ -298,7 +318,11 @@ export function createWorkspace(app, notify, versionCard) {
       const rows = (title, body) =>
         `<section class="ws-section"><h2>${title}</h2>${body}</section>`;
       const syncLink = link(href("sync"), "アカウント同期", "GitHubで端末をつなぐ", "sync");
-      if (page === "home") {
+      if (page === "ten" || page === "tenlog") {
+        showTen({
+          page, date: args[0], values, meta, html, lead, esc, back, current, render,
+        });
+      } else if (page === "home") {
         const log = allHistory(),
           withItems = subjectOptions
             .map(([id]) => id)
@@ -362,12 +386,13 @@ export function createWorkspace(app, notify, versionCard) {
         ).join("");
         html(`
           <div class="ws-heading"><h1>ホーム</h1><time datetime="${todayDate}">${dateLabel}</time></div>
-          <section class="ws-today">
+          <div class="goal-pair"><section class="ws-today">
             <h2>今日の目標</h2>
             <div class="ws-total">${today}<small> / ${meta.goal} 問</small></div>
             <div class="daily-meter"><progress aria-label="今日の目標達成率" value="${progress}" max="100"></progress>${progress}%</div>
             <p>${today >= meta.goal ? "今日の目標を達成しました" : id ? `目標まであと ${meta.goal - today} 問` : "教材を追加して始めましょう"}</p>
           </section>
+          ${tenShortcut(meta)}</div>
           <div class="home-actions">
             ${primary(id ? routeFor(id, running ? "resume" : "quick") : href("transfer"), running ? courses[id].name + "の続きを再開" : id ? courses[id].name + (log.length ? "を前回の設定で学習" : "の学習を開始") : "教材を読み込む")}
             ${id ? link(href("study"), "新しく学習", "教科・範囲を選ぶ", "book") : ""}
@@ -408,7 +433,8 @@ export function createWorkspace(app, notify, versionCard) {
             ) +
             rows(
               "短い練習",
-              link("#daily", "英語・今日の10問") +
+              link(href("ten"), "今日の10問", "英文和訳・4択", "book") +
+              link("#daily", "英語・単語の復習10問") +
                 link("#review", "英語の復習") +
                 link("#subject/geography/review", "地理の復習"),
             ),
@@ -441,7 +467,8 @@ export function createWorkspace(app, notify, versionCard) {
             `<section class="ws-section"><h2>次のテストの習得率</h2><div class="ws-test-pair">${metric(next("weekly"), values, "weekly")}${metric(next("proficiency"), values, "proficiency")}</div></section>` +
             link(href("calendar"), "予定を管理", "", "calendar") +
             rows("直近7日の回答数", weekBars(week)) +
-            link(href("records"), "学習履歴一覧", log.length + "件", "list"),
+            link(href("records"), "学習履歴一覧", log.length + "件", "list") +
+            link(href("tenlog"), "今日の10問の履歴", Object.keys(meta.translations || {}).length + "日分", "book"),
         );
       } else if (page === "records") {
         const log = allHistory();
@@ -737,7 +764,7 @@ export function createWorkspace(app, notify, versionCard) {
           lead("バックアップと復元", back(href("data"), "データ")) +
             rows(
               "全教科のバックアップ",
-              '<p>教材・学習履歴・評価・予定・設定をまとめて保存します。</p><button id="export-all" class="primary">全教科をまとめて保存</button>',
+              '<p>教材・学習履歴・今日の10問の履歴・評価・予定・設定をまとめて保存します。</p><button id="export-all" class="primary">全教科をまとめて保存</button>',
             ) +
             link(
               href("transfer"),

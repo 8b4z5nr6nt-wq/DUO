@@ -1,3 +1,4 @@
+import { mergeTen } from "./translation-history.js";
 import { courses, itemId } from "./library-model.js";
 import { exportLibrary, importPlan } from "./library-transfer.js";
 
@@ -110,6 +111,8 @@ export function mergeLibraries(
         ? q.tests
         : rows(p.tests, q.tests, r?.tests, byId, "テスト"),
   };
+  if (p.translations || q.translations)
+    preferences.translations = mergeTen(p.translations, q.translations);
   const subjects = { ...remote.subjects };
   for (const [id, a] of Object.entries(local.subjects)) {
     const b = remote.subjects[id],

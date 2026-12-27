@@ -90,7 +90,7 @@ async function swipe(page, side) {
   }
 }
 
-test("メニューは閉じている間項目を隠し、Escと選択で閉じ、今日の10問の空状態を表示", async ({
+test("メニューは閉じている間項目を隠し、Escと選択で閉じ、単語の復習10問の空状態を表示", async ({
   page,
 }) => {
   await page.goto("/#home");
@@ -105,7 +105,7 @@ test("メニューは閉じている間項目を隠し、Escと選択で閉じ�
   await expect(
     page.getByRole("button", { name: "メニューを開く" }),
   ).toBeFocused();
-  await navigate(page, "今日の10問");
+  await navigate(page, "単語の復習10問");
   await expect(
     page.getByText("対象の単語がまだありません。", { exact: false }),
   ).toBeVisible();
@@ -222,7 +222,7 @@ test("引用符と通貨記号は入力欄に用意し、文字部分を入力�
     "“Hello” costs $25.",
   );
 });
-test("今日の10問はキーボードで覚えた単語を日本語から英語で出し通常設定を保持", async ({
+test("単語の復習10問はキーボードで覚えた単語を日本語から英語で出し通常設定を保持", async ({
   page,
 }) => {
   await seed(page, [
@@ -245,7 +245,7 @@ test("今日の10問はキーボードで覚えた単語を日本語から英語
     page.getByRole("heading", { name: "学習結果", exact: true }),
   ).toBeVisible();
   const before = (await stored(page)).settings;
-  await navigate(page, "今日の10問");
+  await navigate(page, "単語の復習10問");
   await expect(page.locator(".prompt")).toHaveText("月");
   await expect(page.locator("#answer")).toBeVisible();
   expect((await stored(page)).settings).toEqual(before);

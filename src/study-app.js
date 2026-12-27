@@ -278,6 +278,7 @@ export function createStudyApp(
         .map(row)
         .join("")}</details></div>`;
   }
+  const dailyTitle = geography ? "復習10問" : "単語の復習10問";
   function home() {
     const days = weekActivity(state.sessions);
     const today = days.at(-1).count;
@@ -298,7 +299,8 @@ export function createStudyApp(
       <div class="home-links">
       ${actionRow(href("setup"), "scope", "範囲・方法", `<span>${state.items.length} 件登録済み</span>`)}
       ${actionRow(href("review"), "review", "復習", reviewCount + " 問")}
-      ${actionRow(href("daily"), "daily", "今日の10問")}
+      ${geography ? "" : actionRow("#hub/ten", "daily", "今日の10問", "英文和訳・4択")}
+      ${actionRow(href("daily"), "daily", dailyTitle)}
       ${geography ? "" : actionRow(href("schedule"), "calendar", "学習予定", quiz?.date || "小テスト・考査")}
       </div></div>`;
     bindResume();
@@ -882,8 +884,8 @@ export function createStudyApp(
   async function daily() {
     if (study) {
       app.innerHTML =
-        title("今日の10問") +
-        `<section class="card"><p>途中の学習があります。記録して終了してから始められます。</p>${resumeLink()}<button id="finish-for-daily">学習を終了して今日の10問へ</button></section>`;
+        title(dailyTitle) +
+        `<section class="card"><p>途中の学習があります。記録して終了してから始められます。</p>${resumeLink()}<button id="finish-for-daily">学習を終了して${dailyTitle}へ</button></section>`;
       $("#finish-for-daily").onclick = async () => {
         await finish();
         if (!study) go("daily");
@@ -895,11 +897,11 @@ export function createStudyApp(
     const dailyLabel = geography ? "問題" : "単語";
     if (!queue.length) {
       app.innerHTML =
-        title("今日の10問") +
+        title(dailyTitle) +
         `<section class="card"><p>対象の${dailyLabel}がまだありません。キーボード回答で「覚えた」と評価した${dailyLabel}から出題します。</p><p>10件未満の場合は、対象の${dailyLabel}だけを出題します。</p>${link("setup", "学習設定へ")}${link("data", dailyLabel + "を登録する")}</section>`;
       return;
     }
-    app.innerHTML = title("今日の10問", "準備中…");
+    app.innerHTML = title(dailyTitle, "準備中…");
     const session = {
       id: crypto.randomUUID(),
       started: Date.now(),
@@ -1307,7 +1309,7 @@ export function createStudyApp(
     }
     const item = current(),
       prompt = study.direction === "en-ja" ? item.en : item.ja;
-    app.innerHTML = `<div class="learning${study.inputMode === "text" ? " keyboard-study" : ""}">${studyHeader(study.dailyDate ? "今日の10問" : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の回答の記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
+    app.innerHTML = `<div class="learning${study.inputMode === "text" ? " keyboard-study" : ""}">${studyHeader(study.dailyDate ? dailyTitle : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の回答の記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
     if (canShowBoard) {
       const multi = document.createElement("button");
       multi.textContent = "6問表示";

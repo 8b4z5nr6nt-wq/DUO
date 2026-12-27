@@ -1,0 +1,372 @@
+.goal-pair {
+  grid-column: 1/-1;
+  display: grid;
+  align-items: center;
+  gap: 0 32px;
+}
+.ten-launch,
+.ten-box,
+#app .ten-choices button {
+  border: 1px solid var(--rim);
+  border-radius: 18px;
+  background: var(--glass);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.ten-launch {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+}
+.ten-icon {
+  width: 54px;
+  display: block;
+}
+.ten-launch strong {
+  font-size: 1.14rem;
+  letter-spacing: -0.02em;
+}
+.ten-launch small {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.ten-launch i,
+.ten-ref i {
+  font-size: 1.45rem;
+  font-style: normal;
+  color: var(--accent);
+}
+.ten-resume {
+  text-align: right;
+  color: var(--accent);
+}
+.ten-resume b {
+  font-size: 1.16rem;
+}
+.ten-resume small {
+  color: inherit;
+  font-weight: 700;
+}
+@media (min-width: 740px) {
+  .goal-pair {
+    grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
+  }
+  .ten-launch {
+    padding: 19px;
+  }
+  .ws-history > .ws-row:last-child {
+    grid-column: 1/-1;
+    margin-top: 0;
+  }
+}
+@media (max-width: 360px) {
+  .ten-launch {
+    gap: 8px;
+    padding: 10px;
+  }
+  .ten-icon {
+    width: 42px;
+  }
+}
+#app > :is(.ws-ten, .ws-tenlog) {
+  max-width: 44rem;
+  margin-block: 0 auto;
+  overflow-wrap: anywhere;
+}
+.ten-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.ten-bar :is(h2, label),
+#app .ten-bar h2 {
+  margin: 0;
+}
+.ten-bar label,
+.ten-history-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+  font-weight: 620;
+  cursor: pointer;
+  min-height: 44px;
+}
+.ten-history-link {
+  color: var(--accent);
+  text-decoration: none;
+  border-radius: 12px;
+  background: var(--glass);
+  padding: 0 12px;
+}
+.ten-history-link svg {
+  width: 20px;
+}
+.ten-steps {
+  display: flex;
+  gap: 5px;
+  margin: 8px 0 17px;
+}
+.ten-steps i {
+  height: 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+  flex: 1;
+}
+.ten-steps .hit {
+  background: var(--good);
+}
+.ten-steps .miss {
+  background: var(--danger);
+}
+.ten-steps .here {
+  background: var(--accent);
+}
+.ten-box {
+  padding: clamp(14px, 3vw, 24px);
+  margin-bottom: 14px;
+}
+.ten-question p,
+.ten-caption {
+  color: var(--muted);
+  margin: 0;
+  font-weight: 540;
+  font-size: 0.88rem;
+}
+.ten-caption {
+  text-align: center;
+  margin-top: 14px;
+  color: var(--ink);
+}
+#app .ten-sentence {
+  font:
+    640 clamp(1.23rem, 3.3vw, 1.72rem)/1.4 system-ui,
+    sans-serif;
+  letter-spacing: -0.015em;
+  display: block;
+  margin: 8px 0 0;
+  color: var(--ink);
+}
+.ten-sentence mark {
+  color: var(--accent);
+  background: var(--active);
+  border-radius: 4px;
+}
+.ten-choices {
+  display: grid;
+  gap: 10px;
+}
+#app .ten-choices button {
+  width: 100%;
+  font-size: 1rem;
+  text-align: left;
+  font-weight: 550;
+  padding: 12px 15px;
+  line-height: 1.55;
+  min-height: 58px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  opacity: 1;
+  border-radius: 14px;
+}
+#app .ten-choices button:disabled {
+  cursor: default;
+}
+.ten-choices button b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--active);
+  border-radius: 9px;
+  color: var(--accent);
+}
+.ten-choices button strong {
+  font-size: 0.8rem;
+}
+#app .ten-choices .hit,
+.ten-right,
+.ten-verdict.hit {
+  color: var(--good);
+}
+#app .ten-choices .miss,
+.ten-wrong,
+.ten-verdict.miss {
+  color: var(--danger);
+}
+#app .ten-choices .hit {
+  background: var(--good-bg);
+  border-color: currentColor;
+}
+#app .ten-choices .miss {
+  background: var(--bad-bg);
+  border-color: currentColor;
+}
+#app .ten-choices :is(.hit, .miss) b {
+  background: var(--glass);
+  color: inherit;
+}
+@media (hover: hover) {
+  #app .ten-choices button:enabled:hover,
+  .ten-launch:hover,
+  .ten-day:hover {
+    border-color: var(--accent);
+    background: var(--active);
+  }
+}
+.ten-notes {
+  background: var(--glass);
+  border-radius: 16px;
+  padding: 4px 18px 12px;
+  margin-top: 12px;
+}
+#app .ten-notes h3 {
+  font-size: 0.87rem;
+  margin: 14px 0 4px;
+  color: var(--muted);
+}
+.ten-ref {
+  display: grid;
+  gap: 0 10px;
+  grid-template-columns: 4.6em 1fr auto;
+  align-items: baseline;
+  padding: 10px 0;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+.ten-ref b {
+  font-size: 1.08rem;
+  color: var(--accent);
+}
+.ten-ref span {
+  grid-column: 2;
+  font-size: 0.93rem;
+}
+.ten-ref small {
+  color: var(--muted);
+}
+.ten-ref i {
+  grid-area: 1/3/3/4;
+  align-self: center;
+}
+.ten-review summary {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+}
+.ten-review summary::-webkit-details-marker {
+  display: none;
+}
+.ten-review summary::before {
+  content: "＋";
+  float: right;
+}
+.ten-review[open] summary::before {
+  content: "−";
+}
+#app .ten-review .ten-sentence {
+  font-size: 1.12rem;
+}
+.ten-review small {
+  display: block;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.ten-review p {
+  margin: 12px 0 0;
+}
+.ten-review .ten-notes {
+  padding: 0;
+}
+.ten-verdict {
+  font-weight: 720;
+}
+.ten-result .ten-bar {
+  margin-top: 0;
+}
+.ten-result p {
+  margin: 0;
+}
+#app .ten-result h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.ten-score {
+  font-size: 2.6rem;
+  font-weight: 770;
+  line-height: 1.28;
+}
+.ten-score small {
+  font-size: 1rem;
+}
+.ten-day {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px 6px;
+  text-decoration: none;
+}
+.ten-day .ten-steps {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.ten-day strong {
+  color: var(--accent);
+}
+.ten-empty {
+  text-align: center;
+}
+.ten-empty svg {
+  margin: auto;
+}
+.ten-home {
+  width: 100%;
+  text-align: center;
+}
+@media (max-width: 540px) {
+  #app .ten-choices button {
+    padding: 10px;
+    gap: 8px;
+    font-size: 0.94rem;
+  }
+  .ten-choices button b {
+    width: 26px;
+    height: 26px;
+  }
+  .ten-choices {
+    gap: 8px;
+  }
+  .ten-bar {
+    margin: 8px 0;
+  }
+  .ten-day {
+    font-size: 0.9rem;
+  }
+}
+#ten-search {
+  width: 100%;
+  margin-bottom: 16px;
+  font-size: 1rem;
+}
+.ten-day small {
+  grid-column: 1/-1;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.ten-review time {
+  display: block;
+  font-size: 0.86rem;
+  margin-bottom: 6px;
+  color: var(--muted);
+}

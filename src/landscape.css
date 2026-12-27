@@ -586,7 +586,7 @@ body:has(.workspace) header :is(.version-badge, #connection) {
     height: auto;
   }
 }
-:root[data-study-background="plain"] body:has(.learning) .panorama {
+:root[data-study-background="plain"] body:has(.learning, .ws-ten .ten-question) .panorama {
   display: none;
 }
 
