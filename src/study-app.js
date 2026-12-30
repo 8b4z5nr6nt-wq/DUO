@@ -24,6 +24,7 @@ import {
 } from "./schedule.js";
 import { prepareImport, applyImport } from "./materials.js";
 import { bindCardSwipe, bindCardTap, showCardAnswer } from "./swipe.js";
+import { inkResultHTML, bindInkReview } from "./ink-review.js";
 import { notebook, bindNotebook } from "./pen-study.js";
 import { emptyDrawing, hasInk, mountHandwriting } from "./handwriting.js";
 import {
@@ -431,7 +432,7 @@ export function createStudyApp(
               ["card", "カード形式", "自分で採点"],
               ["choice", "4択", multiChoiceLayout.matches ? "最大6問を同時表示" : "選んで回答"],
               ["text", "タイピング", "文字で入力"],
-              ["handwriting", "手書き", "ペン・指で自己採点"],
+              ["handwriting", "手書き", "ペン・指で自動判定"],
             ]
               .map(
                 ([mode, name, description]) =>
@@ -479,7 +480,7 @@ export function createStudyApp(
           </div>
         </section>
         ${sheet("range-sheet", "学習範囲", `<button type="button" id="clear-range">全範囲に戻す</button>${scheduleField()}<div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div><p id="range-feedback" class="muted" role="status"></p><button type="button" id="choose-range">一覧から個別に選択</button>`)}
-        ${sheet("options-sheet", "詳細設定", `<fieldset><legend>タイマー・ヒント</legend>${timingFields(state.settings)}</fieldset><label>回答方法<select name="answerMode" aria-label="回答方法"><option value="text">タイピング</option><option value="scribble">スクリブル（iPadで文字変換・自動採点）</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">手書きノート（Apple Pencil・指で自己採点）</option></select></label><details><summary>回答方法のヘルプ</summary><p>ランダムでは正答率が低い問題を少し優先します。4択には別解や重複を除いた誤答候補が3件必要です。手書きはノートに直接書いて自己採点します。スクリブルはiPadで文字に変換し、自動採点します。</p></details><details><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>`)}
+        ${sheet("options-sheet", "詳細設定", `<fieldset><legend>タイマー・ヒント</legend>${timingFields(state.settings)}</fieldset><label>回答方法<select name="answerMode" aria-label="回答方法"><option value="text">タイピング</option><option value="scribble">スクリブル（iPadで文字変換・自動採点）</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">手書きノート（Apple Pencil・指で自動判定）</option></select></label><details><summary>回答方法のヘルプ</summary><p>ランダムでは正答率が低い問題を少し優先します。4択には別解や重複を除いた誤答候補が3件必要です。手書きはノートの筆跡を端末内で自動判定します。初回に約29 MBを読み込みます。読み取りが難しい場合は自己採点できます。スクリブルはiPadで文字に変換し、自動採点します。</p></details><details><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>`)}
         <div class="study-startbar"><p id="target-count" aria-live="polite"></p><button class="primary" type="submit">${study ? "今の学習を終了して新しく開始" : "学習を開始"}${icon("play")}</button></div>
       </form>`;
     bindSheets($("#setup-form"));
@@ -511,7 +512,7 @@ export function createStudyApp(
         tile.setAttribute("aria-pressed", String(tile.dataset.format === selected));
         if (tile.dataset.format === "handwriting") {
           tile.querySelector(".mode-label").textContent = mode === "scribble" ? "手書き入力" : "手書き";
-          tile.querySelector("small").textContent = mode === "scribble" ? "スクリブル・自動採点" : "ペン・指で自己採点";
+          tile.querySelector("small").textContent = mode === "scribble" ? "スクリブル・自動採点" : "ペン・指で自動判定";
         }
       }
       const dir = $("#direction-toggle");
@@ -1467,6 +1468,11 @@ export function createStudyApp(
         if ($("#retry-now"))
           $("#retry-now").onclick = () => recordAndContinue(suggestedRating, true);
       }
+      if (study.inputMode === "handwriting") {
+        bindInkReview(app, study, item, async (grade, reading) => {
+          if (await recordAttempt(grade === "correct" ? 2 : 0, grade, false, null, reading)) next();
+        });
+      }
       for (const button of app.querySelectorAll("[data-pen-grade]")) {
         button.onclick = () => {
           const grade = button.dataset.penGrade;
@@ -1546,6 +1552,7 @@ export function createStudyApp(
       const disabled = study.paused ? "disabled" : "";
       return `<div class="pen-review">
         <h2>${status}</h2>
+        ${!study.timedOut && hasInk(study.drawing) ? inkResultHTML() : ""}
         <div class="pen-solution"><strong>正解</strong><div>${result.answers.map(esc).join("<br>")}</div></div>
         <h3>あなたの回答</h3>
         ${drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review")}
@@ -1553,6 +1560,8 @@ export function createStudyApp(
         <details class="study-disclosure"><summary>正誤と手応えを別々に記録する</summary>${grading}</details>
         <div class="pen-actions">
           <button data-pen-grade="retry" aria-label="書き直す" aria-describedby="retry-note" ${disabled}>書き直す<small id="retry-note">${study.timedOut ? "時間切れ" : "不正解"}で記録</small></button>
+          <button id="ink-change" hidden>判定を変更</button>
+          <button id="ink-next" class="primary" hidden>次へ</button>
           <button data-pen-grade="incorrect" ${disabled}>不正解</button>
           <button class="primary" data-pen-grade="correct" ${disabled}>正解</button>
         </div>
@@ -1571,7 +1580,7 @@ export function createStudyApp(
       ${manual ? grading : `${suggested}<details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`}
       ${manual ? "" : `<details class="study-disclosure"><summary>判定の詳細</summary><p>正解を記録するたびに習得度が1段階上がります。表記の一致率は復習間隔の目安です。</p>${feedback || result.exact ? "" : diffHTML(study.answer, answerText())}</details>`}`;
   }
-  async function recordAttempt(rating, correctness, retry = false, slot = null) {
+  async function recordAttempt(rating, correctness, retry = false, slot = null, reading = "") {
     if (study.paused || busy) return false;
     captureAnswer();
     const item = slot ? study.queue[slot.index] : current(),
@@ -1584,7 +1593,7 @@ export function createStudyApp(
         section: item.section,
         prompt: study.direction === "en-ja" ? item.en : item.ja,
         correctAnswer: study.direction === "en-ja" ? item.ja : item.en,
-        answer: study.inputMode === "handwriting" ? "" : (slot?.answer ?? study.answer),
+        answer: study.inputMode === "handwriting" ? reading : (slot?.answer ?? study.answer),
         inputMode: study.inputMode,
         ...(study.inputMode === "handwriting"
           ? { drawing: structuredClone(study.drawing) }
@@ -1834,7 +1843,7 @@ export function createStudyApp(
   }
   function sessionHTML(s, summary = true) {
     const a = s.attempts;
-    return `<section class="card"><h2>${fmt(s.started)}</h2><p>${directionLabel(s.direction)} · ${a.length} 回答${s.ended ? "" : " · 途中"}</p>${summary ? outcomeSummary(a) : ""}${a.map((x) => `<details><summary>${type(x)} ${x.number} · ${ratings[x.rating]} · ${{ correct: "正解", incorrect: "不正解", unknown: "保留", skip: "スキップ", timeout: "時間切れ" }[outcome(x)]} ${x.retry ? "（再挑戦）" : ""}</summary><p>${fmt(x.at)} · ヒント ${x.hints} ${x.hintUnit === "word" ? "語" : "文字"}</p><p>問題: ${esc(x.prompt)}</p>${x.inputMode === "handwriting" ? `<p>回答：手書き</p>${drawingHTML(x.drawing, "保存した手書き回答")}` : `<p>回答: ${esc(x.answer || "（未回答）")}</p>`}<p>正解: ${esc(x.correctAnswer)}</p></details>`).join("")}</section>`;
+    return `<section class="card"><h2>${fmt(s.started)}</h2><p>${directionLabel(s.direction)} · ${a.length} 回答${s.ended ? "" : " · 途中"}</p>${summary ? outcomeSummary(a) : ""}${a.map((x) => `<details><summary>${type(x)} ${x.number} · ${ratings[x.rating]} · ${{ correct: "正解", incorrect: "不正解", unknown: "保留", skip: "スキップ", timeout: "時間切れ" }[outcome(x)]} ${x.retry ? "（再挑戦）" : ""}</summary><p>${fmt(x.at)} · ヒント ${x.hints} ${x.hintUnit === "word" ? "語" : "文字"}</p><p>問題: ${esc(x.prompt)}</p>${x.inputMode === "handwriting" ? `<p>${x.answer ? "手書きの読み取り　" + esc(x.answer) : "回答：手書き"}</p>${drawingHTML(x.drawing, "保存した手書き回答")}` : `<p>回答: ${esc(x.answer || "（未回答）")}</p>`}<p>正解: ${esc(x.correctAnswer)}</p></details>`).join("")}</section>`;
   }
   function outcomeSummary(attempts) {
     if (!attempts.length) return '<p class="muted">回答はまだありません。</p>';

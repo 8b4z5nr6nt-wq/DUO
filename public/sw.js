@@ -12,6 +12,9 @@ function assetType(url) {
   const path = new URL(url).pathname;
   if (path.endsWith(".js")) return /javascript/i;
   if (path.endsWith(".css")) return /text\/css/i;
+  // Cache the optional, versioned handwriting assets only after first use.
+  if (path.endsWith(".wasm")) return /application\/(wasm|octet-stream)/i;
+  if (path.endsWith(".onnx")) return /(?:application|binary)\/octet-stream|application\/onnx|^$/i;
   if (path.endsWith(".png")) return /image\/png/i;
   if (path.endsWith(".webmanifest"))
     return /application\/(manifest\+json|json)/i;

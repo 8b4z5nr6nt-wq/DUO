@@ -399,3 +399,88 @@ body > #app:has(> .pen-study) {
   font-size: 11px;
   font-weight: 500;
 }
+
+.ink-reading {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 10px 14px;
+  margin: 8px 0 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+}
+.ink-verdict {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--ink);
+  font-size: clamp(16px, 2vw, 23px);
+}
+#ink-verdict {
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: var(--active);
+  font-size: 16px;
+}
+.ink-reading[data-result="correct"] #ink-verdict {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.ink-reading[data-result="incorrect"] #ink-verdict {
+  background: var(--bad-bg);
+  color: var(--danger);
+}
+#app .ink-reading button {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+#app .ink-reading #ink-edit {
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#app #ink-advice {
+  grid-column: 1/-1;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 0;
+}
+#ink-correction {
+  grid-column: 1/-1;
+  margin-top: 8px;
+}
+#ink-correction:not([hidden]) {
+  display: flex;
+  gap: 6px;
+}
+#ink-revision {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+}
+@media (max-width: 560px) {
+  .ink-reading {
+    padding: 6px 10px;
+    column-gap: 5px;
+  }
+  .ink-verdict {
+    gap: 4px 8px;
+  }
+  #app .ink-reading button {
+    padding: 4px;
+    font-size: 12px;
+  }
+  #app #ink-change {
+    font-size: 13px;
+  }
+  #ink-verdict {
+    font-size: 14px;
+  }
+}

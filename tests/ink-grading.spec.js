@@ -1,0 +1,197 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import {
+  navigate,
+  setKind,
+  setCount,
+  setDirection,
+  sheet,
+  closeSheet,
+} from "../scripts/browser-navigation.mjs";
+
+const ink = JSON.parse(
+  readFileSync(new URL("./fixtures/pen-strokes.json", import.meta.url)),
+);
+async function setup(page, items, direction = "ja-en") {
+  await page.goto("/#data");
+  await page
+    .locator("#import-text")
+    .fill(
+      JSON.stringify(
+        items.map(([en, ja], i) => ({
+          section: 1,
+          number: i + 1,
+          kind: "word",
+          en,
+          ja,
+        })),
+      ),
+    );
+  await page.locator("#preview-import").click();
+  await page.locator("#apply-import").click();
+  await expect(
+    page.getByText(items.length + " 件登録済み", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("#connection")).toContainText("オフライン準備完了");
+  await navigate(page, "学習");
+  await setKind(page, "word");
+  await setDirection(page, direction);
+  await page.locator("[data-format=handwriting]").click();
+  await setCount(page, String(items.length));
+  await sheet(page, "options-sheet");
+  await page.getByLabel("時間制限を使う").uncheck();
+  await page.getByLabel("ヒントを使う").uncheck();
+  await closeSheet(page);
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+}
+
+async function write(page, ...words) {
+  const canvas = page.locator("#handwriting-answer");
+  await expect(canvas).toHaveAttribute("aria-disabled", "false");
+  await canvas.evaluate(
+    (el, lines) => {
+      const rect = el.getBoundingClientRect();
+      const scale = Math.min(1.55, rect.width / 108, rect.height / 160);
+      for (const [row, strokes] of lines.entries())
+        for (const stroke of strokes) {
+          for (const [i, [x, y]] of stroke.entries()) {
+            const last = i === stroke.length - 1;
+            el.dispatchEvent(
+              new PointerEvent(
+                i === 0 ? "pointerdown" : last ? "pointerup" : "pointermove",
+                {
+                  bubbles: true,
+                  cancelable: true,
+                  pointerType: "pen",
+                  pointerId: 72,
+                  isPrimary: true,
+                  pressure: last ? 0 : 0.54,
+                  button: 0,
+                  buttons: last ? 0 : 1,
+                  clientX: rect.left + rect.width * 0.09 + scale * x,
+                  clientY: rect.top + scale * (13 + y + row * 58),
+                },
+              ),
+            );
+          }
+        }
+    },
+    words.map((w) => ink[w]),
+  );
+  await page.getByRole("button", { name: "回答を確認", exact: true }).click();
+  await expect(page.locator(".ink-reading")).toHaveAttribute(
+    "data-result",
+    /^(correct|incorrect|unknown)$/,
+    { timeout: 20000 },
+  );
+}
+async function attempts(page) {
+  await expect(
+    page.getByRole("heading", { name: "学習結果", exact: true }),
+  ).toBeVisible();
+  return page.evaluate(async () => {
+    const db = await new Promise((ok) => {
+      const r = indexedDB.open("duo-personal", 1);
+      r.onsuccess = () => ok(r.result);
+    });
+    const state = await new Promise((ok) => {
+      const r = db.transaction("state").objectStore("state").get("current");
+      r.onsuccess = () => ok(r.result);
+    });
+    db.close();
+    return state.sessions.at(-1).attempts;
+  });
+}
+
+test("筆跡を端末内で自動判定し、英単語の正誤と手動変更を記録する", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(65000);
+  await setup(page, [
+    ["cat", "猫"],
+    ["dog", "犬"],
+    ["bird", "鳥"],
+    ["cat book", "猫の本"],
+  ]);
+  await write(page, "cat");
+  await expect(page.locator("#ink-text")).toContainText("cat");
+  await expect(page.locator("#correctness")).toHaveValue("correct");
+  await page.locator("#ink-next").click();
+  await write(page, "book");
+  await expect(page.locator("#ink-text")).toContainText("book");
+  await expect(page.locator("#correctness")).toHaveValue("incorrect");
+  await page.locator("#ink-next").click();
+  await write(page, "cat");
+  await page.locator("#ink-change").click();
+  await page.locator("[data-pen-grade=correct]").click();
+  await expect(page.locator("#handwriting-answer")).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await page.locator("#pause").click();
+  await write(page, "cat", "book");
+  await expect(page.locator("#ink-text")).toContainText("cat book");
+  await page.locator("#ink-next").click();
+  const records = await attempts(page);
+  expect(records.map((a) => a.correctness)).toEqual([
+    "correct",
+    "incorrect",
+    "correct",
+    "correct",
+  ]);
+  expect(records.map((a) => a.answer)).toEqual(["cat", "book", "", "cat book"]);
+  expect(records.map((a) => a.rating)).toEqual([2, 0, 2, 2]);
+  expect(records[3].drawing.strokes.length).toBe(
+    ink.cat.length + ink.book.length,
+  );
+});
+
+test("日本語の読み取りと修正、読めない線の自己採点", async ({ page }) => {
+  test.setTimeout(50000);
+  await setup(
+    page,
+    [
+      ["Japan", "日本"],
+      ["river", "川"],
+      ["mountain", "山"],
+    ],
+    "en-ja",
+  );
+  await write(page, "日本");
+  await expect(page.locator("#ink-text")).toContainText("日本");
+  await expect(page.locator("#correctness")).toHaveValue("correct");
+  await page.locator("#ink-next").click();
+  await write(page, "山");
+  await expect(page.locator("#correctness")).toHaveValue("incorrect");
+  await page.locator("#ink-edit").click();
+  await expect(page.locator("#ink-next")).toBeDisabled();
+  await page.locator("#ink-revision").fill("川");
+  await page.getByRole("button", { name: "再判定" }).click();
+  await expect(page.locator("#correctness")).toHaveValue("correct");
+  await page.locator("#ink-next").click();
+  await write(page, "line");
+  await expect(page.locator("#correctness")).toHaveValue("unknown");
+  await expect(page.locator("#ink-next")).toBeHidden();
+  await page.locator("[data-pen-grade=incorrect]").click();
+  expect((await attempts(page)).map((a) => a.correctness)).toEqual([
+    "correct",
+    "correct",
+    "incorrect",
+  ]);
+});
+
+test("文字認識を使えない端末でも手動で採点できる", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "Worker", { value: undefined });
+  });
+  await setup(page, [["book", "本"]]);
+  await write(page, "book");
+  await expect(page.locator("#ink-advice")).toContainText(
+    "文字認識を利用できません",
+  );
+  await expect(page.locator("#correctness")).toHaveValue("unknown");
+  await page.locator("[data-pen-grade=correct]").click();
+  const stored = await attempts(page);
+  expect(stored[0].correctness).toBe("correct");
+  expect(stored[0].drawing.strokes.length).toBe(ink.book.length);
+});

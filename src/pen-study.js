@@ -1,3 +1,4 @@
+import { prepareInkReader } from "./ink-reader.js";
 import { mountHandwriting } from "./handwriting.js";
 
 const paths = {
@@ -48,6 +49,7 @@ export function bindNotebook(form, { drawing, disabled, onCommit, onLimit }) {
       setTouch(false);
     },
     onCommit(value) {
+      if (!drawing.strokes.length && value.strokes.length) prepareInkReader();
       drawing = value;
       if (!drawing.strokes.length && erasing) setTool(false);
       refresh();
@@ -74,8 +76,8 @@ export function bindNotebook(form, { drawing, disabled, onCommit, onLimit }) {
         ? "消したい線をなぞると、ひと筆ずつ消せます"
         : empty
           ? finger
-            ? "ここにペンや指で書いてください"
-            : "ここにペンで書いてください"
+            ? "ペンや指で書くと自動判定します"
+            : "ペンで書くと自動判定します"
           : "";
   }
   function setTouch(value) {
