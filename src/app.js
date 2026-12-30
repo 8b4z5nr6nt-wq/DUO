@@ -22,6 +22,7 @@ import "./landscape.css";
 import "./setup.css";
 import "./choice-board.css";
 import "./translation.css";
+import "./pen-study.css";
 import { createWorkspace, applyDisplay } from "./workspace-ui.js";
 
 const syncGrant = takeGrant();

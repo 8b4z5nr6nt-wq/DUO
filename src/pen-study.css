@@ -1,0 +1,401 @@
+body > #app:has(> .pen-study) {
+  max-width: 1320px;
+  padding-inline: max(12px, env(safe-area-inset-left))
+    max(12px, env(safe-area-inset-right));
+}
+#app > .learning.pen-study {
+  max-width: none;
+  width: 100%;
+  touch-action: auto;
+  gap: 6px;
+}
+#app .pen-study .study-position {
+  font-size: 14px;
+}
+#app .pen-study #timer {
+  float: right;
+  font-weight: 700;
+  color: var(--ink);
+}
+#app .pen-study .study-position::after {
+  clear: both;
+  margin-bottom: 0;
+}
+#app .pen-study > .pen-sheet {
+  --pad: clamp(12px, 2vw, 26px);
+  flex: 1 1 0;
+  min-height: 0;
+  background: var(--glass);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  padding: 12px var(--pad);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  overflow-wrap: anywhere;
+}
+#app .pen-sheet:has(#answer-form) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  align-items: center;
+  padding-bottom: 0;
+}
+#app .pen-study .prompt {
+  grid-area: 1 / 1;
+  font-size: clamp(21px, 2.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 3px 0 10px;
+  max-height: 23dvh;
+  overflow: auto;
+  touch-action: pan-y pinch-zoom;
+}
+#app .pen-study .input-method {
+  grid-area: 1 / 2;
+  margin: 0 0 8px 14px;
+  font-size: 0;
+  gap: 0;
+}
+#app .pen-study #input-method {
+  max-width: 100%;
+  font-size: 14px;
+  background-color: var(--surface);
+  color: var(--ink);
+}
+#app .pen-sheet #hint {
+  grid-area: 2 / 1 / 3 / -1;
+  margin: 0 0 6px;
+  max-height: 12dvh;
+  overflow: auto;
+}
+#app .pen-sheet #answer-form {
+  display: flex;
+  flex-direction: column;
+  grid-area: 3 / 1 / 4 / -1;
+  align-self: stretch;
+  margin: 0 calc(-1 * var(--pad));
+  min-height: 0;
+}
+#app .pen-sheet #answer-form .row:empty {
+  display: none;
+}
+.ink-tools {
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  padding: 6px var(--pad);
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#app .ink-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: none;
+  background: transparent;
+  font-size: 14px;
+  padding: 6px 13px;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+#app .ink-tools svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+}
+#app .ink-tools #ink-touch {
+  margin-inline-start: auto;
+  font-size: 13px;
+  color: var(--muted);
+  border-color: var(--line);
+}
+#app .ink-tools #ink-touch[aria-pressed="true"] {
+  color: var(--accent);
+}
+#app .ink-tools #ink-undo {
+  margin-left: 12px;
+}
+#app .ink-tools button:not(#ink-touch)[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--primary-ink, white);
+}
+#app .ink-tools button:disabled {
+  opacity: 0.37;
+}
+#app .pen-study .ink-page {
+  position: relative;
+  flex: 1;
+  min-height: 155px;
+  overflow: hidden;
+}
+#app .pen-study :is(.handwriting-canvas, .handwriting-preview) {
+  --rule: color-mix(in srgb, var(--accent) 17%, transparent);
+  background:
+    linear-gradient(
+      to right,
+      transparent 3.3%,
+      color-mix(in srgb, #f08070 44%, transparent) 3.3%,
+      color-mix(in srgb, #f08070 44%, transparent) calc(3.3% + 1px),
+      transparent calc(3.3% + 1px)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 51px,
+      var(--rule) 51px 52px
+    ),
+    var(--surface);
+  border: 0;
+  color: var(--ink);
+  margin: 0;
+  max-height: none;
+}
+#app .pen-study .handwriting-canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  border-radius: 0;
+  touch-action: none;
+}
+#app .pen-study .handwriting-canvas.erasing {
+  cursor: cell;
+}
+#ink-status {
+  position: absolute;
+  top: 16px;
+  left: 5%;
+  color: var(--muted);
+  font-size: 15px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#handwriting-answer:active + #ink-status {
+  visibility: hidden;
+}
+#app .pen-review h2 {
+  font-size: 15px;
+  color: var(--muted);
+  margin: 0 0 9px;
+}
+#app .pen-review h3 {
+  font-size: 14px;
+  margin: 14px 0 6px;
+}
+#app .pen-review .handwriting-preview {
+  width: calc(100% + 2 * var(--pad));
+  margin: 0 calc(-1 * var(--pad)) 12px;
+  border-radius: 0;
+  outline: 1px solid var(--line);
+  height: auto;
+}
+.pen-solution {
+  background: var(--good-bg);
+  color: var(--good);
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  font-size: clamp(19px, 2.3vw, 28px);
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.pen-solution strong {
+  font-size: 14px;
+  flex: none;
+}
+#app .pen-study .answer-controls {
+  flex-wrap: nowrap;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 6px 10px;
+  margin-top: 2px;
+}
+#app .pen-study #finish {
+  margin-right: auto;
+  color: var(--muted);
+}
+#app .pen-study #skip {
+  order: 2;
+}
+#app .pen-study .answer-controls > .primary {
+  order: 3;
+  max-width: 360px;
+}
+#app .pen-study .answer-controls button {
+  min-height: 46px;
+  padding-inline: 14px;
+}
+.pen-actions {
+  display: flex;
+  flex: 1;
+  max-width: 760px;
+  gap: 8px;
+}
+#app .pen-actions button {
+  flex: 1;
+}
+#app .pen-actions [data-pen-grade="incorrect"] {
+  background: var(--bad-bg);
+  color: var(--danger);
+}
+#app .pen-study.scribble #answer-form {
+  padding: 0 var(--pad) 14px;
+}
+#app .pen-study .scribble-help {
+  color: var(--muted);
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+#app .pen-study.scribble #answer {
+  flex: 1;
+  min-height: 128px;
+  max-height: none;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 47px,
+      var(--line) 47px 48px
+    ),
+    var(--surface);
+  font-size: 24px;
+  padding: 0 16px;
+  line-height: 48px;
+  overflow-y: auto;
+  touch-action: pan-y pinch-zoom;
+}
+@media (max-width: 780px) {
+  #app .ink-tools :is(#ink-undo, #ink-redo, #ink-clear) span {
+    display: none;
+  }
+  #app .ink-tools button {
+    padding: 6px;
+  }
+  #app .pen-study .answer-controls button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 560px) {
+  body > #app:has(> .pen-study) {
+    padding-inline: 6px;
+  }
+  #app .pen-study .study-position {
+    font-size: 12px;
+  }
+  #app .ink-tools {
+    gap: 0;
+    padding: 3px 5px;
+    justify-content: space-around;
+  }
+  #app .ink-tools button span {
+    display: none;
+  }
+  #app .ink-tools #ink-touch,
+  #app .ink-tools #ink-undo {
+    margin: 0;
+  }
+  #app .ink-tools #ink-touch[aria-pressed="true"] {
+    background: var(--active);
+  }
+  #app .ink-tools #ink-touch[aria-pressed="false"] {
+    text-decoration: line-through;
+  }
+  #app .ink-tools #ink-touch[aria-pressed="false"] svg {
+    opacity: 0.55;
+  }
+  #app .pen-study .input-method {
+    margin-left: 4px;
+  }
+  #app .pen-study #input-method {
+    font-size: 12px;
+    padding: 6px 4px;
+    max-width: 112px;
+  }
+  #app .pen-study .prompt {
+    font-size: 19px;
+  }
+  #app .pen-study .answer-controls,
+  .pen-actions {
+    gap: 4px;
+  }
+  #app .pen-study .answer-controls {
+    padding: 4px;
+  }
+  #app .pen-study .answer-controls button {
+    padding-inline: 5px;
+    font-size: 14px;
+  }
+  #app .pen-study #finish {
+    min-width: 44px;
+  }
+  .pen-solution {
+    gap: 10px;
+    padding: 8px;
+  }
+}
+@media (max-height: 530px) {
+  #app > .learning.pen-study {
+    gap: 2px;
+  }
+  #app .pen-study .study-position {
+    font-size: 12px;
+  }
+  #app .pen-study .study-position::after {
+    margin: 2px 0 0;
+    height: 2px;
+  }
+  #app .pen-study > .pen-sheet {
+    padding-top: 2px;
+  }
+  #app .pen-study .prompt {
+    font-size: 18px;
+    margin: 0;
+  }
+  #app .pen-study .input-method {
+    margin-bottom: 2px;
+  }
+  #app .pen-study .ink-tools {
+    padding-block: 0;
+  }
+  #app .pen-study .ink-page {
+    min-height: 110px;
+  }
+  #app .pen-study .answer-controls {
+    padding-block: 1px;
+  }
+}
+
+/* A timer hint should never move the page under the tip of the pen. */
+#app .pen-study #hint.reserve-hint {
+  display: block;
+  height: 1.6em;
+  line-height: 1.6;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: auto;
+  touch-action: pan-x;
+}
+#app .pen-study #hint.reserve-hint:empty {
+  visibility: hidden;
+}
+#app .pen-actions [data-pen-grade="retry"] {
+  line-height: 1.25;
+  padding-block: 4px;
+}
+#retry-note {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}

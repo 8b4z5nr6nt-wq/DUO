@@ -180,7 +180,7 @@ test("横画面で学習方法を見比べて選び、手書きの設定も反�
   await seed(page);
   await page.goto("/#setup");
   const modes = page.getByRole("group", { name: "学習方法" });
-  for (const name of ["カード形式", "4択", "タイピング"]) {
+  for (const name of ["カード形式", "4択", "タイピング", "手書き"]) {
     const tile = modes.getByRole("button", { name, exact: true });
     await expect(tile).toBeInViewport({ ratio: 1 });
     await tile.click();

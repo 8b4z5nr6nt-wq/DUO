@@ -1,4 +1,12 @@
-import { navigate, sheet, closeSheet, setKind, setMode, setDirection, setCount } from "../scripts/browser-navigation.mjs";
+import {
+  navigate,
+  sheet,
+  closeSheet,
+  setKind,
+  setMode,
+  setDirection,
+  setCount,
+} from "../scripts/browser-navigation.mjs";
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -13,9 +21,11 @@ async function setup(page, { mode = "handwriting", count = "1", limit } = {}) {
   await navigate(page, "学習");
   await setKind(page, "word");
   await setDirection(page, "ja-en");
-  await setMode(page, mode);
+  if (mode === "handwriting")
+    await page.locator("[data-format=handwriting]").click();
+  else await setMode(page, mode);
   await setCount(page, count);
-  await sheet(page,"options-sheet");
+  await sheet(page, "options-sheet");
   await page.getByLabel("ヒントを使う").uncheck();
   await page.getByLabel("時間制限を使う").setChecked(limit !== undefined);
   if (limit !== undefined)
@@ -26,7 +36,9 @@ async function setup(page, { mode = "handwriting", count = "1", limit } = {}) {
 
 const answerCanvas = (page) => page.locator("#handwriting-answer");
 const selectMethod = (page, mode) =>
-  page.getByRole("combobox", { name: "入力方法", exact: true }).selectOption(mode);
+  page
+    .getByRole("combobox", { name: "入力方法", exact: true })
+    .selectOption(mode);
 async function raster(canvas) {
   await settleCanvas(canvas);
   const data = await canvas.evaluate(
@@ -190,7 +202,11 @@ test("ペンで書き、戻す・消す・一時停止・画面サイズ変更�
   await page.getByRole("button", { name: "ひとつ戻す", exact: true }).click();
   expect(await raster(canvas)).toBe(first);
   await page.getByRole("button", { name: "すべて消す", exact: true }).click();
-  await expect(page.locator("#ink-undo")).toBeDisabled();
+  await expect(page.locator("#ink-undo")).toBeEnabled();
+  expect(await raster(canvas)).toBe(blank);
+  await page.locator("#ink-undo").click();
+  expect(await raster(canvas)).toBe(first);
+  await page.locator("#ink-redo").click();
   expect(await raster(canvas)).toBe(blank);
   await penStroke(page, 2);
   await page.getByRole("button", { name: "一時停止", exact: true }).click();
@@ -213,8 +229,12 @@ test("ペンで書き、戻す・消す・一時停止・画面サイズ変更�
     }),
   ).toBeVisible();
   await expect(page.locator("#handwriting-review")).toBeVisible();
+  await page.locator(".pen-review summary").click();
   await expect(page.locator("#correctness")).toHaveValue("unknown");
   await page.getByRole("button", { name: "覚えた", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "学習結果", exact: true }),
+  ).toBeVisible();
   const saved = await backup(page);
   const attempt = saved.sessions.flatMap((session) => session.attempts)[0];
   expect(attempt.inputMode).toBe("handwriting");
@@ -257,9 +277,12 @@ test("回答方法を切り替えても下書きを保持し、記録と次問�
   await selectMethod(page, "handwriting");
   await penStroke(page, 2);
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
+  await page.locator(".pen-review summary").click();
   await expect(page.locator("#correctness")).toHaveValue("unknown");
   await page.getByRole("button", { name: "微妙", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "学習結果", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "学習結果", exact: true }),
+  ).toBeVisible();
   const saved = await backup(page);
   const attempts = saved.sessions.flatMap((session) => session.attempts);
   expect(attempts).toHaveLength(2);
@@ -296,8 +319,12 @@ test("指の筆跡をオフラインで記録し、履歴・再読み込み・�
   await touchStroke(page, context, browserName);
   await expect(page.locator("#ink-undo")).toBeEnabled();
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
+  await page.locator(".pen-review summary").click();
   await page.locator("#correctness").selectOption("correct");
   await page.getByRole("button", { name: "微妙", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "学習結果", exact: true }),
+  ).toBeVisible();
   const saved = await backup(page);
   const drawing = saved.sessions[0].attempts[0].drawing;
   expect(drawing.strokes).toHaveLength(1);
@@ -326,9 +353,9 @@ test("指の筆跡をオフラインで記録し、履歴・再読み込み・�
     .click();
   await expect(page.getByText("4 件登録済み")).toBeVisible();
   await navigate(page, "学習");
-  await expect(
-    page.locator("select[name=answerMode]"),
-  ).toHaveValue("handwriting");
+  await expect(page.locator("select[name=answerMode]")).toHaveValue(
+    "handwriting",
+  );
   await navigate(page, "データ");
   await page.reload();
   const restored = await openSavedInk(page);
@@ -336,9 +363,9 @@ test("指の筆跡をオフラインで記録し、履歴・再読み込み・�
   const exportedAgain = await backup(page);
   expect(exportedAgain.sessions[0].attempts[0].drawing).toEqual(drawing);
   await navigate(page, "学習");
-  await expect(
-    page.locator("select[name=answerMode]"),
-  ).toHaveValue("handwriting");
+  await expect(page.locator("select[name=answerMode]")).toHaveValue(
+    "handwriting",
+  );
 });
 
 test("手書き中の時間切れで筆跡を残し、再挑戦は白紙から始める", async ({
@@ -352,18 +379,17 @@ test("手書き中の時間切れで筆跡を残し、再挑戦は白紙から�
   ).toBeVisible({ timeout: 6000 });
   await expect(page.locator("#handwriting-review")).toBeVisible();
   await expect(page.locator("#correctness")).toHaveValue("timeout");
-  await page
-    .getByRole("button", {
-      name: "覚えてないとして記録し、その場で再挑戦",
-      exact: true,
-    })
-    .click();
+  await page.getByRole("button", { name: "書き直す", exact: true }).click();
   await expect(page.locator("#ink-undo")).toBeDisabled();
   await penStroke(page, 2);
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
+  await page.locator(".pen-review summary").click();
   await expect(page.locator("#correctness")).toHaveValue("unknown");
   await page.locator("#correctness").selectOption("correct");
   await page.getByRole("button", { name: "覚えた", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "学習結果", exact: true }),
+  ).toBeVisible();
   const saved = await backup(page);
   const attempts = saved.sessions[0].attempts;
   expect(attempts).toHaveLength(2);
@@ -377,34 +403,170 @@ test("手書き中の時間切れで筆跡を残し、再挑戦は白紙から�
 
 test.describe("手書き中の時間帯変更", () => {
   test.use({ timezoneId: "UTC", reducedMotion: "reduce" });
-  test("夕方から夜に切り替えても書いた位置を維持し、線を明るく描き直す", async ({page}) => {
-    await page.clock.install({time: new Date("2026-06-01T18:58:00Z")});
+  test("夕方から夜に切り替えても書いた位置を維持し、線を明るく描き直す", async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date("2026-06-01T18:58:00Z") });
     await demo(page);
     await setup(page);
     const root = page.locator("html");
     const canvas = answerCanvas(page);
     await expect(root).toHaveAttribute("data-light", "evening");
     await penStroke(page);
-    const sample = () => canvas.evaluate(el => {
-      const ctx = el.getContext("2d");
-      const data = ctx.getImageData(0, 0, el.width, el.height).data;
-      let count = 0, sum = 0, brightness = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        if (data[i + 3] < 160) continue;
-        count++;
-        sum += i;
-        brightness += data[i] + data[i+1] + data[i+2];
-      }
-      return {count, sum, brightness};
-    });
+    const sample = () =>
+      canvas.evaluate((el) => {
+        const ctx = el.getContext("2d");
+        const data = ctx.getImageData(0, 0, el.width, el.height).data;
+        let count = 0,
+          sum = 0,
+          brightness = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 160) continue;
+          count++;
+          sum += i;
+          brightness += data[i] + data[i + 1] + data[i + 2];
+        }
+        return { count, sum, brightness };
+      });
     await expect.poll(async () => (await sample()).count).toBeGreaterThan(0);
     const before = await sample();
     await page.clock.fastForward(122000);
     await expect(root).toHaveAttribute("data-light", "night");
-    await expect.poll(async () => (await sample()).brightness).toBeGreaterThan(before.brightness);
+    await expect
+      .poll(async () => (await sample()).brightness)
+      .toBeGreaterThan(before.brightness);
     const after = await sample();
     expect(after.count).toBe(before.count);
     expect(after.sum).toBe(before.sum);
     await expect(page.locator("#ink-undo")).toBeEnabled();
   });
+});
+
+test("手書きノートで手の接触を除外し、部分消去・復元・書き直し・正誤を記録する", async ({
+  page,
+}) => {
+  await demo(page);
+  await setup(page, { count: "2" });
+  const canvas = answerCanvas(page);
+  await expect(canvas).toBeInViewport({ ratio: 0.99 });
+  await expect(
+    page.getByRole("button", { name: "回答を確認" }),
+  ).toBeInViewport();
+  const strokeCount = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem("duo-answer:english")).drawing.strokes
+          .length,
+    );
+  const tap = (x, y, pointerType) =>
+    canvas.evaluate(
+      (el, { x, y, pointerType }) => {
+        const rect = el.getBoundingClientRect();
+        for (const type of ["pointerdown", "pointerup"]) {
+          el.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              pointerId: 516,
+              pointerType,
+              isPrimary: true,
+              button: 0,
+              clientX: rect.left + rect.width * x,
+              clientY: rect.top + rect.height * y,
+            }),
+          );
+        }
+      },
+      { x, y, pointerType },
+    );
+  await penStroke(page);
+  await expect(page.locator("#ink-touch")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await tap(0.85, 0.3, "touch");
+  expect(await strokeCount()).toBe(1);
+  await page.locator("#ink-touch").click();
+  await tap(0.85, 0.3, "touch");
+  expect(await strokeCount()).toBe(2);
+  await page.locator("#ink-eraser").click();
+  await tap(0.35, 0.53, "pen");
+  expect(await strokeCount()).toBe(1);
+  await page.locator("#ink-undo").click();
+  expect(await strokeCount()).toBe(2);
+  await page.locator("#ink-redo").click();
+  expect(await strokeCount()).toBe(1);
+  await page.locator("#ink-pen").click();
+  await penStroke(page);
+  expect(await strokeCount()).toBe(2);
+  const check = page.getByRole("button", { name: "回答を確認" });
+  await check.click();
+  await expect(page.locator(".pen-solution")).toContainText("moon garden");
+  await expect(page.locator("[data-pen-grade=correct]")).toBeInViewport();
+  await page.locator("[data-pen-grade=retry]").click();
+  await expect(canvas).toBeVisible();
+  expect(await strokeCount()).toBe(0);
+  await penStroke(page);
+  await check.click();
+  await page.locator("[data-pen-grade=correct]").click();
+  await expect(page.locator(".study-position")).toContainText("2 / 2");
+  await penStroke(page);
+  await check.click();
+  await page.locator("[data-pen-grade=incorrect]").click();
+  await expect(
+    page.getByRole("heading", { name: "学習結果", exact: true }),
+  ).toBeVisible();
+  const { sessions } = await backup(page);
+  const [first, second, third] = sessions[0].attempts;
+  expect([first.correctness, second.correctness, third.correctness]).toEqual([
+    "incorrect",
+    "correct",
+    "incorrect",
+  ]);
+  expect(second.retry).toBe(true);
+  expect(first.drawing.strokes).toHaveLength(2);
+  expect(second.drawing.strokes).toHaveLength(1);
+});
+
+test("例文をひと続きに入力でき、スクリブルと手書きの下書きは独立して残る", async ({
+  page,
+}) => {
+  await demo(page);
+  await navigate(page, "学習");
+  await setKind(page, "sentence");
+  await setDirection(page, "ja-en");
+  await page.locator("[data-format=handwriting]").click();
+  await setCount(page, "1");
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+  await penStroke(page);
+  const initial = await raster(answerCanvas(page));
+  await selectMethod(page, "scribble");
+  await expect(page.locator("textarea")).toHaveCount(1);
+  await page.locator("#answer").fill("My robot grows blue tomatoes.");
+  await selectMethod(page, "handwriting");
+  expect(await raster(answerCanvas(page))).toBe(initial);
+  await selectMethod(page, "scribble");
+  await expect(page.locator("#answer")).toHaveValue(
+    "My robot grows blue tomatoes.",
+  );
+  await page.getByRole("button", { name: "回答を確認" }).click();
+  await expect(page.locator(".pen-sheet h2").first()).toContainText(
+    "一致率 100%",
+  );
+  await page.locator("#retry-now").click();
+  await expect(page.locator("#answer")).toHaveValue("");
+  await selectMethod(page, "handwriting");
+  await expect(page.locator("#ink-undo")).toBeDisabled();
+  await penStroke(page);
+  await page.getByRole("button", { name: "回答を確認" }).click();
+  await expect(page.locator(".pen-solution")).toContainText(
+    "My robot grows blue tomatoes.",
+  );
+  await expect(page.locator(".pen-sheet .prompt")).toContainText(
+    "私のロボット",
+  );
+  await page.locator("[data-pen-grade=correct]").click();
+  await expect(
+    page.getByRole("heading", { name: "学習結果", exact: true }),
+  ).toBeVisible();
 });

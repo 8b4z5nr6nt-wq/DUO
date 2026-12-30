@@ -28,7 +28,7 @@
 }
 .mode-tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
 }
 #app #setup-form .mode-tiles button {
@@ -57,6 +57,9 @@
 }
 #app #setup-form .mode-tiles [data-format="text"] {
   --wash: #a28aef;
+}
+#app #setup-form .mode-tiles [data-format="handwriting"] {
+  --wash: #ffb53f;
 }
 .mode-tiles svg {
   width: min(85%, 110px);
@@ -231,7 +234,7 @@
   .mode-tiles {
     grid-template-columns: 1fr;
     height: 100%;
-    grid-template-rows: repeat(3, 1fr);
+    grid-template-rows: repeat(4, 1fr);
     gap: 14px;
   }
   #setup-form .mode-panel {
@@ -319,4 +322,19 @@
     white-space: normal;
     line-height: 1.3;
   }
+}
+
+
+@media (max-width: 559px) {
+  #app #setup-form .mode-tiles { gap: 6px; }
+  #app #setup-form .mode-tiles button {
+    font-size: clamp(11px, 3.28vw, 15px);
+    padding: 10px 1px;
+  }
+  #app #setup-form .mode-tiles small { display: none; }
+}
+@media (min-width: 760px) and (min-height: 590px) {
+  #app #setup-form .mode-tiles button { padding: 8px; }
+  .mode-tiles { gap: 10px; }
+  .mode-tiles svg { height: clamp(46px, 7vh, 70px); }
 }

@@ -275,3 +275,96 @@ test("destroy releases observers/listeners and never emits stale onChange callba
   s.controller.setDrawing(emptyDrawing());
   assert.equal(s.changes.length, count);
 });
+
+test("a fast eraser sweep removes crossings and dots as one reversible edit", () => {
+  const s = surface();
+  const line = (x1, y1, x2, y2) => {
+    s.pointer("pointerdown", { clientX: x1, clientY: y1 });
+    s.pointer("pointerup", { clientX: x2, clientY: y2 });
+  };
+  line(25, 165, 580, 165);
+  line(320, 235, 320, 235);
+  line(25, 275, 580, 275);
+  const ink = s.controller.getDrawing();
+  s.controller.setEraser(true);
+  line(310, 40, 310, 245);
+  const erased = s.controller.getDrawing();
+  assert.deepEqual(erased.strokes, [ink.strokes[2]]);
+  s.controller.undo();
+  assert.deepEqual(s.controller.getDrawing(), ink);
+  s.controller.redo();
+  assert.deepEqual(s.controller.getDrawing(), erased);
+  s.controller.clear();
+  assert.equal(s.controller.getDrawing().strokes.length, 0);
+  s.controller.undo();
+  assert.deepEqual(s.controller.getDrawing(), erased);
+  s.controller.setEraser(false);
+  line(75, 100, 155, 235);
+  assert.equal(s.controller.canRedo(), false);
+  s.controller.destroy();
+});
+
+test("ink is appended without repainting or saving the whole page per sample", () => {
+  const snapshots = [];
+  const s = surface({
+    onChange: undefined,
+    onCommit: (d) => snapshots.push(d),
+  });
+  s.flush();
+  s.pointer("pointerdown");
+  s.flush();
+  s.calls.length = 0;
+  for (let i = 0; i < 8; i++) {
+    s.pointer("pointermove", { clientX: 180 + i * 10 });
+    s.flush();
+  }
+  assert.equal(snapshots.length, 0);
+  assert.equal(s.calls.filter(([cmd]) => cmd === "stroke").length, 8);
+  assert.equal(s.calls.filter(([cmd]) => cmd === "clearRect").length, 0);
+  s.pointer("pointerup", { clientX: 250 });
+  assert.equal(snapshots.length, 1);
+  assert.deepEqual(s.controller.getDrawing(), snapshots[0]);
+  s.controller.destroy();
+});
+
+test("resized margins accept new ink and undo restores the original dimensions", () => {
+  const s = surface();
+  s.pointer("pointerdown");
+  s.pointer("pointerup");
+  const original = s.controller.getDrawing();
+  s.rect.height = 800;
+  s.resize();
+  s.flush();
+  s.pointer("pointerdown", { clientY: 788 });
+  s.pointer("pointerup", { clientY: 788 });
+  const resized = s.controller.getDrawing();
+  assert.equal(resized.strokes.length, 2);
+  assert.ok(resized.strokes[1][0].y > 0.95);
+  assert.equal(resized.strokes[0][0].x, 0.25);
+  assert.equal(resized.strokes[0][0].y, 0.40625);
+  s.controller.undo();
+  assert.deepEqual(s.controller.getDrawing(), original);
+  s.controller.destroy();
+});
+
+test("preview removes vertical whitespace without changing scale or the saved ink", () => {
+  const drawing = {
+    ...emptyDrawing(),
+    height: 920,
+    strokes: [
+      [
+        { x: 0.1, y: 0.72, p: 0.4 },
+        { x: 0.2, y: 0.82, p: 0.5 },
+      ],
+    ],
+  };
+  const preview = surface({ drawing, readOnly: true, trimMargins: true });
+  const copy = preview.controller.getDrawing();
+  assert.equal(copy.width, drawing.width);
+  assert.ok(copy.height < 200);
+  const [start, end] = copy.strokes[0];
+  assert.ok(Math.abs((end.y - start.y) * copy.height - 92) < 0.001);
+  assert.equal(drawing.height, 920);
+  assert.equal(drawing.strokes[0][0].y, 0.72);
+  preview.controller.destroy();
+});

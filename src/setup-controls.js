@@ -18,6 +18,15 @@ const illustrations = {
     <path d="m25 29 3 3 5-6m8 3h26" stroke="white" stroke-width="2.5"/>
   </g>
   <path d="M69 32l25 9-10 4 6 10-6 3-6-10-7 8z" fill="#ffd789" stroke="#784721" stroke-width="2.4"/>`,
+  handwriting: `<g transform="rotate(-6 54 36)">
+    <rect x="17" y="10" width="68" height="55" rx="7" fill="#efb876" stroke="#955d2a"/>
+    <rect x="17" y="6" width="68" height="54" rx="7" fill="#fffaf1" stroke="#955d2a"/>
+    <path d="M29 7v52" stroke="#ffc5af"/><path d="M21 21h60M21 33h60M21 45h60" stroke="#a0c8e0" stroke-width="1.5"/>
+    <path d="M36 45q7-22 12-23t-4 21q-2 5 5 1t8-2" stroke="#425792" stroke-width="3"/>
+    <path d="m59 44 4-13L88 6q7-4 8 6L71 38z" fill="#ffce60" stroke="#8b4a2b"/>
+    <path d="m63 31 8 7-12 6z" fill="#ffebd1" stroke="#8b4a2b"/>
+    <path d="M83 11l8 7" stroke="#8b4a2b" stroke-width="3"/>
+  </g>`,
   text: `<g transform="rotate(-5 54 36)">
     <rect x="12" y="19" width="84" height="42" rx="8" fill="#9985d9" stroke="#503887"/>
     <rect x="12" y="14" width="84" height="42" rx="8" fill="#edeaff" stroke="#503887"/>

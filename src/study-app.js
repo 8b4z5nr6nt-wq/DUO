@@ -24,6 +24,7 @@ import {
 } from "./schedule.js";
 import { prepareImport, applyImport } from "./materials.js";
 import { bindCardSwipe, bindCardTap, showCardAnswer } from "./swipe.js";
+import { notebook, bindNotebook } from "./pen-study.js";
 import { emptyDrawing, hasInk, mountHandwriting } from "./handwriting.js";
 import {
   defaults,
@@ -160,6 +161,7 @@ export function createStudyApp(
       canvasControllers.push(
         mountHandwriting(canvas, {
           drawing: JSON.parse(canvas.dataset.drawing),
+          trimMargins: canvas.id === "handwriting-review",
           readOnly: true,
         }),
       );
@@ -429,6 +431,7 @@ export function createStudyApp(
               ["card", "カード形式", "自分で採点"],
               ["choice", "4択", multiChoiceLayout.matches ? "最大6問を同時表示" : "選んで回答"],
               ["text", "タイピング", "文字で入力"],
+              ["handwriting", "手書き", "ペン・指で自己採点"],
             ]
               .map(
                 ([mode, name, description]) =>
@@ -476,7 +479,7 @@ export function createStudyApp(
           </div>
         </section>
         ${sheet("range-sheet", "学習範囲", `<button type="button" id="clear-range">全範囲に戻す</button>${scheduleField()}<div class="grid"><label>${labels.sentence}番号<input name="sentences" placeholder="例: 1-20"></label><label>${labels.word}番号<input name="words" placeholder="例: 1-50"></label></div><p id="range-feedback" class="muted" role="status"></p><button type="button" id="choose-range">一覧から個別に選択</button>`)}
-        ${sheet("options-sheet", "詳細設定", `<fieldset><legend>タイマー・ヒント</legend>${timingFields(state.settings)}</fieldset><label>回答方法<select name="answerMode" aria-label="回答方法"><option value="text">タイピング</option><option value="scribble">手書き（Apple Pencil）・スクリブル自動採点</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">筆跡を保存（Apple Pencil・指／自己採点）</option></select></label><details><summary>回答方法のヘルプ</summary><p>ランダムでは正答率が低い問題を少し優先します。4択には別解や重複を除いた誤答候補が3件必要です。スクリブルは文字を自動採点し、筆跡保存は正解と見比べて自己採点します。</p></details><details><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>`)}
+        ${sheet("options-sheet", "詳細設定", `<fieldset><legend>タイマー・ヒント</legend>${timingFields(state.settings)}</fieldset><label>回答方法<select name="answerMode" aria-label="回答方法"><option value="text">タイピング</option><option value="scribble">スクリブル（iPadで文字変換・自動採点）</option><option value="choice">4択問題</option><option value="card">カード形式</option><option value="handwriting">手書きノート（Apple Pencil・指で自己採点）</option></select></label><details><summary>回答方法のヘルプ</summary><p>ランダムでは正答率が低い問題を少し優先します。4択には別解や重複を除いた誤答候補が3件必要です。手書きはノートに直接書いて自己採点します。スクリブルはiPadで文字に変換し、自動採点します。</p></details><details><summary>設定のリセット</summary><button type="button" id="reset-study">学習設定を初期化</button></details>`)}
         <div class="study-startbar"><p id="target-count" aria-live="polite"></p><button class="primary" type="submit">${study ? "今の学習を終了して新しく開始" : "学習を開始"}${icon("play")}</button></div>
       </form>`;
     bindSheets($("#setup-form"));
@@ -504,22 +507,12 @@ export function createStudyApp(
       form.elements.words.closest("label").hidden = form.elements.kind.value === "sentence";
       const mode = form.elements.answerMode.value;
       for (const tile of form.querySelectorAll("[data-format]")) {
-        const typing = ["scribble", "handwriting", "text"].includes(mode);
-        tile.setAttribute(
-          "aria-pressed",
-          String(
-            typing
-              ? tile.dataset.format === "text"
-              : tile.dataset.format === mode,
-          ),
-        );
-        if (tile.dataset.format === "text")
-          tile.querySelector(".mode-label").textContent =
-            mode === "scribble"
-              ? "手書き入力"
-              : mode === "handwriting"
-                ? "筆跡を保存"
-                : "タイピング";
+        const selected = mode === "scribble" ? "handwriting" : mode;
+        tile.setAttribute("aria-pressed", String(tile.dataset.format === selected));
+        if (tile.dataset.format === "handwriting") {
+          tile.querySelector(".mode-label").textContent = mode === "scribble" ? "手書き入力" : "手書き";
+          tile.querySelector("small").textContent = mode === "scribble" ? "スクリブル・自動採点" : "ペン・指で自己採点";
+        }
       }
       const dir = $("#direction-toggle");
       if (dir) {
@@ -1125,6 +1118,8 @@ export function createStudyApp(
     return study.direction === "en-ja" ? item.ja : item.en;
   }
   function typedAnswerHTML(disabled) {
+    if (study.inputMode === "scribble")
+      return `<textarea id="answer" aria-label="あなたの回答" placeholder="ここに書いてください" lang="${answerLanguage(study.direction)}" autocomplete="off" autocorrect="off" spellcheck="false" ${disabled}>${esc(study.answer)}</textarea>`;
     const parts = !study.freeText && answerScaffold(answerText());
     if (
       study.inputMode === "text" &&
@@ -1179,50 +1174,32 @@ export function createStudyApp(
     <label class="input-method">入力方法
       <select id="input-method" ${disabled}>
         <option value="text" ${study.inputMode === "text" ? "selected" : ""}>キーボード</option>
-        <option value="scribble" ${study.inputMode === "scribble" ? "selected" : ""}>手書き（Apple Pencil）</option>
-        <option value="handwriting" ${handwriting ? "selected" : ""}>筆跡を保存</option>
+        <option value="scribble" ${study.inputMode === "scribble" ? "selected" : ""}>スクリブル</option>
+        <option value="handwriting" ${handwriting ? "selected" : ""}>手書きノート</option>
       </select>
     </label>
     ${
       handwriting
-        ? `<div class="handwriting-workspace" data-no-swipe>
-      <div class="handwriting-toolbar"><span>あなたの回答</span><div class="row">
-        <button type="button" id="ink-undo" ${disabled}>ひとつ戻す</button>
-        <button type="button" id="ink-clear" ${disabled}>すべて消す</button>
-      </div></div>
-      <p class="handwriting-help" id="handwriting-help">Apple Pencil・指・マウスで書けます。</p>
-      <canvas id="handwriting-answer" class="handwriting-canvas" aria-label="手書きの回答欄" aria-describedby="handwriting-help" aria-disabled="${study.paused}">手書きに対応していない場合はキーボードへ切り替えてください。</canvas>
-      <p id="ink-status" class="ink-status" role="status" aria-live="polite"></p>
-    </div>`
-        : `${study.inputMode === "scribble" ? '<p class="scribble-help">Apple Pencilで下の入力欄に書いてください。文字に変換後、「回答を確認」で採点します。</p>' : ""}${typedAnswerHTML(disabled)}`
+        ? notebook(disabled)
+        : `${study.inputMode === "scribble" ? '<p class="scribble-help">iPadのスクリブルで文字に変換して自動採点します。筆跡のまま残すには「手書きノート」を選んでください。</p>' : ""}${typedAnswerHTML(disabled)}`
     }
     <div class="row"><button class="primary" ${disabled}>回答を確認</button><button type="button" id="skip" class="quiet-action" ${disabled}>スキップ</button></div>
   </form>`;
   }
   function bindHandwriting() {
-    const update = (drawing) => {
-      study.drawing = drawing;
-      saveDraft();
-      const count = drawing.strokes.length;
-      $("#ink-status").textContent = count
-        ? `${count}画 · 書き終わったら回答を確認`
-        : "まだ書いていません";
-      $("#ink-undo").disabled = study.paused || count === 0;
-      $("#ink-clear").disabled = study.paused || count === 0;
-    };
-    handwritingEditor = mountHandwriting($("#handwriting-answer"), {
+    handwritingEditor = bindNotebook($("#answer-form"), {
       drawing: study.drawing,
       disabled: study.paused,
-      onChange: update,
+      onCommit(drawing) {
+        study.drawing = drawing;
+        saveDraft();
+      },
       onLimit: () =>
         notify(
           "この回答欄の筆跡がいっぱいです。不要な線を消すか、キーボードに切り替えてください。",
         ),
     });
     canvasControllers.push(handwritingEditor);
-    $("#ink-undo").onclick = () => handwritingEditor.undo();
-    $("#ink-clear").onclick = () => handwritingEditor.clear();
-    update(study.drawing);
   }
   let boardView;
   function finishBoard() {
@@ -1309,7 +1286,29 @@ export function createStudyApp(
     }
     const item = current(),
       prompt = study.direction === "en-ja" ? item.en : item.ja;
-    app.innerHTML = `<div class="learning${study.inputMode === "text" ? " keyboard-study" : ""}">${studyHeader(study.dailyDate ? dailyTitle : "学習")}<span id="timer" aria-live="off"></span><p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p><section class="card learning-card"><p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>${study.phase === "question" ? answerFormHTML() : evaluation()}</section><reading-pages hidden></reading-pages>${study.retried || study.inputMode === "handwriting" ? `<p class="muted">${study.retried ? "再挑戦中：前の回答の記録は残ります。" : "正解と見比べて自己採点してください。"}</p>` : ""}<button id="finish" class="quiet-action">ここで終了して結果を見る</button></div>`;
+    const pen = ["handwriting", "scribble"].includes(study.inputMode);
+    const question = study.phase === "question";
+    const layout = pen ? " pen-study " + study.inputMode : study.inputMode === "text" ? " keyboard-study" : "";
+    app.innerHTML = `<div class="learning${layout}">
+      ${studyHeader(study.dailyDate ? dailyTitle : pen ? "手書き学習" : "学習")}
+      <span id="timer" aria-live="off"></span>
+      <p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p>
+      <section class="${pen ? "pen-sheet" : "card learning-card"}">
+        <p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>
+        ${question ? answerFormHTML() : evaluation()}
+      </section>
+      ${pen ? "" : "<reading-pages hidden></reading-pages>"}
+      ${study.retried ? '<p class="muted">再挑戦中です。前の回答の記録は残ります。</p>' : ""}
+      <button id="finish" class="quiet-action" aria-label="ここで終了して結果を見る">${pen ? "終了" : "ここで終了して結果を見る"}</button>
+    </div>`;
+    if (pen) {
+      $(".study-position").append($("#timer"));
+      if (question) {
+        $(".pen-sheet").prepend($(".input-method"));
+        if (study.config.hints) $("#hint").classList.add("reserve-hint");
+        $("#input-method").setAttribute("aria-label", "入力方法");
+      }
+    }
     if (canShowBoard) {
       const multi = document.createElement("button");
       multi.textContent = "6問表示";
@@ -1323,6 +1322,8 @@ export function createStudyApp(
     const bottom = document.createElement("div");
     bottom.className = "answer-controls";
     $("#finish").before(bottom);
+    if (pen) bottom.append($("#finish"));
+    if ($(".pen-actions")) bottom.append($(".pen-actions"));
     const submitButton = $("#answer-form .primary:not([type=button])");
     if (submitButton) {
       submitButton.setAttribute("form", "answer-form");
@@ -1330,7 +1331,7 @@ export function createStudyApp(
     }
     if ($("#auto-next")) {
       bottom.append($("#auto-next"));
-      if (study.inputMode === "text") {
+      if (study.inputMode === "text" || study.inputMode === "scribble") {
         const retry = document.createElement("button");
         retry.id = "retry-now";
         retry.type = "button";
@@ -1356,11 +1357,16 @@ export function createStudyApp(
         method.onchange = async () => {
           if (study.paused || busy) return;
           captureAnswer();
-          study.inputMode = method.value;
-          options.answerMode = method.value;
-          await commit((s) => {
-            s.settings.answerMode = study.inputMode;
+          const mode = method.value;
+          const changed = await commit((s) => {
+            s.settings.answerMode = mode;
+            s.activeStudy.config.answerMode = mode;
           });
+          if (changed) {
+            if (study.inputMode === "scribble" && study.answer) study.freeText = true;
+            study.inputMode = mode;
+            options.answerMode = mode;
+          }
           learn();
         };
       const input = $("#answer");
@@ -1440,8 +1446,8 @@ export function createStudyApp(
               next();
           }),
       );
-      const recordAndContinue = async (rating, retry) => {
-        if (await recordAttempt(rating, $("#correctness").value, retry)) {
+      const recordAndContinue = async (rating, retry, correctness = $("#correctness").value) => {
+        if (await recordAttempt(rating, correctness, retry)) {
           if (retry) resetQuestion(true);
           else next();
         }
@@ -1460,6 +1466,14 @@ export function createStudyApp(
         $("#auto-next").onclick = () => recordAndContinue(suggestedRating, false);
         if ($("#retry-now"))
           $("#retry-now").onclick = () => recordAndContinue(suggestedRating, true);
+      }
+      for (const button of app.querySelectorAll("[data-pen-grade]")) {
+        button.onclick = () => {
+          const grade = button.dataset.penGrade;
+          const retry = grade === "retry";
+          const result = retry ? (study.timedOut ? "timeout" : "incorrect") : grade;
+          return recordAndContinue(result === "correct" ? 2 : 0, retry, result);
+        };
       }
       $("#retry").onclick = () => recordAndContinue(0, true);
     }
@@ -1528,16 +1542,32 @@ export function createStudyApp(
         ${wordReview()}${suggested}
         <details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`;
     }
+    if (handwritten) {
+      const disabled = study.paused ? "disabled" : "";
+      return `<div class="pen-review">
+        <h2>${status}</h2>
+        <div class="pen-solution"><strong>正解</strong><div>${result.answers.map(esc).join("<br>")}</div></div>
+        <h3>あなたの回答</h3>
+        ${drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review")}
+        ${wordReview()}${geography ? "" : answerVocabulary()}
+        <details class="study-disclosure"><summary>正誤と手応えを別々に記録する</summary>${grading}</details>
+        <div class="pen-actions">
+          <button data-pen-grade="retry" aria-label="書き直す" aria-describedby="retry-note" ${disabled}>書き直す<small id="retry-note">${study.timedOut ? "時間切れ" : "不正解"}で記録</small></button>
+          <button data-pen-grade="incorrect" ${disabled}>不正解</button>
+          <button class="primary" data-pen-grade="correct" ${disabled}>正解</button>
+        </div>
+      </div>`;
+    }
     const feedback =
-      study.inputMode === "text" && !result.exact && study.answer.trim()
+      !manual && !result.exact && study.answer.trim()
         ? spellingFeedback(study.answer, result.answers, study.config, esc)
         : null;
-    return `<h2>${study.timedOut ? "時間切れ" : handwritten ? "手書きの回答を見比べましょう" : manual ? "正解と見比べましょう" : `一致率 ${Math.round(score * 100)}% · ${result.exact ? "正解" : "答えを確認"}`}</h2>
+    return `<h2>${study.timedOut ? "時間切れ" : manual ? "正解と見比べましょう" : `一致率 ${Math.round(score * 100)}% · ${result.exact ? "正解" : "答えを確認"}`}</h2>
       ${manual ? "" : `<p>${status}</p>`}
-      <div class="answer-comparison"><div><h3>あなたの回答</h3>${handwritten ? drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review") : `<pre>${feedback?.input ?? esc(study.answer || "（未回答）")}</pre>`}</div>
+      <div class="answer-comparison"><div><h3>あなたの回答</h3><pre>${feedback?.input ?? esc(study.answer || "（未回答）")}</pre></div>
       <div><h3>正解候補</h3><pre>${(feedback?.answers ?? result.answers.map(esc)).join("\n")}</pre></div></div>
       ${wordReview()}
-      ${study.inputMode === "text" && !geography ? answerVocabulary() : ""}
+      ${!manual && !geography ? answerVocabulary() : ""}
       ${manual ? grading : `${suggested}<details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`}
       ${manual ? "" : `<details class="study-disclosure"><summary>判定の詳細</summary><p>正解を記録するたびに習得度が1段階上がります。表記の一致率は復習間隔の目安です。</p>${feedback || result.exact ? "" : diffHTML(study.answer, answerText())}</details>`}`;
   }
