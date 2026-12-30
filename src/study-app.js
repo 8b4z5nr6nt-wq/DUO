@@ -25,7 +25,7 @@ import {
 import { prepareImport, applyImport } from "./materials.js";
 import { bindCardSwipe, bindCardTap, showCardAnswer } from "./swipe.js";
 import { inkResultHTML, bindInkReview } from "./ink-review.js";
-import { notebook, bindNotebook } from "./pen-study.js";
+import { notebook, bindNotebook, practiceHTML, bindPractice } from "./pen-study.js";
 import { emptyDrawing, hasInk, mountHandwriting } from "./handwriting.js";
 import {
   defaults,
@@ -1468,6 +1468,11 @@ export function createStudyApp(
         if ($("#retry-now"))
           $("#retry-now").onclick = () => recordAndContinue(suggestedRating, true);
       }
+      if (pen) {
+        canvasControllers.push(bindPractice($(".pen-sheet"), study.drawing, study.paused, () =>
+          notify("練習欄がいっぱいです。不要な線を消してから続けてください。"),
+        ));
+      }
       if (study.inputMode === "handwriting") {
         bindInkReview(app, study, item, async (grade, reading) => {
           if (await recordAttempt(grade === "correct" ? 2 : 0, grade, false, null, reading)) next();
@@ -1553,9 +1558,11 @@ export function createStudyApp(
       return `<div class="pen-review">
         <h2>${status}</h2>
         ${!study.timedOut && hasInk(study.drawing) ? inkResultHTML() : ""}
-        <div class="pen-solution"><strong>正解</strong><div>${result.answers.map(esc).join("<br>")}</div></div>
-        <h3>あなたの回答</h3>
-        ${drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review")}
+        ${practiceHTML(
+          result.answers.map(esc),
+          study.paused,
+          `<h3>あなたの回答</h3>${drawingHTML(study.drawing, "あなたの手書き回答", "handwriting-review")}`,
+        )}
         ${wordReview()}${geography ? "" : answerVocabulary()}
         <details class="study-disclosure"><summary>正誤と手応えを別々に記録する</summary>${grading}</details>
         <div class="pen-actions">
@@ -1571,10 +1578,13 @@ export function createStudyApp(
       !manual && !result.exact && study.answer.trim()
         ? spellingFeedback(study.answer, result.answers, study.config, esc)
         : null;
+    const submitted = `<div><h3>あなたの回答</h3><pre>${feedback?.input ?? esc(study.answer || "（未回答）")}</pre></div>`;
+    const answers = feedback?.answers ?? result.answers.map(esc);
     return `<h2>${study.timedOut ? "時間切れ" : manual ? "正解と見比べましょう" : `一致率 ${Math.round(score * 100)}% · ${result.exact ? "正解" : "答えを確認"}`}</h2>
       ${manual ? "" : `<p>${status}</p>`}
-      <div class="answer-comparison"><div><h3>あなたの回答</h3><pre>${feedback?.input ?? esc(study.answer || "（未回答）")}</pre></div>
-      <div><h3>正解候補</h3><pre>${(feedback?.answers ?? result.answers.map(esc)).join("\n")}</pre></div></div>
+      ${study.inputMode === "scribble"
+        ? practiceHTML(answers, study.paused, `<div class="answer-comparison">${submitted}</div>`)
+        : `<div class="answer-comparison">${submitted}<div><h3>正解候補</h3><pre>${answers.join("\n")}</pre></div></div>`}
       ${wordReview()}
       ${!manual && !geography ? answerVocabulary() : ""}
       ${manual ? grading : `${suggested}<details class="study-disclosure"><summary>自己採点・再挑戦</summary>${grading}</details>`}

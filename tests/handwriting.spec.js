@@ -553,7 +553,14 @@ test("例文をひと続きに入力でき、スクリブルと手書きの下�
   await expect(page.locator(".pen-sheet h2").first()).toContainText(
     "一致率 100%",
   );
+  await page.locator("#practice-jump").click();
+  await expect(page.locator("#practice-answer")).toBeInViewport();
+  await expect(page.locator(".pen-solution")).toBeInViewport();
+  await expect(page.locator(".pen-solution")).toContainText(
+    "My robot grows blue tomatoes.",
+  );
   await page.locator("#retry-now").click();
+  await expect(page.locator("#practice-answer")).toHaveCount(0);
   await expect(page.locator("#answer")).toHaveValue("");
   await selectMethod(page, "handwriting");
   await expect(page.locator("#ink-undo")).toBeDisabled();

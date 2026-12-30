@@ -113,19 +113,19 @@ body > #app:has(> .pen-study) {
   height: 21px;
   flex: none;
 }
-#app .ink-tools #ink-touch {
+#app .ink-tools [data-tool="touch"] {
   margin-inline-start: auto;
   font-size: 13px;
   color: var(--muted);
   border-color: var(--line);
 }
-#app .ink-tools #ink-touch[aria-pressed="true"] {
+#app .ink-tools [data-tool="touch"][aria-pressed="true"] {
   color: var(--accent);
 }
-#app .ink-tools #ink-undo {
+#app .ink-tools [data-tool="undo"] {
   margin-left: 12px;
 }
-#app .ink-tools button:not(#ink-touch)[aria-pressed="true"] {
+#app .ink-tools button:not([data-tool="touch"])[aria-pressed="true"] {
   background: var(--accent);
   color: var(--primary-ink, white);
 }
@@ -170,7 +170,7 @@ body > #app:has(> .pen-study) {
 #app .pen-study .handwriting-canvas.erasing {
   cursor: cell;
 }
-#ink-status {
+.pen-page-status {
   position: absolute;
   top: 16px;
   left: 5%;
@@ -180,7 +180,7 @@ body > #app:has(> .pen-study) {
   user-select: none;
   -webkit-user-select: none;
 }
-#handwriting-answer:active + #ink-status {
+.handwriting-canvas:active + .pen-page-status {
   visibility: hidden;
 }
 #app .pen-review h2 {
@@ -276,7 +276,10 @@ body > #app:has(> .pen-study) {
   touch-action: pan-y pinch-zoom;
 }
 @media (max-width: 780px) {
-  #app .ink-tools :is(#ink-undo, #ink-redo, #ink-clear) span {
+  #app
+    .ink-tools
+    :is([data-tool="undo"], [data-tool="redo"], [data-tool="clear"])
+    span {
     display: none;
   }
   #app .ink-tools button {
@@ -301,17 +304,17 @@ body > #app:has(> .pen-study) {
   #app .ink-tools button span {
     display: none;
   }
-  #app .ink-tools #ink-touch,
-  #app .ink-tools #ink-undo {
+  #app .ink-tools [data-tool="touch"],
+  #app .ink-tools [data-tool="undo"] {
     margin: 0;
   }
-  #app .ink-tools #ink-touch[aria-pressed="true"] {
+  #app .ink-tools [data-tool="touch"][aria-pressed="true"] {
     background: var(--active);
   }
-  #app .ink-tools #ink-touch[aria-pressed="false"] {
+  #app .ink-tools [data-tool="touch"][aria-pressed="false"] {
     text-decoration: line-through;
   }
-  #app .ink-tools #ink-touch[aria-pressed="false"] svg {
+  #app .ink-tools [data-tool="touch"][aria-pressed="false"] svg {
     opacity: 0.55;
   }
   #app .pen-study .input-method {
@@ -482,5 +485,128 @@ body > #app:has(> .pen-study) {
   }
   #ink-verdict {
     font-size: 14px;
+  }
+}
+
+/* Keep the model in view only while the learner is using the notebook. */
+.pen-reference {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--good-bg);
+}
+.pen-reference .pen-solution {
+  flex: 1;
+  min-width: 0;
+  max-height: max(75px, 24dvh);
+  overflow: auto;
+  touch-action: pan-y pinch-zoom;
+  margin: 0;
+}
+.pen-solution ins {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#app #practice-jump {
+  flex: none;
+  min-height: 44px;
+  margin-right: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  background: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.pen-practice {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-block: 12px;
+  overflow: hidden;
+}
+.pen-practice .ink-tools {
+  padding-inline: 10px;
+  border-top: 0;
+}
+#app .pen-practice #practice-title {
+  font-size: 15px;
+  margin: 0 auto 0 4px;
+  white-space: nowrap;
+}
+#app .pen-study .pen-practice .ink-page {
+  height: clamp(190px, 28dvh, 380px);
+}
+.pen-review:has(.pen-comparison.expanded),
+.pen-comparison.expanded {
+  height: 100%;
+}
+.pen-comparison.expanded,
+.pen-comparison.expanded .pen-practice {
+  display: flex;
+  flex-direction: column;
+}
+.pen-comparison.expanded .pen-submitted {
+  display: none;
+}
+.pen-comparison.expanded .pen-reference {
+  flex: none;
+}
+.pen-comparison.expanded .pen-practice {
+  flex: 1;
+  min-height: min-content;
+  margin-bottom: 0;
+}
+@media (max-width: 940px) {
+  #app .pen-practice .ink-tools button {
+    padding-inline: 7px;
+  }
+  #app
+    .pen-practice
+    .ink-tools
+    :is([data-tool="undo"], [data-tool="redo"], [data-tool="clear"])
+    span {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #app .pen-practice .ink-tools button span {
+    display: none;
+  }
+  #app .pen-practice .ink-tools {
+    padding-inline: 4px;
+    gap: 0;
+  }
+  #app .pen-practice .ink-tools [data-tool="undo"] {
+    margin-left: 0;
+  }
+  #app .pen-practice #practice-title {
+    font-size: 13px;
+  }
+  .pen-practice .pen-page-status {
+    font-size: 13px;
+    right: 5%;
+  }
+}
+@media (max-width: 398px) {
+  #app .pen-practice .ink-tools {
+    flex-wrap: wrap;
+  }
+  #app .pen-practice #practice-title {
+    width: 100%;
+    margin: 6px 10px;
+  }
+}
+@media (max-height: 530px) {
+  .pen-reference {
+    top: -2px;
+  }
+  #app .pen-study .pen-practice .ink-page {
+    height: 42dvh;
   }
 }

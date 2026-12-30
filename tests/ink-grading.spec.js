@@ -45,8 +45,7 @@ async function setup(page, items, direction = "ja-en") {
   await page.getByRole("button", { name: "学習を開始", exact: true }).click();
 }
 
-async function write(page, ...words) {
-  const canvas = page.locator("#handwriting-answer");
+async function draw(canvas, ...words) {
   await expect(canvas).toHaveAttribute("aria-disabled", "false");
   await canvas.evaluate(
     (el, lines) => {
@@ -78,6 +77,9 @@ async function write(page, ...words) {
     },
     words.map((w) => ink[w]),
   );
+}
+async function write(page, ...words) {
+  await draw(page.locator("#handwriting-answer"), ...words);
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
   await expect(page.locator(".ink-reading")).toHaveAttribute(
     "data-result",
@@ -194,4 +196,58 @@ test("文字認識を使えない端末でも手動で採点できる", async ({
   const stored = await attempts(page);
   expect(stored[0].correctness).toBe("correct");
   expect(stored[0].drawing.strokes.length).toBe(ink.book.length);
+});
+
+test("書き取り練習の筆跡は判定・記録と独立し、次の問題に残らない", async ({
+  page,
+}, info) => {
+  await setup(page, [
+    ["book", "本"],
+    ["cat", "猫"],
+  ]);
+  await write(page, "cat");
+  const original = page.locator("#handwriting-review");
+  const submitted = await original.getAttribute("data-drawing");
+  const practice = page.locator("#practice-answer");
+  const undo = page.locator("#practice-undo");
+  await expect(undo).toBeDisabled();
+  await expect(page.locator(".pen-solution")).toContainText("book");
+  await expect(page.locator("#correctness")).toHaveValue("incorrect");
+  const initialHeight = (await practice.boundingBox()).height;
+  await page.locator("#practice-jump").click();
+  expect((await practice.boundingBox()).height).toBeGreaterThan(initialHeight);
+  await expect(practice).toBeInViewport({ ratio: 0.98 });
+  await expect(page.locator(".pen-solution")).toBeInViewport();
+  await draw(practice, "book");
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await page.locator("#practice-redo").click();
+  await page.locator("#practice-clear").click();
+  await expect(page.locator("#practice-clear")).toBeDisabled();
+  await undo.click();
+  await expect(page.locator("#practice-clear")).toBeEnabled();
+  await expect(original).toHaveAttribute("data-drawing", submitted);
+  await expect(page.locator("#ink-text")).toContainText("cat");
+  await expect(page.locator("#correctness")).toHaveValue("incorrect");
+  if (info.project.name === "chromium-tablet") {
+    await page.setViewportSize({ width: 1194, height: 834 });
+    await expect(page.locator(".pen-solution")).toBeInViewport();
+    await expect(practice).toBeInViewport({ ratio: 0.98 });
+  }
+  await page.getByRole("button", { name: "回答に戻る" }).click();
+  await expect(original).toBeVisible();
+  await page.locator("#pause").click();
+  await expect(practice).toHaveAttribute("aria-disabled", "true");
+  await page.locator("#pause").click();
+  await expect(page.locator("#practice-clear")).toBeEnabled();
+  await page.locator("#ink-next").click();
+  await expect(practice).toHaveCount(0);
+  await write(page, "cat");
+  await expect(undo).toBeDisabled();
+  await expect(page.locator("#practice-clear")).toBeDisabled();
+  await page.locator("#ink-next").click();
+  const records = await attempts(page);
+  expect(records.map((a) => a.correctness)).toEqual(["incorrect", "correct"]);
+  expect(records[0].answer).toBe("cat");
+  expect(records[0].drawing).toEqual(JSON.parse(submitted));
 });
