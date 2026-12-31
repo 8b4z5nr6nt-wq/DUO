@@ -538,3 +538,54 @@ for (const kind of ["sentence", "word"]) {
     await expect(list).toHaveCount(0);
   });
 }
+
+test("手書き中は下部ボタンと練習欄の下の文字を選択せず、スクリブルでは編集できる", async ({ page }, info) => {
+  if (info.project.name.endsWith("tablet"))
+    await page.setViewportSize({ width: 1280, height: 894 });
+  await seed(page, [data[0], data[2]]);
+  await navigate(page, "学習");
+  await setKind(page, "sentence");
+  await setDirection(page, "ja-en");
+  await page.locator("[data-format=handwriting]").click();
+  await page.getByRole("button", { name: "学習を開始", exact: true }).click();
+
+  const submit = page.getByRole("button", { name: "回答を確認", exact: true });
+  const footer = page.locator(".answer-controls");
+  const unselectable = async (target) => {
+    await expect(target).toHaveCSS("user-select", "none");
+    expect(await target.evaluate((el) => {
+      const event = new Event("selectstart", { bubbles: true, cancelable: true });
+      return el.dispatchEvent(event);
+    })).toBe(false);
+  };
+  await unselectable(footer);
+  await unselectable(submit);
+  await unselectable(page.locator("#finish"));
+  await page.locator("#input-method").selectOption("scribble");
+  const input = page.locator("#answer");
+  await expect(input).toHaveCSS("user-select", "text");
+  await input.fill("The robot");
+  await input.evaluate((el) => el.setSelectionRange(4, 9));
+  await input.press("r");
+  await expect(input).toHaveValue("The r");
+  await page.locator("#input-method").selectOption("handwriting");
+  await submit.click();
+
+  const heading = page.locator("#vocabulary-title");
+  await heading.scrollIntoViewIfNeeded();
+  const box = await heading.boundingBox();
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 94, y, { steps: 8 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection().toString())).toBe("");
+  await unselectable(heading);
+  await unselectable(page.locator(".pen-solution"));
+  await unselectable(page.locator("[data-pen-grade=correct]"));
+  await page.locator("#practice-jump").click();
+  await page.locator("#practice-answer").click();
+  await expect(page.locator("#practice-undo")).toBeEnabled();
+  await page.locator("[data-pen-grade=correct]").click();
+  await expect(page.getByRole("heading", { name: "学習結果", exact: true })).toBeVisible();
+});

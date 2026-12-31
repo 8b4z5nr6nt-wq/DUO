@@ -165,6 +165,7 @@ test("日本語の読み取りと修正、読めない線の自己採点", async
   await expect(page.locator("#correctness")).toHaveValue("incorrect");
   await page.locator("#ink-edit").click();
   await expect(page.locator("#ink-next")).toBeDisabled();
+  await expect(page.locator("#ink-revision")).toHaveCSS("user-select", "text");
   await page.locator("#ink-revision").fill("川");
   await page.getByRole("button", { name: "再判定" }).click();
   await expect(page.locator("#correctness")).toHaveValue("correct");

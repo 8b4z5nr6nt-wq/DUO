@@ -9,6 +9,19 @@ body > #app:has(> .pen-study) {
   touch-action: auto;
   gap: 6px;
 }
+/* A resting palm can start a native selection outside the canvas, even
+   across the footer buttons. Keep editing and paste available in fields. */
+#app > .learning.pen-study,
+#app > .learning.pen-study * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#app > .learning.pen-study :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 #app .pen-study .study-position {
   font-size: 14px;
 }

@@ -1303,6 +1303,12 @@ export function createStudyApp(
       <button id="finish" class="quiet-action" aria-label="ここで終了して結果を見る">${pen ? "終了" : "ここで終了して結果を見る"}</button>
     </div>`;
     if (pen) {
+      // Keep Safari's long-press selection out of both writing surfaces.
+      // Bind to this screen only, without interfering with taps or scroll.
+      $(".pen-study").addEventListener("selectstart", (event) => {
+        const target = event.target instanceof Element ? event.target : event.target.parentElement;
+        if (!target?.closest("input, textarea, select")) event.preventDefault();
+      });
       $(".study-position").append($("#timer"));
       if (question) {
         $(".pen-sheet").prepend($(".input-method"));
