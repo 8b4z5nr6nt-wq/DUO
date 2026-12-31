@@ -369,3 +369,70 @@ test("読みが2対2に割れたときや抜けたように見える行が不鮮
   assert.equal(split.grade, "unknown");
   assert.deepEqual(split.review.missing, []);
 });
+
+test("英語の読み直しでは同じ語を複数回読めた場合だけ、弱い一文字を教材語彙と照合する", () => {
+  const item = {
+    kind: "sentence",
+    en: "They walked through a beautiful garden.",
+  };
+  const items = [
+    item,
+    ...Array.from({ length: 100 }, (_, i) => ({
+      en: "plant" + String.fromCharCode(97 + (i % 26), 97 + Math.floor(i / 26)),
+    })),
+  ];
+  const scan = (word, score) => {
+    const text = "They walked through a " + word + " garden.";
+    const confidence = Array(text.length).fill(0.96);
+    confidence[text.indexOf(word) + 7] = score;
+    return { ...reading(text, 0.93, score), confidence };
+  };
+  const weak = scan("beautifnl", 0.48),
+    clear = scan("beautiful", 0.76);
+  const grade = (row, all = items) =>
+    gradeInk([row], item, "ja-en", defaults, all);
+  const row = [weak, weak, weak, clear, clear];
+  assert.equal(grade(row).grade, "correct");
+  assert.equal(grade([weak, weak, weak, clear]).grade, "unknown");
+  assert.notEqual(
+    grade([scan("beautifnl", 0.97), weak, weak, clear, clear]).grade,
+    "correct",
+  );
+  assert.notEqual(grade(row, [...items, { en: "beautifnl" }]).grade, "correct");
+  assert.equal(
+    gradeInk(
+      [row],
+      { ...item, en: "They walked through a quiet garden." },
+      "ja-en",
+      defaults,
+      items,
+    ).text,
+    item.en,
+  );
+});
+
+test("単語の前後を読み違えた場合も抜けた可能性を示し、断定は避ける", () => {
+  const item = {
+    kind: "sentence",
+    en: "We should go for it before the sun sets.",
+  };
+  const weak = (text) => [reading(text, 0.85, 0.25), reading(text, 0.8, 0.27)];
+  const r = gradeInk(
+    [weak("We should go"), weak("befare the sun sets")],
+    item,
+    "ja-en",
+    defaults,
+  );
+  assert.equal(r.grade, "unknown");
+  assert.deepEqual(r.review.possible, [3, 4]);
+  assert.deepEqual(r.review.missing, []);
+  assert.equal(r.suggestion, undefined);
+  const near = gradeInk(
+    [weak("We should go for it befare the sun sets")],
+    item,
+    "ja-en",
+    defaults,
+  );
+  assert.equal(near.grade, "unknown");
+  assert.deepEqual(near.suggestion, [{ from: "befare", to: "before" }]);
+});

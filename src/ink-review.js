@@ -49,9 +49,10 @@ export function bindInkReview(app, study, item, items, onNext) {
       if (review.indices.includes(index)) {
         const mark = document.createElement("mark");
         mark.textContent = word;
-        mark.className = review.missing.includes(index)
-          ? "ink-missing"
-          : "ink-check";
+        mark.className =
+          review.missing.includes(index) || review.possible.includes(index)
+            ? "ink-missing"
+            : "ink-check";
         fragment.append(mark);
       } else fragment.append(word);
       index++;
@@ -97,8 +98,16 @@ export function bindInkReview(app, study, item, items, onNext) {
     }
     edit.hidden = !reading;
     const option = result.alternative;
-    alternative.hidden = !option;
-    if (option) {
+    alternative.hidden = !option && !result.suggestion;
+    if (result.suggestion) {
+      alternative.textContent =
+        result.suggestion.map(({ from, to }) => from + " → " + to).join("　") +
+        "　この綴りで書いた";
+      alternative.onclick = () => {
+        touched = true;
+        show({ text: item.en, grade: "correct" });
+      };
+    } else if (option) {
       alternative.textContent = `「${option.from}」を「${option.to}」に修正`;
       alternative.onclick = () => {
         touched = true;
@@ -106,15 +115,19 @@ export function bindInkReview(app, study, item, items, onNext) {
       };
     }
     if (result.review) {
-      const { words, indices, missing } = result.review;
-      const note = missing.length
-        ? `「${missing.map((i) => words[i]).join("」「")}」が読み取れませんでした。`
+      const { words, indices, missing, possible } = result.review;
+      const gaps = [...missing, ...possible].sort((a, b) => a - b);
+      const note = gaps.length
+        ? `「${gaps.map((i) => words[i].replace(/[.,!?]+$/, "")).join(" ")}」が抜けていないか確認してください。`
         : "";
-      advice.textContent =
-        note +
-        (indices.length > missing.length
-          ? "下線の語を筆跡と見比べてください。"
-          : "書いてあれば判定を変更できます。");
+      advice.textContent = result.suggestion
+        ? "下線の語を正解どおりに書いた場合だけ、上の候補を選んでください。"
+        : note +
+          (indices.length > gaps.length
+            ? "黄色の下線は筆跡と見比べてください。"
+            : auto
+              ? "書いてあれば判定を変更できます。"
+              : "筆跡を見て採点してください。");
     } else if (result.nearbyNumber) {
       advice.textContent = `読み取った文は例文${result.nearbyNumber}に近いです。今回の出題は例文${item.number}です。`;
     } else if (result.reason === "different") {

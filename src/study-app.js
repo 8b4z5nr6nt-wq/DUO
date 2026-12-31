@@ -1293,7 +1293,7 @@ export function createStudyApp(
     app.innerHTML = `<div class="learning${layout}">
       ${studyHeader(study.dailyDate ? dailyTitle : pen ? "手書き学習" : "学習")}
       <span id="timer" aria-live="off"></span>
-      <p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。</p>
+      <p id="paused" ${study.paused ? "" : "hidden"}>一時停止中です。タイマーは進みません。${pen && study.paused ? '<button type="button" class="primary" id="resume-pen">学習を再開</button>' : ""}</p>
       <section class="${pen ? "pen-sheet" : "card learning-card"}">
         <p class="prompt">${esc(prompt)}</p><p class="hint" id="hint"></p>
         ${question ? answerFormHTML() : evaluation()}
@@ -1350,10 +1350,18 @@ export function createStudyApp(
     if ($("#unknown-choice")) bottom.append($("#unknown-choice"));
     if ($("#skip")) bottom.append($("#skip"));
     bindFavorites();
+    const resumeHere = () => {
+      if (!study?.paused || !onLearn()) return;
+      study.paused = false;
+      study.lastTick = performance.now();
+      learn();
+    };
+    if ($("#resume-pen")) $("#resume-pen").onclick = resumeHere;
     $("#pause").onclick = () => {
+      if (study.paused) return resumeHere();
       captureAnswer();
-      if (!study.paused) advanceClock();
-      study.paused = !study.paused;
+      advanceClock();
+      study.paused = true;
       study.lastTick = performance.now();
       learn();
     };

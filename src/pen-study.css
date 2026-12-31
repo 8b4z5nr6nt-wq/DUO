@@ -663,3 +663,21 @@ body > #app:has(> .pen-study) {
   background: var(--bad-bg);
   text-decoration-style: double;
 }
+
+#app .pen-study #paused:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+#app #resume-pen {
+  min-height: 46px;
+  flex: none;
+  order: -1;
+}
+.installed-app .pen-study :is(.study-header, .answer-controls, .ink-tools) {
+  max-width: var(--reachable-width, none);
+}

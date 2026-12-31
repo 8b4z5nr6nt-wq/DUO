@@ -76,6 +76,7 @@ export function rasterizeLine(line, variant) {
     [34, 1, 1.48, 0],
     [39, 0.92, 1.08, 0],
     [36, 0.86, 1.3, 0.14],
+    [39, 0.87, 1.13, 0.31],
   ][variant];
   const scale = Math.min(body / line.height, 1140 / line.width);
   const sx = scale * aspect;
@@ -122,7 +123,7 @@ export function rasterizeLine(line, variant) {
 
 // CTC blank = 0. Keep significant spaces in the dictionary and collapse
 // repeated frames, without collapsing real double letters separated by blanks.
-export function decodeLine(data, dictionary) {
+export function decodeLine(data, dictionary, scores = false) {
   const n = dictionary.length;
   let prev = 0,
     text = "";
@@ -145,6 +146,14 @@ export function decodeLine(data, dictionary) {
   }
   return {
     text: text.trim(),
+    ...(scores && probabilities.length === text.length
+      ? {
+          confidence: probabilities.slice(
+            text.length - text.trimStart().length,
+            text.trimEnd().length,
+          ),
+        }
+      : {}),
     mean:
       probabilities.reduce((a, b) => a + b, 0) / (probabilities.length || 1),
     min: Math.min(...probabilities, 1),

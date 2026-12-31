@@ -1,4 +1,9 @@
-import { compareSentence, voteCharacters } from "./ink-sentence.js";
+import {
+  compareSentence,
+  refineReading,
+  spellingCheck,
+  voteCharacters,
+} from "./ink-sentence.js";
 import { distance, normalize } from "./core.js";
 
 function key(text, settings) {
@@ -75,17 +80,21 @@ function voteLine(candidates, settings, englishSentence) {
       (other) => key(candidate.text, settings) === key(other.text, settings),
     );
     if (votes.length >= 2) {
+      // A 2:2 tie is still a tie when a fifth view disagrees with both.
       const rest = ranked.filter((r) => !votes.includes(r));
       if (
-        rest.length < 2 ||
-        key(rest[0].text, settings) !== key(rest[1].text, settings)
+        !rest.some(
+          (r) =>
+            rest.filter((v) => key(v.text, settings) === key(r.text, settings))
+              .length >= votes.length,
+        )
       )
         return { text: candidate.text, votes };
     }
   }
   if (
     settings.ignoreSpaces &&
-    ranked.length === 3 &&
+    (ranked.length === 3 || (englishSentence && ranked.length > 3)) &&
     ranked.every((r) => r.mean >= 0.82)
   ) {
     const words = ranked.map((r) => r.text.trim().split(/\s+/));
@@ -96,7 +105,10 @@ function voteLine(candidates, settings, englishSentence) {
       const chosen = words[0].map((_, i) => {
         const options = words.map((w) => w[i]);
         return options.find(
-          (word) => options.filter((w) => w === word).length >= 2,
+          (word) =>
+            options.filter((w) => key(w, settings) === key(word, settings))
+              .length >
+            options.length / 2,
         );
       });
       if (chosen.every(Boolean))
@@ -234,6 +246,21 @@ export function gradeInk(lines, item, direction, settings, items = []) {
     return { text: "", grade: "unknown" };
   const englishSentence = direction === "ja-en" && item.kind === "sentence";
   const chosen = lines.map((row) => voteLine(row, settings, englishSentence));
+  if (
+    englishSentence &&
+    settings.ignoreCase &&
+    lines.some((row) => row.length >= 4)
+  ) {
+    const vocabulary = new Set();
+    for (const entry of items) {
+      for (const word of entry.en?.toLowerCase().match(/[a-z]{5,}/g) ?? [])
+        vocabulary.add(word);
+    }
+    if (vocabulary.size >= 100) {
+      for (const [i, row] of lines.entries())
+        chosen[i] = refineReading(chosen[i], row, vocabulary);
+    }
+  }
   const text = chosen
     .map((part) => part.text)
     .join(direction === "ja-en" ? " " : "")
@@ -268,11 +295,12 @@ export function gradeInk(lines, item, direction, settings, items = []) {
       chosen.every(
         (part) => part.votes.filter((v) => v.min >= 0.9).length >= 2,
       );
-    return {
-      text,
-      grade: review.missing.length || clear ? "incorrect" : "unknown",
-      review,
-    };
+    const grade = review.missing.length || clear ? "incorrect" : "unknown";
+    const suggestion =
+      grade === "unknown" && settings.ignoreCase && settings.ignoreSpaces
+        ? spellingCheck(review, items)
+        : undefined;
+    return { text, grade, review, suggestion };
   }
   if (direction === "ja-en" && uncertainSpelling(text, chosen, item, settings))
     return { text, grade: "unknown", reason: "spelling" };

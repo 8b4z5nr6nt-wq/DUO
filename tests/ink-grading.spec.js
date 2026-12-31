@@ -377,3 +377,50 @@ test("英文の読みが崩れた箇所と脱落した語を分けて示し、�
     "correct",
   ]);
 });
+
+test("英文の一文字違いは本人が確認するまで正解にせず、二語の抜けは分けて案内", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.Worker = class {
+      postMessage({ id, prepare }) {
+        if (prepare) return;
+        const text =
+          id === 1
+            ? "She saw a beautifnl garden"
+            : "They left the shop befere sunset";
+        const row = [
+          { text, mean: 0.85, min: 0.36 },
+          { text, mean: 0.8, min: 0.25 },
+        ];
+        queueMicrotask(() => this.onmessage({ data: { id, lines: [row] } }));
+      }
+      terminate() {}
+    };
+  });
+  await setup(
+    page,
+    [
+      ["She saw a beautiful garden.", "彼女は美しい庭を見た。"],
+      [
+        "They left the shop two hours before sunset.",
+        "彼らは日没の2時間前に店を出た。",
+      ],
+    ],
+    "ja-en",
+    "sentence",
+  );
+  await write(page, "cat");
+  await expect(page.locator("#correctness")).toHaveValue("unknown");
+  await expect(page.locator("#ink-alternative")).toContainText(
+    "beautifnl → beautiful",
+  );
+  await page.locator("#ink-alternative").click();
+  await expect(page.locator("#correctness")).toHaveValue("correct");
+  await page.locator("#ink-next").click();
+  await write(page, "book");
+  await expect(page.locator("#ink-advice")).toContainText("two hours");
+  await expect(page.locator(".ink-missing")).toHaveText(["two", "hours"]);
+  await expect(page.locator("#ink-alternative")).toBeHidden();
+  await expect(page.locator("#correctness")).toHaveValue("unknown");
+});

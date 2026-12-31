@@ -33,7 +33,7 @@ async function readRun(session, line, variant) {
     ];
     if (output.dims.at(-1) !== dictionary.length)
       throw Error("辞書と文字認識モデルが一致しません");
-    return decodeLine(output.data, dictionary);
+    return decodeLine(output.data, dictionary, true);
   } finally {
     output?.dispose();
     input.dispose();
@@ -61,6 +61,14 @@ async function recognize(drawing, englishSentence) {
     ) {
       const c = await readRun(session, line, 2);
       candidates.push(c);
+      // A more upright, thinner view helps separate joined lowercase letters.
+      // Only add work for disputed English lines, keeping the other readings.
+      if (
+        englishSentence &&
+        line.width >= 3 * line.height &&
+        (a.text !== c.text || b.text !== c.text || c.min < 0.55)
+      )
+        candidates.push(await readRun(session, line, 3));
       const runs = englishSentence ? englishRuns(line) : [line];
       if (
         runs.length > 1 &&
@@ -72,6 +80,11 @@ async function recognize(drawing, englishSentence) {
         if (parts.every((r) => r.text)) {
           candidates.push({
             text: parts.map((r) => r.text).join(" "),
+            confidence: parts.every((r) => r.confidence)
+              ? parts.flatMap((r, i) =>
+                  i ? [1, ...r.confidence] : r.confidence,
+                )
+              : undefined,
             mean:
               parts.reduce((sum, r) => sum + r.mean * r.text.length, 0) /
               parts.reduce((sum, r) => sum + r.text.length, 0),

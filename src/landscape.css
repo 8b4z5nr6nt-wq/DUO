@@ -662,3 +662,20 @@ body:has(.workspace) header :is(.version-badge, #connection) {
     background: var(--line);
   }
 }
+
+/* Match the scene and the input surface while WebKit recovers from a
+   swapped tablet viewport. The shell uses ordinary layout at other sizes. */
+html.tablet-recovery .panorama {
+  width: var(--tablet-width);
+  height: var(--tablet-height);
+}
+/* Do not let the recovery width expand the scrollable canvas and cause
+   mobile browsers to change their zoom ratio on the next resize. */
+html.tablet-recovery {
+  overflow: clip;
+}
+html.tablet-recovery body {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: var(--tablet-width);
+}
