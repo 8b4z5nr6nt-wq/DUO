@@ -70,18 +70,25 @@ export function writingLines(drawing) {
 // 3 x 48 x width input. This also works in workers without OffscreenCanvas.
 export function rasterizeLine(line, variant) {
   const height = 48;
-  const scale = Math.min((variant ? 39 : 34) / line.height, 1140 / line.width);
-  const sx = scale * (variant ? 0.92 : 1);
-  const drawn = Math.ceil((line.width * sx + 12) / 8) * 8;
+  // The fallback view straightens right-leaning pen strokes. Leave room
+  // on both sides for the shear, including the first and last letters.
+  const [body, aspect, radius, shear] = [
+    [34, 1, 1.48, 0],
+    [39, 0.92, 1.08, 0],
+    [36, 0.86, 1.3, 0.14],
+  ][variant];
+  const scale = Math.min(body / line.height, 1140 / line.width);
+  const sx = scale * aspect;
+  const drawn = Math.ceil((line.width * sx + 12 + shear * body) / 8) * 8;
   const width = Math.max(variant ? 160 : 320, drawn);
   const size = height * width;
   const data = new Float32Array(size * 3);
   for (let y = 0; y < height; y++) data.fill(1, y * width, y * width + drawn);
-  const radius = variant ? 1.08 : 1.48;
   for (const stroke of line.strokes) {
     let ax, ay;
     for (const point of stroke.points) {
-      const x = (point.x - line.left) * sx + 6;
+      const x =
+        (point.x - line.left) * sx + 6 + shear * (point.y - line.top) * scale;
       const y =
         (point.y - line.top) * scale + (height - line.height * scale) / 2;
       ax ??= x;

@@ -455,6 +455,15 @@ body > #app:has(> .pen-study) {
   line-height: 1.5;
   margin: 6px 0 0;
 }
+#app .ink-reading #ink-alternative {
+  grid-column: 1/-1;
+  justify-self: start;
+  color: var(--accent);
+  background: var(--active);
+  margin-top: 8px;
+  padding-inline: 12px;
+  overflow-wrap: anywhere;
+}
 #ink-correction {
   grid-column: 1/-1;
   margin-top: 8px;

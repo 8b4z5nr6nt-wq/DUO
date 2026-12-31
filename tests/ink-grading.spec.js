@@ -12,21 +12,19 @@ import {
 const ink = JSON.parse(
   readFileSync(new URL("./fixtures/pen-strokes.json", import.meta.url)),
 );
-async function setup(page, items, direction = "ja-en") {
+async function setup(page, items, direction = "ja-en", kind = "word") {
   await page.goto("/#data");
-  await page
-    .locator("#import-text")
-    .fill(
-      JSON.stringify(
-        items.map(([en, ja], i) => ({
-          section: 1,
-          number: i + 1,
-          kind: "word",
-          en,
-          ja,
-        })),
-      ),
-    );
+  await page.locator("#import-text").fill(
+    JSON.stringify(
+      items.map(([en, ja], i) => ({
+        section: 1,
+        number: i + 1,
+        kind,
+        en,
+        ja,
+      })),
+    ),
+  );
   await page.locator("#preview-import").click();
   await page.locator("#apply-import").click();
   await expect(
@@ -34,7 +32,7 @@ async function setup(page, items, direction = "ja-en") {
   ).toBeVisible();
   await expect(page.locator("#connection")).toContainText("オフライン準備完了");
   await navigate(page, "学習");
-  await setKind(page, "word");
+  await setKind(page, kind);
   await setDirection(page, direction);
   await page.locator("[data-format=handwriting]").click();
   await setCount(page, String(items.length));
@@ -75,7 +73,7 @@ async function draw(canvas, ...words) {
           }
         }
     },
-    words.map((w) => ink[w]),
+    words.map((word) => (typeof word === "string" ? ink[word] : word)),
   );
 }
 async function write(page, ...words) {
@@ -250,4 +248,68 @@ test("書き取り練習の筆跡は判定・記録と独立し、次の問題�
   expect(records.map((a) => a.correctness)).toEqual(["incorrect", "correct"]);
   expect(records[0].answer).toBe("cat");
   expect(records[0].drawing).toEqual(JSON.parse(submitted));
+});
+
+test("別の例文の案内と一語の読み取り修正を判定・履歴に反映する", async ({
+  page,
+}) => {
+  const right = "These notebooks fit in my bag.";
+  const misread = "These notebooks frt in my bag.";
+  // Deterministic OCR disagreements, independent of future model updates.
+  await page.addInitScript(
+    ({ right, misread }) => {
+      window.Worker = class {
+        postMessage({ id, prepare }) {
+          if (prepare) return;
+          const variants = [misread, misread, right];
+          const lines = [
+            variants.map((text) => ({ text, mean: 0.89, min: 0.35 })),
+          ];
+          queueMicrotask(() => this.onmessage({ data: { id, lines } }));
+        }
+        terminate() {}
+      };
+    },
+    { right, misread },
+  );
+  await setup(
+    page,
+    [
+      ["The next train leaves at ten.", "次の電車は十時発です。"],
+      [right, "このノートは私のかばんに入ります。"],
+    ],
+    "ja-en",
+    "sentence",
+  );
+  await write(page, "book");
+  await expect(page.locator("#ink-advice")).toContainText("例文2に近い");
+  await expect(page.locator("#ink-advice")).toContainText("出題は例文1");
+  await expect(page.locator("#correctness")).toHaveValue("incorrect");
+  await page.locator("#ink-next").click();
+  await write(page, "book");
+  await expect(page.locator("#correctness")).toHaveValue("unknown");
+  await page.getByRole("button", { name: "「frt」を「fit」に修正" }).click();
+  await expect(page.locator("#ink-text")).toContainText(right);
+  await expect(page.locator("#correctness")).toHaveValue("correct");
+  await page.locator("#ink-next").click();
+  const records = await attempts(page);
+  expect(records.map((a) => a.correctness)).toEqual(["incorrect", "correct"]);
+  expect(records.map((a) => a.answer)).toEqual([misread, right]);
+});
+
+test("傾きと揺れで読みが割れた英単語を再読し、端末内で採点する", async ({
+  page,
+}) => {
+  await setup(page, [["book", "本"]]);
+  // Slant and wobble the same ink. The first two views of this fixture
+  // produce "book" and "boak" in PP-OCRv5 mobile.
+  const tilted = ink.book.map((stroke) =>
+    stroke.map(([x, y]) => [
+      x + 0.28 * y + 1.35 * Math.cos(x * y + 3),
+      y + 3 * Math.sin(x / 5.2) + 1.35 * Math.cos(x * y),
+    ]),
+  );
+  await write(page, tilted);
+  await expect(page.locator("#ink-text")).toContainText("book");
+  await expect(page.locator("#correctness")).toHaveValue("correct");
 });

@@ -29,8 +29,17 @@ async function recognize(drawing) {
   const session = await load();
   const readings = [];
   for (const line of lines) {
-    const pair = [];
-    for (const variant of [0, 1]) {
+    const candidates = [];
+    for (const variant of [0, 1, 2]) {
+      if (variant === 2) {
+        const [a, b] = candidates;
+        if (
+          a.text === b.text &&
+          Math.max(a.min, b.min) >= 0.65 &&
+          Math.min(a.mean, b.mean) >= 0.83
+        )
+          break;
+      }
       const { data, width } = rasterizeLine(line, variant);
       const input = new Tensor("float32", data, [1, 3, 48, width]);
       const output = (await session.run({ [session.inputNames[0]]: input }))[
@@ -39,13 +48,13 @@ async function recognize(drawing) {
       try {
         if (output.dims.at(-1) !== dictionary.length)
           throw Error("辞書と文字認識モデルが一致しません");
-        pair.push(decodeLine(output.data, dictionary));
+        candidates.push(decodeLine(output.data, dictionary));
       } finally {
         output.dispose();
         input.dispose();
       }
     }
-    readings.push(pair);
+    readings.push(candidates);
   }
   return readings;
 }

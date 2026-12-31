@@ -125,3 +125,108 @@ test("行を上下順に整列し、あとから加えた点を対応する行�
     assert.ok(data.every((value) => value >= -1 && value <= 1));
   }
 });
+
+test("3回のうち2回が一致した行を採用し、行内の別々の読み違いは単語ごとに比較する", () => {
+  const item = { kind: "sentence", en: "A book can fit in my bag." };
+  const lines = [
+    [
+      reading("A hook can"),
+      reading("A book can", 0.96),
+      reading("A book can", 0.94),
+    ],
+    [
+      reading("frt in my bag."),
+      reading("fit in my bog."),
+      reading("fit in me bag."),
+    ],
+  ];
+  assert.deepEqual(gradeInk(lines, item, "ja-en", defaults), {
+    text: item.en,
+    grade: "correct",
+  });
+  const other = gradeInk(
+    lines,
+    { ...item, en: "This is something else." },
+    "ja-en",
+    defaults,
+  );
+  assert.equal(other.text, item.en);
+  assert.equal(other.grade, "incorrect");
+  assert.equal(
+    gradeInk(
+      [[reading("山"), reading("川"), reading("川")]],
+      { kind: "word", ja: "川" },
+      "en-ja",
+      defaults,
+    ).grade,
+    "correct",
+  );
+});
+
+test("似た綴りは推測で正解にせず、実際に読めた別候補のみ提示する", () => {
+  const item = { kind: "sentence", en: "We fit in." };
+  const partial = reading("We frt in.", 0.96, 0.72);
+  const weak = gradeInk([[partial, partial]], item, "ja-en", defaults);
+  assert.equal(weak.grade, "unknown");
+  assert.equal(weak.alternative, undefined);
+  const option = gradeInk(
+    [[partial, partial, reading("We fit in.")]],
+    item,
+    "ja-en",
+    defaults,
+  );
+  assert.equal(option.grade, "unknown");
+  assert.deepEqual(option.alternative, {
+    from: "frt",
+    to: "fit",
+    text: "We fit in.",
+  });
+  assert.equal(
+    gradeInk([same("We frt in.")], item, "ja-en", defaults).grade,
+    "incorrect",
+  );
+});
+
+test("別の例文に近い長文は読み取りが一部揺れても区別し、別解や曖昧な候補に注意する", () => {
+  const item = {
+    kind: "sentence",
+    number: 2,
+    en: "Our class starts at eight and ends at noon.",
+  };
+  const other = {
+    kind: "sentence",
+    number: 1,
+    en: "Three notebooks and a pencil will fit in my backpack.",
+  };
+  const lines = [
+    same("Three notebooks and a pencil"),
+    [
+      reading("will frt in my backpack.", 0.89, 0.27),
+      reading("will fit in my backpack.", 0.86, 0.32),
+    ],
+  ];
+  const grade = (data, question = item, rows = lines) =>
+    gradeInk(rows, question, "ja-en", defaults, data);
+  const mismatch = grade([item, other]);
+  assert.equal(mismatch.grade, "incorrect");
+  assert.equal(mismatch.nearbyNumber, 1);
+  assert.equal(
+    grade([item, other, { ...other, number: 3 }]).nearbyNumber,
+    undefined,
+  );
+  assert.equal(
+    grade([item, other], { ...item, aliasesEn: [other.en] }).grade,
+    "unknown",
+  );
+  assert.equal(
+    grade([item, other], item, [...lines, same("—")]).grade,
+    "unknown",
+  );
+  assert.equal(
+    grade([item, other], item, [
+      lines[0],
+      [reading("will fit"), reading("unrelated")],
+    ]).grade,
+    "unknown",
+  );
+});

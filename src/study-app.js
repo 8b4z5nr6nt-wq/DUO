@@ -1474,7 +1474,7 @@ export function createStudyApp(
         ));
       }
       if (study.inputMode === "handwriting") {
-        bindInkReview(app, study, item, async (grade, reading) => {
+        bindInkReview(app, study, item, state.items, async (grade, reading) => {
           if (await recordAttempt(grade === "correct" ? 2 : 0, grade, false, null, reading)) next();
         });
       }
