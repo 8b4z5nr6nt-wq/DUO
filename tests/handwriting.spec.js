@@ -229,7 +229,7 @@ test("ペンで書き、戻す・消す・一時停止・画面サイズ変更�
     }),
   ).toBeVisible();
   await expect(page.locator("#handwriting-review")).toBeVisible();
-  await page.locator(".pen-review summary").click();
+  await page.locator(".pen-review .study-disclosure summary").click();
   await expect(page.locator("#correctness")).toHaveValue("unknown");
   await page.getByRole("button", { name: "覚えた", exact: true }).click();
   await expect(
@@ -277,7 +277,7 @@ test("回答方法を切り替えても下書きを保持し、記録と次問�
   await selectMethod(page, "handwriting");
   await penStroke(page, 2);
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
-  await page.locator(".pen-review summary").click();
+  await page.locator(".pen-review .study-disclosure summary").click();
   await expect(page.locator("#correctness")).toHaveValue("unknown");
   await page.getByRole("button", { name: "微妙", exact: true }).click();
   await expect(
@@ -319,7 +319,7 @@ test("指の筆跡をオフラインで記録し、履歴・再読み込み・�
   await touchStroke(page, context, browserName);
   await expect(page.locator("#ink-undo")).toBeEnabled();
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
-  await page.locator(".pen-review summary").click();
+  await page.locator(".pen-review .study-disclosure summary").click();
   await page.locator("#correctness").selectOption("correct");
   await page.getByRole("button", { name: "微妙", exact: true }).click();
   await expect(
@@ -383,7 +383,7 @@ test("手書き中の時間切れで筆跡を残し、再挑戦は白紙から�
   await expect(page.locator("#ink-undo")).toBeDisabled();
   await penStroke(page, 2);
   await page.getByRole("button", { name: "回答を確認", exact: true }).click();
-  await page.locator(".pen-review summary").click();
+  await page.locator(".pen-review .study-disclosure summary").click();
   await expect(page.locator("#correctness")).toHaveValue("unknown");
   await page.locator("#correctness").selectOption("correct");
   await page.getByRole("button", { name: "覚えた", exact: true }).click();

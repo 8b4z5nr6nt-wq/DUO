@@ -7,6 +7,7 @@ export function inkResultHTML() {
       <strong id="ink-verdict">読み取り中…</strong><span id="ink-text"></span>
     </div>
     <button id="ink-edit" type="button" hidden>読み取りを修正</button>
+    <details id="ink-source" hidden><summary>読み取り全文</summary><p></p></details>
     <form id="ink-correction" hidden>
       <textarea id="ink-revision" rows="2" aria-label="読み取った文字" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="2000"></textarea>
       <button class="primary">再判定</button><button type="button" id="ink-cancel">戻る</button>
@@ -25,6 +26,38 @@ export function bindInkReview(app, study, item, items, onNext) {
     text = get("#ink-text"),
     advice = get("#ink-advice");
   const alternative = get("#ink-alternative");
+  const source = get("#ink-source");
+  const solution = get(".pen-solution > div");
+  const original = [...solution.childNodes];
+  const englishSentence = direction === "ja-en" && item.kind === "sentence";
+  function showComparison(review, collapsed) {
+    source.hidden = !collapsed;
+    source.open = false;
+    source.querySelector("p").textContent = collapsed ? reading : "";
+    solution.replaceChildren(...original);
+    if (!review) return;
+    const first = solution.firstChild;
+    if (first?.nodeType !== Node.TEXT_NODE) return;
+    // Only annotate the main answer. Keep the original text and aliases.
+    const fragment = document.createDocumentFragment();
+    let index = 0;
+    for (const word of first.textContent.split(/(\s+)/)) {
+      if (!/[\p{L}\p{N}]/u.test(word)) {
+        fragment.append(word);
+        continue;
+      }
+      if (review.indices.includes(index)) {
+        const mark = document.createElement("mark");
+        mark.textContent = word;
+        mark.className = review.missing.includes(index)
+          ? "ink-missing"
+          : "ink-check";
+        fragment.append(mark);
+      } else fragment.append(word);
+      index++;
+    }
+    first.replaceWith(fragment);
+  }
   const edit = get("#ink-edit"),
     correction = get("#ink-correction"),
     input = get("#ink-revision");
@@ -52,7 +85,16 @@ export function bindInkReview(app, study, item, items, onNext) {
         ? "✓ 正解"
         : "不正解"
       : "自己採点";
-    text.textContent = reading ? "読み取り　" + reading : "";
+    const collapsed =
+      !!result.review ||
+      (englishSentence && !auto && !result.alternative && reading.length > 40);
+    text.textContent = reading && !collapsed ? "読み取り　" + reading : "";
+    showComparison(result.review, collapsed);
+    if (result.review) {
+      const { words, indices } = result.review;
+      if (!auto) verdict.textContent = "要確認";
+      text.textContent = `${words.length}語中${words.length - indices.length}語一致`;
+    }
     edit.hidden = !reading;
     const option = result.alternative;
     alternative.hidden = !option;
@@ -63,7 +105,17 @@ export function bindInkReview(app, study, item, items, onNext) {
         show({ text: option.text, grade: "correct" });
       };
     }
-    if (result.nearbyNumber) {
+    if (result.review) {
+      const { words, indices, missing } = result.review;
+      const note = missing.length
+        ? `「${missing.map((i) => words[i]).join("」「")}」が読み取れませんでした。`
+        : "";
+      advice.textContent =
+        note +
+        (indices.length > missing.length
+          ? "下線の語を筆跡と見比べてください。"
+          : "書いてあれば判定を変更できます。");
+    } else if (result.nearbyNumber) {
       advice.textContent = `読み取った文は例文${result.nearbyNumber}に近いです。今回の出題は例文${item.number}です。`;
     } else if (result.reason === "different") {
       advice.textContent = "文全体が登録された正解と大きく異なります。";
@@ -136,7 +188,7 @@ export function bindInkReview(app, study, item, items, onNext) {
     advice.hidden = true;
     return;
   }
-  readInk(drawing).then(({ lines, unavailable }) => {
+  readInk(drawing, englishSentence).then(({ lines, unavailable }) => {
     if (!root.isConnected || touched || study.drawing !== drawing) return;
     show(
       unavailable

@@ -632,3 +632,34 @@ body > #app:has(> .pen-study) {
     height: 42dvh;
   }
 }
+
+#ink-source:not([hidden]) {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+#ink-source summary {
+  width: fit-content;
+  cursor: pointer;
+  padding: 5px 0;
+}
+#ink-source p {
+  margin: 2px 0;
+}
+.pen-solution :is(.ink-check, .ink-missing) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 65%, #f7bc48);
+  border-radius: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pen-solution .ink-check {
+  text-decoration-color: #d68a00;
+  text-decoration-thickness: 2px;
+}
+.pen-solution .ink-missing {
+  color: var(--danger);
+  background: var(--bad-bg);
+  text-decoration-style: double;
+}

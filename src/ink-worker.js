@@ -2,7 +2,12 @@ import { env, InferenceSession, Tensor } from "onnxruntime-web/wasm";
 import wasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import weights from "pdfmarkdown-ppocrv5-models/recognition/PP-OCRv5_mobile_rec_infer.onnx?url";
 import chars from "pdfmarkdown-ppocrv5-models/recognition/ppocrv5_dict.txt?raw";
-import { writingLines, rasterizeLine, decodeLine } from "./ink-recognition.js";
+import {
+  englishRuns,
+  writingLines,
+  rasterizeLine,
+  decodeLine,
+} from "./ink-recognition.js";
 
 const dictionary = ["", ...chars.split(/\r?\n/).filter(Boolean)];
 env.wasm.numThreads = 1;
@@ -18,7 +23,24 @@ function load() {
   });
   return model;
 }
-async function recognize(drawing) {
+async function readRun(session, line, variant) {
+  const { data, width } = rasterizeLine(line, variant);
+  const input = new Tensor("float32", data, [1, 3, 48, width]);
+  let output;
+  try {
+    output = (await session.run({ [session.inputNames[0]]: input }))[
+      session.outputNames[0]
+    ];
+    if (output.dims.at(-1) !== dictionary.length)
+      throw Error("辞書と文字認識モデルが一致しません");
+    return decodeLine(output.data, dictionary);
+  } finally {
+    output?.dispose();
+    input.dispose();
+  }
+}
+
+async function recognize(drawing, englishSentence) {
   const lines = writingLines(drawing);
   if (
     !lines.length ||
@@ -29,29 +51,33 @@ async function recognize(drawing) {
   const session = await load();
   const readings = [];
   for (const line of lines) {
-    const candidates = [];
-    for (const variant of [0, 1, 2]) {
-      if (variant === 2) {
-        const [a, b] = candidates;
-        if (
-          a.text === b.text &&
-          Math.max(a.min, b.min) >= 0.65 &&
-          Math.min(a.mean, b.mean) >= 0.83
-        )
-          break;
-      }
-      const { data, width } = rasterizeLine(line, variant);
-      const input = new Tensor("float32", data, [1, 3, 48, width]);
-      const output = (await session.run({ [session.inputNames[0]]: input }))[
-        session.outputNames[0]
-      ];
-      try {
-        if (output.dims.at(-1) !== dictionary.length)
-          throw Error("辞書と文字認識モデルが一致しません");
-        candidates.push(decodeLine(output.data, dictionary));
-      } finally {
-        output.dispose();
-        input.dispose();
+    const a = await readRun(session, line, 0);
+    const b = await readRun(session, line, 1);
+    const candidates = [a, b];
+    if (
+      a.text !== b.text ||
+      Math.max(a.min, b.min) < 0.65 ||
+      Math.min(a.mean, b.mean) < 0.83
+    ) {
+      const c = await readRun(session, line, 2);
+      candidates.push(c);
+      const runs = englishSentence ? englishRuns(line) : [line];
+      if (
+        runs.length > 1 &&
+        (a.text !== c.text || b.text !== c.text || c.mean < 0.9)
+      ) {
+        // Retain the original readings. A blank crop must never disappear.
+        const parts = [];
+        for (const run of runs) parts.push(await readRun(session, run, 0));
+        if (parts.every((r) => r.text)) {
+          candidates.push({
+            text: parts.map((r) => r.text).join(" "),
+            mean:
+              parts.reduce((sum, r) => sum + r.mean * r.text.length, 0) /
+              parts.reduce((sum, r) => sum + r.text.length, 0),
+            min: Math.min(...parts.map((r) => r.min)),
+          });
+        }
       }
     }
     readings.push(candidates);
@@ -59,13 +85,15 @@ async function recognize(drawing) {
   return readings;
 }
 
-self.onmessage = async ({ data: { id, drawing, prepare } }) => {
+self.onmessage = async ({
+  data: { id, drawing, prepare, englishSentence },
+}) => {
   try {
     if (prepare) {
       await load();
       return;
     }
-    const lines = await recognize(drawing);
+    const lines = await recognize(drawing, englishSentence);
     self.postMessage({ id, lines });
   } catch {
     model = null;

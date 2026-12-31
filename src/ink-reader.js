@@ -40,7 +40,7 @@ export function prepareInkReader() {
     release();
   }
 }
-export function readInk(drawing) {
+export function readInk(drawing, englishSentence = false) {
   prepareInkReader();
   if (!worker) return Promise.resolve({ unavailable: true });
   pending?.resolve({ unavailable: true });
@@ -50,7 +50,7 @@ export function readInk(drawing) {
     clearTimeout(idle);
     idle = setTimeout(release, 30000);
     try {
-      worker.postMessage({ id, drawing });
+      worker.postMessage({ id, drawing, englishSentence });
     } catch {
       release();
     }

@@ -4,6 +4,7 @@ import { defaults } from "../src/core.js";
 import { gradeInk, matchesInk } from "../src/ink-grading.js";
 import {
   decodeLine,
+  englishRuns,
   rasterizeLine,
   writingLines,
 } from "../src/ink-recognition.js";
@@ -229,4 +230,142 @@ test("別の例文に近い長文は読み取りが一部揺れても区別し�
     ]).grade,
     "unknown",
   );
+});
+
+test("複数行の途中で単語が分断されても、その後の一致した語を誤りにしない", () => {
+  const item = {
+    kind: "sentence",
+    en: "A beautiful garden is near our quiet little neighborhood.",
+  };
+  const lines = [
+    same("A beautifnl garden is nearour"),
+    same("qu i et little ne igh b o u d"),
+  ];
+  const result = gradeInk(lines, item, "ja-en", defaults);
+  assert.equal(result.grade, "unknown");
+  assert.deepEqual(result.review.indices, [1, 8]);
+  assert.deepEqual(result.review.missing, []);
+});
+
+test("英文の綴りの投票は正解文に依存せず、異なる位置の脱字と余分な空白を扱う", () => {
+  const item = { kind: "sentence", en: "The train is almost here" };
+  const lines = [
+    [
+      reading("The tran is almost here"),
+      reading("The train is al most here"),
+      reading("The train is almost ther"),
+    ],
+  ];
+  const result = gradeInk(lines, item, "ja-en", defaults);
+  assert.equal(result.text, item.en);
+  assert.equal(result.grade, "correct");
+  assert.equal(
+    gradeInk(
+      lines,
+      { ...item, en: "The rain is almost here" },
+      "ja-en",
+      defaults,
+    ).text,
+    item.en,
+  );
+});
+
+test("抜けた語の判定には前後の一致と複数の読み取りが必要", () => {
+  const item = { kind: "sentence", en: "The blue cups fit into a small box." };
+  const one = reading("The blue cups fit a small box.", 0.87, 0.23);
+  const result = gradeInk([[one, one]], item, "ja-en", defaults);
+  assert.deepEqual(result.review.missing, [4]);
+  assert.equal(result.grade, "incorrect");
+  assert.equal(
+    gradeInk([[one, reading(item.en, 0.8, 0.36)]], item, "ja-en", defaults)
+      .grade,
+    "unknown",
+  );
+  assert.deepEqual(
+    gradeInk(
+      [same("The blue cups fit"), same("a small box.")],
+      item,
+      "ja-en",
+      defaults,
+    ).review.missing,
+    [],
+  );
+});
+
+test("長い行の1文字の信頼度が低くても、信頼度の高い2回で全文一致なら正解", () => {
+  const item = { kind: "sentence", en: "The little bird is sleeping." };
+  const exact = reading(item.en, 0.92, 0.12);
+  assert.equal(
+    gradeInk([[exact, exact]], item, "ja-en", defaults).grade,
+    "correct",
+  );
+  assert.equal(
+    gradeInk([[exact, reading(item.en, 0.68, 0.1)]], item, "ja-en", defaults)
+      .grade,
+    "unknown",
+  );
+});
+
+test("再読は筆跡を切らない空白で区切り、短い語は単独にしない", () => {
+  const strokes = [
+    [0, 10],
+    [23, 62],
+    [74, 122],
+    [81, 100],
+  ].map(([left, right]) => ({ left, right, top: 0, bottom: 10 }));
+  const line = { left: 0, width: 122, height: 10, strokes };
+  const runs = englishRuns(line);
+  assert.deepEqual(
+    runs.map((r) => r.strokes),
+    [strokes.slice(0, 2), strokes.slice(2)],
+  );
+  strokes.push({ left: 0, right: 122, top: 0, bottom: 10 });
+  assert.deepEqual(englishRuns(line), [line]);
+});
+
+test("区切って再読した行の隣の語に誤読があっても、一語だけ修正候補を示す", () => {
+  const item = { kind: "sentence", en: "We reached a beautiful village." };
+  const lines = [
+    same("We reached a"),
+    [...same("beautifnl village."), reading("beautiful vlllage.", 0.87, 0.2)],
+  ];
+  const result = gradeInk(lines, item, "ja-en", defaults);
+  assert.equal(result.grade, "unknown");
+  assert.deepEqual(result.review.indices, [3]);
+  assert.deepEqual(result.alternative, {
+    from: "beautifnl",
+    to: "beautiful",
+    text: item.en,
+  });
+  assert.equal(
+    gradeInk(
+      lines,
+      { ...item, en: "We reached a beautiful river." },
+      "ja-en",
+      defaults,
+    ).alternative,
+    undefined,
+  );
+});
+
+test("読みが2対2に割れたときや抜けたように見える行が不鮮明なときは保留する", () => {
+  const item = { kind: "sentence", en: "The birds flew into the room today." };
+  const missing = "The birds flew the room today.";
+  const tied = gradeInk(
+    [[...same(missing), ...same(item.en)]],
+    item,
+    "ja-en",
+    defaults,
+  );
+  assert.equal(tied.grade, "unknown");
+  assert.deepEqual(tied.review.missing, []);
+  const weak = reading("flew the room today.", 0.62, 0.08);
+  const split = gradeInk(
+    [same("The birds"), [weak, weak]],
+    item,
+    "ja-en",
+    defaults,
+  );
+  assert.equal(split.grade, "unknown");
+  assert.deepEqual(split.review.missing, []);
 });

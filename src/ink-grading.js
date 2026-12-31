@@ -1,3 +1,4 @@
+import { compareSentence, voteCharacters } from "./ink-sentence.js";
 import { distance, normalize } from "./core.js";
 
 function key(text, settings) {
@@ -67,13 +68,20 @@ export function matchesInk(text, item, direction, settings) {
 
 // Vote before looking at the expected answer. If each pass misreads a
 // different word, the line can still have a majority at every position.
-function voteLine(candidates, settings) {
+function voteLine(candidates, settings, englishSentence) {
   const ranked = [...candidates].sort((a, b) => b.mean - a.mean);
   for (const candidate of ranked) {
     const votes = ranked.filter(
       (other) => key(candidate.text, settings) === key(other.text, settings),
     );
-    if (votes.length >= 2) return { text: candidate.text, votes };
+    if (votes.length >= 2) {
+      const rest = ranked.filter((r) => !votes.includes(r));
+      if (
+        rest.length < 2 ||
+        key(rest[0].text, settings) !== key(rest[1].text, settings)
+      )
+        return { text: candidate.text, votes };
+    }
   }
   if (
     settings.ignoreSpaces &&
@@ -94,6 +102,10 @@ function voteLine(candidates, settings) {
       if (chosen.every(Boolean))
         return { text: chosen.join(" "), votes: ranked };
     }
+  }
+  if (englishSentence && ranked.every((r) => r.mean >= 0.78)) {
+    const voted = voteCharacters(ranked.map((r) => r.text));
+    if (voted) return { text: voted, votes: ranked };
   }
   return { text: ranked[0].text, votes: [] };
 }
@@ -174,18 +186,25 @@ function disputedWord(lines, chosen, item, direction, settings) {
       if (variant.mean < 0.6 || variant.text === chosen[i].text) continue;
       const revised = variant.text.trim().split(/\s+/);
       if (revised.length !== original.length) continue;
-      const changed = revised.findIndex((word, j) => word !== original[j]);
+      const changes = revised
+        .map((word, j) => (word === original[j] ? -1 : j))
+        .filter((j) => j >= 0);
+      // A short re-read may recover one word but misread its neighbour.
+      // Test each observed substitution in isolation, for confirmation only.
       if (
-        changed < 0 ||
-        revised.some((word, j) => j !== changed && word !== original[j])
+        changes.length > 1 &&
+        (item.kind !== "sentence" || changes.length > 2 || variant.mean < 0.8)
       )
         continue;
-      const text = chosen
-        .map((part, j) => (j === i ? variant.text : part.text))
-        .join(" ")
-        .trim();
-      if (matchesInk(text, item, direction, settings)) {
-        return { from: original[changed], to: revised[changed], text };
+      for (const j of changes) {
+        const words = [...original];
+        words[j] = revised[j];
+        const text = chosen
+          .map((part, k) => (k === i ? words.join(" ") : part.text))
+          .join(" ")
+          .trim();
+        if (matchesInk(text, item, direction, settings))
+          return { from: original[j], to: revised[j], text };
       }
     }
   }
@@ -213,7 +232,8 @@ function uncertainSpelling(text, chosen, item, settings) {
 export function gradeInk(lines, item, direction, settings, items = []) {
   if (!lines?.length || lines.some((row) => !row?.length))
     return { text: "", grade: "unknown" };
-  const chosen = lines.map((row) => voteLine(row, settings));
+  const englishSentence = direction === "ja-en" && item.kind === "sentence";
+  const chosen = lines.map((row) => voteLine(row, settings, englishSentence));
   const text = chosen
     .map((part) => part.text)
     .join(direction === "ja-en" ? " " : "")
@@ -225,11 +245,35 @@ export function gradeInk(lines, item, direction, settings, items = []) {
       votes.length >= 2 &&
       votes[0].mean >= (match ? 0.79 : 0.93) &&
       votes[1].mean >= (match ? 0.58 : 0.83) &&
-      Math.max(...votes.map((v) => v.min)) >= (match ? 0.32 : 0.65),
+      (Math.max(...votes.map((v) => v.min)) >= (match ? 0.32 : 0.65) ||
+        (match &&
+          englishSentence &&
+          text.trim().split(/\s+/).length >= 5 &&
+          votes.filter(
+            (v) =>
+              v.mean >= 0.85 && key(v.text, settings) === key(text, settings),
+          ).length >= 2)),
   );
   if (match) return { text, grade: stable ? "correct" : "unknown" };
   const alternative = disputedWord(lines, chosen, item, direction, settings);
-  if (alternative) return { text, grade: "unknown", alternative };
+  const review = englishSentence
+    ? compareSentence(item.en, text, lines)
+    : undefined;
+  if (alternative) return { text, grade: "unknown", alternative, review };
+  if (review) {
+    const fragmented = (text.match(/\b[b-hj-z]\b/gi)?.length ?? 0) >= 2;
+    const clear =
+      stable &&
+      !fragmented &&
+      chosen.every(
+        (part) => part.votes.filter((v) => v.min >= 0.9).length >= 2,
+      );
+    return {
+      text,
+      grade: review.missing.length || clear ? "incorrect" : "unknown",
+      review,
+    };
+  }
   if (direction === "ja-en" && uncertainSpelling(text, chosen, item, settings))
     return { text, grade: "unknown", reason: "spelling" };
   if (direction === "ja-en" && item.kind === "sentence") {

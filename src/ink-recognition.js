@@ -150,3 +150,35 @@ export function decodeLine(data, dictionary) {
     min: Math.min(...probabilities, 1),
   };
 }
+
+// On a difficult line, retry shorter groups at their own scale. Use only
+// gaps which no stroke crosses. Keep short words with their neighbours.
+export function englishRuns(line, depth = 0) {
+  if (depth === 2 || line.width < line.height * 6) return [line];
+  const strokes = [...line.strokes].sort((a, b) => a.left - b.left);
+  let right = line.left,
+    best = 0,
+    cut = 0;
+  for (const [i, s] of strokes.entries()) {
+    const gap = s.left - right;
+    const span = Math.min(right - line.left, line.left + line.width - s.left);
+    if (gap > line.height * 0.32 && span > line.height * 2.4) {
+      const score = gap * Math.sqrt(span);
+      if (score > best) {
+        best = score;
+        cut = i;
+      }
+    }
+    right = Math.max(right, s.right);
+  }
+  if (!cut) return [line];
+  const runs = [strokes.slice(0, cut), strokes.slice(cut)].map((part) => {
+    const left = part[0].left;
+    const top = Math.min(...part.map((s) => s.top));
+    const bottom = Math.max(...part.map((s) => s.bottom));
+    const width = Math.max(...part.map((s) => s.right)) - left;
+    return { left, top, bottom, width, height: bottom - top, strokes: part };
+  });
+  if (runs.some((r) => r.height < line.height * 0.3)) return [line];
+  return runs.flatMap((r) => englishRuns(r, depth + 1));
+}

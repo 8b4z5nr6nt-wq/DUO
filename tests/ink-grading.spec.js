@@ -262,7 +262,11 @@ test("別の例文の案内と一語の読み取り修正を判定・履歴に�
       window.Worker = class {
         postMessage({ id, prepare }) {
           if (prepare) return;
-          const variants = [misread, misread, right];
+          const variants = [
+            misread,
+            misread,
+            right.replace("notebooks", "notebocks"),
+          ];
           const lines = [
             variants.map((text) => ({ text, mean: 0.89, min: 0.35 })),
           ];
@@ -313,4 +317,63 @@ test("傾きと揺れで読みが割れた英単語を再読し、端末内で�
   await write(page, tilted);
   await expect(page.locator("#ink-text")).toContainText("book");
   await expect(page.locator("#correctness")).toHaveValue("correct");
+});
+
+test("英文の読みが崩れた箇所と脱落した語を分けて示し、訂正後は下線を消す", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.Worker = class {
+      postMessage({ id, prepare }) {
+        if (prepare) return;
+        const text =
+          id === 1
+            ? "The blue ro bot lives inour t in y vil a ge"
+            : "All the little birds flew the room today";
+        const lines = [
+          [
+            { text, mean: 0.89, min: 0.23 },
+            { text, mean: 0.82, min: 0.19 },
+          ],
+        ];
+        queueMicrotask(() => this.onmessage({ data: { id, lines } }));
+      }
+      terminate() {}
+    };
+  });
+  const answer = "The blue robot lives in our tiny village.";
+  await setup(
+    page,
+    [
+      [answer, "青いロボットは小さな村に住んでいます。"],
+      [
+        "All the little birds flew into the room today.",
+        "小鳥はみんな部屋に飛び込みました。",
+      ],
+    ],
+    "ja-en",
+    "sentence",
+  );
+  await write(page, "book");
+  await expect(page.locator(".ink-check")).toHaveText("village.");
+  await expect(page.locator("#ink-text")).toHaveText("8語中7語一致");
+  await expect(page.locator("#ink-source p")).toBeHidden();
+  await page.locator("#ink-source summary").click();
+  await expect(page.locator("#ink-source p")).toContainText("vil a ge");
+  await page.locator("#ink-edit").click();
+  await page.locator("#ink-revision").fill(answer);
+  await page.getByRole("button", { name: "再判定" }).click();
+  await expect(page.locator(".pen-solution mark")).toHaveCount(0);
+  await expect(page.locator(".pen-solution")).toContainText(answer);
+  await page.locator("#ink-next").click();
+  await write(page, "cat");
+  await expect(page.locator(".ink-missing")).toHaveText("into");
+  await expect(page.locator("#ink-advice")).toContainText("「into」");
+  await expect(page.locator("#correctness")).toHaveValue("incorrect");
+  await page.locator("#ink-change").click();
+  await page.locator("[data-pen-grade=correct]").click();
+  expect((await attempts(page)).map((a) => a.correctness)).toEqual([
+    "correct",
+    "correct",
+  ]);
 });
